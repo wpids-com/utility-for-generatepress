@@ -1,5 +1,24 @@
+/* Advanced > Additional CSS Class(es) single Pill picker ordering (React-safe flex order) */
+.utilfoge-adv-reordered {
+	display: flex;
+	flex-direction: column;
+}
+
+.utilfoge-adv-reordered > .utilfoge-order-top {
+	order: -10;
+	margin-bottom: 14px;
+}
+
+.utilfoge-adv-reordered > .utilfoge-order-bottom {
+	order: 10;
+}
+
+.utilfoge-lexicon-hide-native {
+	display: none !important;
+}
+
 .utilfoge-lexicon-field {
-	margin-top: 8px;
+	margin-top: 4px;
 }
 
 .utilfoge-lexicon-label {
@@ -40,6 +59,32 @@
 	padding: 2px 8px;
 	font-size: 11px;
 	font-family: SFMono-Regular, Consolas, Liberation Mono, Menlo, monospace;
+	line-height: 1.4;
+}
+
+.utilfoge-lexicon-pill.is-warn {
+	background: #fcf9f1;
+	border-color: #dba617;
+	color: #9a6700;
+}
+
+.utilfoge-pill-warn-dot {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 13px;
+	height: 13px;
+	border-radius: 999px;
+	background: #dba617;
+	color: #fff;
+	font-size: 9px;
+	font-weight: 700;
+}
+
+.utilfoge-override-note {
+	font-size: 11px;
+	color: #9a6700;
+	margin: 6px 0 0;
 	line-height: 1.4;
 }
 
@@ -134,30 +179,148 @@
 	margin-bottom: 0;
 }
 
-/* Hide plain core Additional CSS Class(es) input when Pill picker is active inside Advanced. */
-.block-editor-block-inspector__advanced .utilfoge-lexicon-hide-native {
-	display: none !important;
+/* Dual-Tab Sidebar */
+.utilfoge-sidebar-tabs {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	border-bottom: 1px solid #e2e4e7;
+	background: #f6f7f7;
+}
+
+.utilfoge-sidebar-tab {
+	border: 0;
+	border-bottom: 2px solid transparent;
+	background: transparent;
+	padding: 10px 8px;
+	font-size: 12px;
+	font-weight: 500;
+	color: #50575e;
+	cursor: pointer;
+}
+
+.utilfoge-sidebar-tab.is-active {
+	background: #fff;
+	color: var(--wp-admin-theme-color, #007cba);
+	border-bottom-color: var(--wp-admin-theme-color, #007cba);
+	font-weight: 600;
+}
+
+.utilfoge-sidebar-subtabs {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 4px;
+	margin-bottom: 10px;
+}
+
+.utilfoge-sidebar-subtabs button {
+	border: 1px solid #dcdcde;
+	background: #f6f7f7;
+	padding: 5px 8px;
+	font-size: 11px;
+	cursor: pointer;
+	border-radius: 2px;
+}
+
+.utilfoge-sidebar-subtabs button.is-active {
+	background: #f0f6fc;
+	border-color: var(--wp-admin-theme-color, #007cba);
+	color: var(--wp-admin-theme-color, #007cba);
+	font-weight: 600;
+}
+
+.utilfoge-sidebar-toast {
+	margin: 8px 12px 0;
+	padding: 6px 10px;
+	background: #edfaef;
+	border: 1px solid #b8e6bf;
+	color: #116329;
+	font-size: 11px;
+	border-radius: 2px;
 }
 
 .utilfoge-sidebar-swatches {
 	display: grid;
 	grid-template-columns: repeat(3, 1fr);
-	gap: 8px;
-	margin-top: 8px;
+	gap: 6px;
 }
 
 .utilfoge-sidebar-swatch {
 	border: 1px solid #dcdcde;
 	border-radius: 2px;
 	padding: 4px;
+	background: #fff;
 	text-align: center;
-	font-size: 10px;
+	font-size: 9px;
 	font-family: SFMono-Regular, Consolas, Liberation Mono, Menlo, monospace;
+	cursor: pointer;
+}
+
+.utilfoge-sidebar-swatch:hover {
+	border-color: var(--wp-admin-theme-color, #007cba);
 }
 
 .utilfoge-sidebar-swatch__color {
-	height: 24px;
+	height: 22px;
 	border-radius: 2px;
-	margin-bottom: 4px;
+	margin-bottom: 3px;
 	border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.utilfoge-sidebar-item {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 0;
+	border-bottom: 1px solid #f0f0f1;
+	font-size: 12px;
+}
+
+.utilfoge-sidebar-meta {
+	display: block;
+	font-size: 10px;
+	color: #646970;
+}
+
+.utilfoge-sidebar-class-btn {
+	border: 0;
+	background: transparent;
+	padding: 0;
+	cursor: pointer;
+	text-align: left;
+}
+
+.utilfoge-sidebar-class-btn:hover code {
+	color: var(--wp-admin-theme-color, #007cba);
+	text-decoration: underline;
+}
+
+.utilfoge-sidebar-token-row {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	padding: 4px 0;
+	font-size: 11px;
+}
+
+.utilfoge-token-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin-top: 6px;
+}
+
+.utilfoge-token-chips button {
+	border: 1px solid #dcdcde;
+	background: #f6f7f7;
+	border-radius: 2px;
+	padding: 2px 6px;
+	font-size: 10px;
+	font-family: SFMono-Regular, Consolas, Liberation Mono, Menlo, monospace;
+	cursor: pointer;
+}
+
+.utilfoge-token-chips button:hover {
+	border-color: var(--wp-admin-theme-color, #007cba);
+	color: var(--wp-admin-theme-color, #007cba);
 }

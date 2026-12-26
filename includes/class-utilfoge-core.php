@@ -135,8 +135,7 @@ class UTILFOGE_Core {
 		$lexicon_module = new UTILFOGE_Lexicon_Module();
 		$lexicon_module->init();
 
-		// Auto-Fallback sub-modules (yield to GP Premium / GB Pro under Pro-First mode,
-		// or stay active under Foundry Override mode).
+		// Foundry Framework (exclusive free-stack mode: halts cleanly if GP Premium or GB Pro is active).
 		$hook_module = new UTILFOGE_Hook_Module();
 		$hook_module->init();
 

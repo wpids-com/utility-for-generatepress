@@ -1,0 +1,252 @@
+/**
+ * Inlay Admin UI (GP Elements-style horizontal tabbed Meta Box & Type Picker Modal)
+ */
+
+.uf-inlay-metabox-wrap {
+    margin: -6px -12px -12px;
+    background: #fff;
+}
+
+.uf-inlay-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    background: #f6f7f7;
+    border-bottom: 1px solid #dcdcde;
+    padding: 0 8px;
+    margin: 0;
+}
+
+.uf-inlay-tab-btn {
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: transparent;
+    color: #50575e;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 12px 14px;
+    cursor: pointer;
+    margin: 0;
+    transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.uf-inlay-tab-btn:hover {
+    color: #1d2327;
+}
+
+.uf-inlay-tab-btn.is-active {
+    color: var(--wp-admin-theme-color, #007cba);
+    border-bottom-color: var(--wp-admin-theme-color, #007cba);
+    background: #fff;
+    font-weight: 600;
+}
+
+.uf-inlay-tab-pane {
+    display: none;
+    padding: 0;
+}
+
+.uf-inlay-tab-pane.is-active {
+    display: block;
+}
+
+.uf-inlay-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.uf-inlay-table tr {
+    border-bottom: 1px solid #f0f0f1;
+}
+
+.uf-inlay-table tr:last-child {
+    border-bottom: 0;
+}
+
+.uf-inlay-table th {
+    width: 24%;
+    min-width: 180px;
+    background: #f9fafb;
+    padding: 16px 20px;
+    text-align: left;
+    vertical-align: top;
+    font-size: 13px;
+    font-weight: 600;
+    color: #1d2327;
+    border-right: 1px solid #f0f0f1;
+}
+
+.uf-inlay-table td {
+    width: 76%;
+    padding: 16px 20px;
+    vertical-align: top;
+    font-size: 13px;
+    color: #3c434a;
+}
+
+.uf-inlay-table select,
+.uf-inlay-table input[type="text"],
+.uf-inlay-table input[type="number"],
+.uf-inlay-table textarea {
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.uf-inlay-table .uf-inlay-wide {
+    width: 100%;
+    max-width: 420px;
+}
+
+.uf-inlay-table .uf-inlay-notes {
+    width: 100%;
+    min-height: 150px;
+    font-size: 13px;
+    padding: 10px 12px;
+}
+
+.uf-inlay-code-wrap .CodeMirror {
+    border: 1px solid #dcdcde;
+    border-radius: 2px;
+    min-height: 280px;
+    font-size: 13px;
+}
+
+.uf-inlay-code-fallback {
+    width: 100%;
+    min-height: 280px;
+    font-family: SFMono-Regular, Consolas, Liberation Mono, Menlo, monospace;
+    font-size: 13px;
+    line-height: 1.5;
+    padding: 12px;
+    background: #1e293b;
+    color: #f8fafc;
+    border: 1px solid #334155;
+    border-radius: 2px;
+}
+
+.uf-dr-list {
+    display: grid;
+    gap: 8px;
+}
+
+.uf-dr-item {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+
+.uf-dr-item select {
+    min-width: 240px;
+}
+
+.uf-dr-item input[type="text"] {
+    width: 180px;
+}
+
+.uf-inlay-check-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 10px 16px;
+}
+
+.uf-inlay-check-grid label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 400;
+}
+
+.uf-inlay-type-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-top: 8px;
+}
+
+.uf-inlay-type-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 16px 14px;
+    border: 1px solid #dcdcde;
+    border-radius: 3px;
+    background: #fff;
+    text-decoration: none;
+    color: #1d2327;
+    transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.uf-inlay-type-card:hover {
+    border-color: var(--wp-admin-theme-color, #007cba);
+    background: #f0f6fc;
+    color: #1d2327;
+    box-shadow: 0 2px 8px rgba(0, 124, 186, 0.12);
+}
+
+.uf-inlay-type-card strong {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.uf-inlay-type-card span {
+    font-size: 12px;
+    color: #646970;
+    line-height: 1.45;
+}
+
+.uf-inlay-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 2px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+}
+
+.uf-inlay-badge--block {
+    background: #f0f6fc;
+    border: 1px solid #c5d9ed;
+    color: #1d4ed8;
+}
+
+.uf-inlay-badge--hook {
+    background: #edfaef;
+    border: 1px solid #b8e6bf;
+    color: #116329;
+}
+
+.uf-inlay-badge--layout {
+    background: #fcf9f1;
+    border: 1px solid #f0d78c;
+    color: #9a6700;
+}
+
+/* Type badge strip inside post edit title */
+.uf-inlay-editor-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    margin: 10px 0 14px;
+    background: #f6f7f7;
+    border: 1px solid #dcdcde;
+    border-radius: 2px;
+    font-size: 12px;
+}
+
+@media (max-width: 782px) {
+    .uf-inlay-table th,
+    .uf-inlay-table td {
+        display: block;
+        width: 100%;
+        border-right: 0;
+        padding: 12px 16px;
+    }
+
+    .uf-inlay-type-cards {
+        grid-template-columns: 1fr;
+    }
+}

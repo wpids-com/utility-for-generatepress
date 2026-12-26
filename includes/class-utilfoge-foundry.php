@@ -2,14 +2,16 @@
 /**
  * Foundry Framework Controller & Top-Level WP Admin Menu.
  *
- * Registers the top-level `Foundry` menu in WP Admin when `enable_foundry` is active,
- * grouping its 6 sub-modules:
- * - Nuance    (Global Styles & Design Tokens)
- * - Lexicon   (GenerateBlocks Developer Experience: Custom Attributes, Class Autocomplete, CSS Mode Sync)
- * - Inlay     (Block / HTML / CSS / JS Hooks & Display Conditions, zero eval())
- * - Archetype (Config-as-Code CPTs & Taxonomies)
- * - Facet     (Lightweight Typed Custom Fields + Field Bridge)
- * - Settings  (Pro-First Auto-Yield vs Foundry Override + Combined Config JSON)
+ * Exclusive Free-Stack Framework for GeneratePress + GenerateBlocks Free:
+ * - Nuance    (Anti-Slop Design System, Component Library & Child Theme Builder)
+ * - Lexicon   (Global Styles, Design Tokens & Block Editor DX)
+ * - Inlay     (Block / Hook / Layout & Native Disable Elements, zero eval())
+ * - Archetype (Visual CPT & Taxonomy Builder + JSON)
+ * - Facet     (Visual 10-Type Custom Fields, Option Pages & Field Bridge)
+ * - Settings  (Environment Status & Combined Config-as-Code JSON)
+ *
+ * Automatically halts (without deleting data) whenever GP Premium or
+ * GenerateBlocks Pro is active. Relay Bridge & Relay MCP remain 100% independent.
  *
  * @package UtilityForGeneratePress
  */
@@ -24,8 +26,16 @@ class UTILFOGE_Foundry {
 	const SETTINGS_OPTION = 'utilfoge_foundry_settings';
 
 	/**
-	 * Whether Foundry module is enabled in Utility settings.
-	 * Defaults to true for 1.2.0 so existing upgrades stay seamless.
+	 * Whether GeneratePress Premium or GenerateBlocks Pro is active.
+	 *
+	 * @return bool
+	 */
+	public static function is_pro_detected() {
+		return defined( 'GP_PREMIUM_VERSION' ) || defined( 'GENERATEBLOCKS_PRO_VERSION' );
+	}
+
+	/**
+	 * Whether Foundry is toggled ON in Utility settings.
 	 *
 	 * @return bool
 	 */
@@ -35,37 +45,95 @@ class UTILFOGE_Foundry {
 	}
 
 	/**
-	 * Return Foundry runtime mode: 'pro_first' (default) or 'override'.
-	 *
-	 * @return string
-	 */
-	public static function get_mode() {
-		$settings = get_option( self::SETTINGS_OPTION, array() );
-		$mode     = ( is_array( $settings ) && isset( $settings['mode'] ) ) ? sanitize_key( (string) $settings['mode'] ) : 'pro_first';
-		return 'override' === $mode ? 'override' : 'pro_first';
-	}
-
-	/**
-	 * Whether Foundry Override mode is explicitly enabled by the user.
+	 * Whether Foundry runtime is allowed to run (enabled AND strictly no Pro plugin active).
 	 *
 	 * @return bool
 	 */
-	public static function is_override_mode() {
-		return self::is_enabled() && 'override' === self::get_mode();
+	public static function is_active() {
+		return self::is_enabled() && ! self::is_pro_detected();
+	}
+
+	/**
+	 * Return human-readable runtime state key for diagnostics & Relay verify.
+	 *
+	 * @return string
+	 */
+	public static function get_runtime_state() {
+		if ( ! self::is_enabled() ) {
+			return 'disabled';
+		}
+		if ( self::is_pro_detected() ) {
+			return 'halted_pro';
+		}
+		return 'exclusive_free';
+	}
+
+	/**
+	 * Friendly repository-safe notice text explaining Foundry's free-stack purpose.
+	 *
+	 * @return string
+	 */
+	public static function get_friendly_notice_text() {
+		return __( 'Foundry is crafted specifically for users building with free plugins from the WordPress.org repository (GeneratePress & GenerateBlocks). It is not recommended if you are already using GeneratePress Premium, GenerateBlocks Pro, or GeneratePress One.', 'utility-for-generatepress' );
+	}
+
+	/**
+	 * Return list of active Pro plugins detected in the current environment.
+	 *
+	 * @return array<int, string>
+	 */
+	public static function get_detected_pro_plugins() {
+		$found = array();
+		if ( defined( 'GP_PREMIUM_VERSION' ) ) {
+			$found[] = 'GeneratePress Premium ' . GP_PREMIUM_VERSION;
+		}
+		if ( defined( 'GENERATEBLOCKS_PRO_VERSION' ) ) {
+			$found[] = 'GenerateBlocks Pro ' . GENERATEBLOCKS_PRO_VERSION;
+		}
+		return $found;
 	}
 
 	/**
 	 * Register WP Admin hooks.
 	 */
 	public function init() {
-		if ( ! self::is_enabled() ) {
+		if ( self::is_enabled() && self::is_pro_detected() ) {
+			add_action( 'admin_notices', array( $this, 'render_pro_halted_notice' ) );
+			return;
+		}
+
+		if ( ! self::is_active() ) {
 			return;
 		}
 
 		add_action( 'admin_menu', array( $this, 'register_admin_menu' ), 55 );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_styles' ) );
-		add_action( 'admin_post_utilfoge_save_foundry_settings', array( $this, 'handle_save_settings' ) );
 		add_action( 'admin_post_utilfoge_import_foundry_bundle', array( $this, 'handle_import_bundle' ) );
+	}
+
+	/**
+	 * Show a friendly, non-destructive admin notice when Pro is detected alongside Foundry.
+	 */
+	public function render_pro_halted_notice() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$detected = implode( ' and ', self::get_detected_pro_plugins() );
+		?>
+		<div class="notice notice-info is-dismissible">
+			<p>
+				<strong><?php esc_html_e( 'Foundry is paused:', 'utility-for-generatepress' ); ?></strong>
+				<?php
+				printf(
+					/* translators: %s: detected Pro plugin names */
+					esc_html__( '%s is active on this site. Foundry has paused automatically so your Pro plugins stay in full control, and none of your Foundry data has been deleted. Relay Bridge and Relay MCP continue working normally.', 'utility-for-generatepress' ),
+					esc_html( $detected )
+				);
+				?>
+				<a href="<?php echo esc_url( admin_url( 'themes.php?page=utilfoge-utility' ) ); ?>"><?php esc_html_e( 'Manage Utilities', 'utility-for-generatepress' ); ?></a>
+			</p>
+		</div>
+		<?php
 	}
 
 	/**
@@ -126,25 +194,14 @@ class UTILFOGE_Foundry {
 			array( $this, 'render_lexicon_submenu' )
 		);
 
-		// 3. Inlay (CPT edit list when active)
-		if ( UTILFOGE_Hook_Module::should_activate() ) {
-			add_submenu_page(
-				self::MENU_SLUG,
-				__( 'Inlay', 'utility-for-generatepress' ),
-				__( 'Inlay', 'utility-for-generatepress' ),
-				'edit_pages',
-				'edit.php?post_type=' . UTILFOGE_Hook_Module::POST_TYPE
-			);
-		} else {
-			add_submenu_page(
-				self::MENU_SLUG,
-				__( 'Inlay', 'utility-for-generatepress' ),
-				__( 'Inlay', 'utility-for-generatepress' ),
-				'manage_options',
-				'utilfoge-inlay-status',
-				array( $this, 'render_inlay_yield_notice' )
-			);
-		}
+		// 3. Inlay (CPT edit list)
+		add_submenu_page(
+			self::MENU_SLUG,
+			__( 'Inlay', 'utility-for-generatepress' ),
+			__( 'Inlay', 'utility-for-generatepress' ),
+			'edit_pages',
+			'edit.php?post_type=' . UTILFOGE_Hook_Module::POST_TYPE
+		);
 
 		// 4. Archetype
 		add_submenu_page(
@@ -195,12 +252,6 @@ class UTILFOGE_Foundry {
 	 */
 	public function render_nuance_submenu() {
 		$nuance = new UTILFOGE_Nuance_Module();
-		if ( ! UTILFOGE_Nuance_Module::should_activate() ) {
-			$this->render_yield_banner(
-				__( 'Nuance (Global Styles & Design Tokens)', 'utility-for-generatepress' ),
-				__( 'GenerateBlocks Pro is active, so Nuance is currently yielded under Pro-First (Auto-Yield) mode. Switch to Foundry Override in Foundry → Settings if you want Nuance CSS active alongside GB Pro.', 'utility-for-generatepress' )
-			);
-		}
 		$nuance->render_admin_page();
 	}
 
@@ -210,16 +261,6 @@ class UTILFOGE_Foundry {
 	public function render_lexicon_submenu() {
 		$lexicon = new UTILFOGE_Lexicon_Module();
 		$lexicon->render_admin_page();
-	}
-
-	/**
-	 * Render status page when Inlay yields to GP Premium.
-	 */
-	public function render_inlay_yield_notice() {
-		$this->render_yield_banner(
-			__( 'Inlay (Hooks & Display Conditions)', 'utility-for-generatepress' ),
-			__( 'GP Premium is active, so Inlay is currently yielded under Pro-First (Auto-Yield) mode and Relay writes to GP Elements (gp_elements). Switch to Foundry Override in Foundry → Settings to activate Inlay alongside GP Premium.', 'utility-for-generatepress' )
-		);
 	}
 
 	/**
@@ -239,47 +280,6 @@ class UTILFOGE_Foundry {
 	}
 
 	/**
-	 * Render reusable Pro-First yield banner.
-	 *
-	 * @param string $title   Module heading.
-	 * @param string $message Explanation text.
-	 */
-	private function render_yield_banner( $title, $message ) {
-		?>
-		<div class="wrap">
-			<div class="utilfoge-notice-warning" style="margin-top:20px;">
-				<p><strong><?php echo esc_html( $title ); ?>:</strong> <?php echo esc_html( $message ); ?></p>
-			</div>
-		</div>
-		<?php
-	}
-
-	/**
-	 * Persist Foundry runtime mode toggle.
-	 */
-	public function handle_save_settings() {
-		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'Unauthorized.', 'utility-for-generatepress' ) );
-		}
-		check_admin_referer( 'utilfoge_save_foundry_settings' );
-
-		$raw_mode = isset( $_POST['foundry_mode'] ) ? sanitize_key( wp_unslash( $_POST['foundry_mode'] ) ) : 'pro_first';
-		$mode     = ( 'override' === $raw_mode ) ? 'override' : 'pro_first';
-
-		update_option(
-			self::SETTINGS_OPTION,
-			array(
-				'mode'       => $mode,
-				'updated_at' => gmdate( 'c' ),
-			),
-			false
-		);
-
-		wp_safe_redirect( add_query_arg( 'foundry_status', 'saved', admin_url( 'admin.php?page=' . self::MENU_SLUG ) ) );
-		exit;
-	}
-
-	/**
 	 * Import a combined Foundry Config-as-Code JSON bundle.
 	 */
 	public function handle_import_bundle() {
@@ -296,6 +296,9 @@ class UTILFOGE_Foundry {
 			if ( isset( $decoded['nuance'] ) && is_array( $decoded['nuance'] ) && class_exists( 'UTILFOGE_Nuance_Module' ) ) {
 				UTILFOGE_Nuance_Module::save_config( $decoded['nuance'] );
 			}
+			if ( isset( $decoded['nuance_components'] ) && is_array( $decoded['nuance_components'] ) && class_exists( 'UTILFOGE_Nuance_Module' ) ) {
+				UTILFOGE_Nuance_Module::save_components( $decoded['nuance_components'] );
+			}
 			if ( isset( $decoded['lexicon'] ) && is_array( $decoded['lexicon'] ) && class_exists( 'UTILFOGE_Lexicon_Module' ) ) {
 				UTILFOGE_Lexicon_Module::save_config( $decoded['lexicon'] );
 			}
@@ -306,7 +309,7 @@ class UTILFOGE_Foundry {
 				flush_rewrite_rules( false );
 			}
 			if ( isset( $decoded['facet_groups'] ) && is_array( $decoded['facet_groups'] ) ) {
-				update_option( UTILFOGE_Content_Model::FACET_OPTION, $decoded['facet_groups'], false );
+				update_option( UTILFOGE_Content_Model::FACET_OPTION, UTILFOGE_Content_Model::sanitize_facet_groups( $decoded['facet_groups'] ), false );
 			}
 			if ( isset( $decoded['option_pages'] ) && is_array( $decoded['option_pages'] ) ) {
 				update_option( UTILFOGE_Content_Model::PAGES_OPTION, $decoded['option_pages'], false );
@@ -328,27 +331,30 @@ class UTILFOGE_Foundry {
 	 */
 	public static function get_bundle() {
 		return array(
-			'schema'       => 'utilfoge-foundry/v1',
-			'version'      => UTILFOGE_VERSION,
-			'mode'         => self::get_mode(),
-			'nuance'       => class_exists( 'UTILFOGE_Nuance_Module' ) ? UTILFOGE_Nuance_Module::get_config() : array(),
-			'lexicon'      => class_exists( 'UTILFOGE_Lexicon_Module' ) ? UTILFOGE_Lexicon_Module::get_config() : array(),
-			'archetypes'   => get_option( UTILFOGE_Content_Model::CPT_OPTION, array() ),
-			'facet_groups' => get_option( UTILFOGE_Content_Model::FACET_OPTION, array() ),
-			'option_pages' => get_option( UTILFOGE_Content_Model::PAGES_OPTION, array() ),
-			'site_profile' => get_option( UTILFOGE_Bridge::PROFILE_OPTION, array() ),
+			'schema'            => 'utilfoge-foundry/v1',
+			'version'           => UTILFOGE_VERSION,
+			'runtime_state'     => self::get_runtime_state(),
+			'nuance'            => class_exists( 'UTILFOGE_Nuance_Module' ) ? UTILFOGE_Nuance_Module::get_config() : array(),
+			'nuance_components' => class_exists( 'UTILFOGE_Nuance_Module' ) && method_exists( 'UTILFOGE_Nuance_Module', 'get_components' ) ? UTILFOGE_Nuance_Module::get_components() : array(),
+			'lexicon'           => class_exists( 'UTILFOGE_Lexicon_Module' ) ? UTILFOGE_Lexicon_Module::get_config() : array(),
+			'archetypes'        => get_option( UTILFOGE_Content_Model::CPT_OPTION, array() ),
+			'facet_groups'      => get_option( UTILFOGE_Content_Model::FACET_OPTION, array() ),
+			'option_pages'      => get_option( UTILFOGE_Content_Model::PAGES_OPTION, array() ),
+			'site_profile'      => get_option( UTILFOGE_Bridge::PROFILE_OPTION, array() ),
 		);
 	}
 
 	/**
-	 * Render Foundry → Settings page.
+	 * Render Foundry > Settings page (Environment status + Combined Config-as-Code JSON).
 	 */
 	public function render_settings_page() {
-		$mode       = self::get_mode();
 		$has_gp_pro = defined( 'GP_PREMIUM_VERSION' );
 		$has_gb_pro = defined( 'GENERATEBLOCKS_PRO_VERSION' );
+		$has_gb     = defined( 'GENERATEBLOCKS_VERSION' );
 		$status     = isset( $_GET['foundry_status'] ) ? sanitize_key( wp_unslash( $_GET['foundry_status'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$bundle     = self::get_bundle();
+		$theme      = wp_get_theme();
+		$is_child   = is_child_theme();
 		?>
 		<div class="utilfoge-dashboard-header">
 			<div class="utilfoge-dashboard-header__title">
@@ -369,63 +375,36 @@ class UTILFOGE_Foundry {
 
 		<div class="wrap" style="margin-top:0;">
 			<div class="utilfoge-dashboard-content">
-				<?php if ( 'saved' === $status ) : ?>
-					<div class="utilfoge-notice-success"><p><?php esc_html_e( 'Foundry runtime mode saved.', 'utility-for-generatepress' ); ?></p></div>
-				<?php elseif ( 'imported' === $status ) : ?>
+				<?php if ( 'imported' === $status ) : ?>
 					<div class="utilfoge-notice-success"><p><?php esc_html_e( 'Foundry Config-as-Code bundle imported successfully.', 'utility-for-generatepress' ); ?></p></div>
 				<?php elseif ( 'invalid' === $status ) : ?>
 					<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'Invalid JSON bundle. Nothing was changed.', 'utility-for-generatepress' ); ?></p></div>
 				<?php endif; ?>
 
-				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="utilfoge-card">
-					<input type="hidden" name="action" value="utilfoge_save_foundry_settings" />
-					<?php wp_nonce_field( 'utilfoge_save_foundry_settings' ); ?>
-					<div class="utilfoge-card__header">
-						<div>
-							<h2><?php esc_html_e( 'Runtime Compatibility Mode', 'utility-for-generatepress' ); ?></h2>
-							<p><?php esc_html_e( 'Choose how Foundry interacts with GP Premium and GenerateBlocks Pro. Relay Bridge and Relay MCP remain independent of Foundry.', 'utility-for-generatepress' ); ?></p>
-						</div>
-					</div>
-					<div class="utilfoge-card__body">
-						<fieldset style="display:grid;gap:12px;">
-							<label class="utilfoge-radio-card <?php echo 'pro_first' === $mode ? 'is-selected' : ''; ?>">
-								<input type="radio" name="foundry_mode" value="pro_first" <?php checked( $mode, 'pro_first' ); ?> style="margin-top:3px;" />
-								<span>
-									<strong><?php esc_html_e( 'Pro-First (Auto-Yield) (Recommended)', 'utility-for-generatepress' ); ?></strong><br/>
-									<span class="description"><?php esc_html_e( 'Automatically yields Inlay when GP Premium is active and yields Nuance when GenerateBlocks Pro is active. Lexicon, Archetype, and Facet stay active.', 'utility-for-generatepress' ); ?></span>
-								</span>
-							</label>
-
-							<label class="utilfoge-radio-card <?php echo 'override' === $mode ? 'is-selected' : ''; ?>">
-								<input type="radio" name="foundry_mode" value="override" <?php checked( $mode, 'override' ); ?> style="margin-top:3px;" />
-								<span>
-									<strong><?php esc_html_e( 'Foundry Override', 'utility-for-generatepress' ); ?></strong><br/>
-									<span class="description"><?php esc_html_e( 'Keeps both Nuance and Inlay active even if GP Premium or GenerateBlocks Pro are installed. Useful for unified Config-as-Code migrations and staging audits.', 'utility-for-generatepress' ); ?></span>
-								</span>
-							</label>
-						</fieldset>
-
-						<div class="utilfoge-form-footer">
-							<button type="submit" class="components-button is-primary"><?php esc_html_e( 'Save Foundry Mode', 'utility-for-generatepress' ); ?></button>
-						</div>
-					</div>
-				</form>
+				<div class="utilfoge-notice-info" style="background:#f0f6fc;border-left:4px solid var(--wp-admin-theme-color,#007cba);padding:12px 16px;margin-bottom:20px;">
+					<p style="margin:0;font-size:13px;color:#1d2327;"><?php echo esc_html( self::get_friendly_notice_text() ); ?></p>
+				</div>
 
 				<div class="utilfoge-card">
 					<div class="utilfoge-card__header">
 						<div>
-							<h2><?php esc_html_e( 'Sub-Module Runtime Status', 'utility-for-generatepress' ); ?></h2>
+							<h2><?php esc_html_e( 'Environment & Sub-Module Status', 'utility-for-generatepress' ); ?></h2>
 							<p>
 								<?php
 								printf(
-									/* translators: 1: GP status, 2: GB Pro status */
-									esc_html__( 'Detected environment: GP Premium %1$s | GenerateBlocks Pro %2$s', 'utility-for-generatepress' ),
+									/* translators: 1: Theme name, 2: GB Free version, 3: GP Premium status, 4: GB Pro status */
+									esc_html__( 'Theme: %1$s | GenerateBlocks: %2$s | GP Premium: %3$s | GenerateBlocks Pro: %4$s', 'utility-for-generatepress' ),
+									esc_html( $theme->get( 'Name' ) . ( $is_child ? ' (Child Theme)' : ' (Parent)' ) ),
+									$has_gb ? esc_html( GENERATEBLOCKS_VERSION ) : 'inactive',
 									$has_gp_pro ? esc_html( GP_PREMIUM_VERSION ) : 'inactive',
 									$has_gb_pro ? esc_html( GENERATEBLOCKS_PRO_VERSION ) : 'inactive'
 								);
 								?>
 							</p>
 						</div>
+						<span class="utilfoge-pill <?php echo self::is_active() ? 'utilfoge-pill--success' : 'utilfoge-pill--muted'; ?>">
+							<?php echo esc_html( self::get_runtime_state() ); ?>
+						</span>
 					</div>
 					<div class="utilfoge-card__body">
 						<div class="utilfoge-table-wrap">
@@ -440,32 +419,35 @@ class UTILFOGE_Foundry {
 								<tbody>
 									<tr>
 										<td><strong>Nuance</strong></td>
-										<td><?php esc_html_e( 'Global Styles & Design Tokens', 'utility-for-generatepress' ); ?></td>
-										<td><?php echo UTILFOGE_Nuance_Module::should_activate() ? '<span class="utilfoge-status-active">Active</span>' : '<span class="utilfoge-status-yielded">Yielded (GB Pro active)</span>'; ?></td>
+										<td><?php esc_html_e( 'Anti-Slop Design System Engine, Component Library & Child Theme Builder', 'utility-for-generatepress' ); ?></td>
+										<td><span class="utilfoge-status-active"><?php esc_html_e( 'Active', 'utility-for-generatepress' ); ?></span></td>
 									</tr>
 									<tr>
 										<td><strong>Lexicon</strong></td>
-										<td><?php esc_html_e( 'GenerateBlocks Custom Attributes, Class Autocomplete & CSS Mode Sync', 'utility-for-generatepress' ); ?></td>
-										<td><span class="utilfoge-status-active"><?php esc_html_e( 'Active (Free & Pro)', 'utility-for-generatepress' ); ?></span></td>
+										<td><?php esc_html_e( 'Global Styles, Design Tokens, Class Pill Picker, Custom Attributes & Style Editor', 'utility-for-generatepress' ); ?></td>
+										<td><span class="utilfoge-status-active"><?php esc_html_e( 'Active', 'utility-for-generatepress' ); ?></span></td>
 									</tr>
 									<tr>
 										<td><strong>Inlay</strong></td>
-										<td><?php esc_html_e( 'Block / HTML / CSS / JS Hooks & Display Rules', 'utility-for-generatepress' ); ?></td>
-										<td><?php echo UTILFOGE_Hook_Module::should_activate() ? '<span class="utilfoge-status-active">Active</span>' : '<span class="utilfoge-status-yielded">Yielded (GP Premium active)</span>'; ?></td>
+										<td><?php esc_html_e( 'Block, Hook (file-based PHP, zero eval()) & Layout Elements + Disable Elements', 'utility-for-generatepress' ); ?></td>
+										<td><span class="utilfoge-status-active"><?php esc_html_e( 'Active', 'utility-for-generatepress' ); ?></span></td>
 									</tr>
 									<tr>
 										<td><strong>Archetype</strong></td>
-										<td><?php esc_html_e( 'Config-as-Code CPTs & Taxonomies', 'utility-for-generatepress' ); ?></td>
+										<td><?php esc_html_e( 'Visual CPT & Taxonomy Builder + Config-as-Code JSON', 'utility-for-generatepress' ); ?></td>
 										<td><span class="utilfoge-status-active"><?php esc_html_e( 'Active', 'utility-for-generatepress' ); ?></span></td>
 									</tr>
 									<tr>
 										<td><strong>Facet</strong></td>
-										<td><?php esc_html_e( '10-Type Lightweight Custom Fields & ACF/SCF/Meta Box Field Bridge', 'utility-for-generatepress' ); ?></td>
+										<td><?php esc_html_e( 'Visual 10-Type Custom Fields, Option Pages & ACF/SCF/Meta Box Field Bridge', 'utility-for-generatepress' ); ?></td>
 										<td><span class="utilfoge-status-active"><?php esc_html_e( 'Active', 'utility-for-generatepress' ); ?></span></td>
 									</tr>
 								</tbody>
 							</table>
 						</div>
+						<p class="description" style="margin-top:12px;">
+							<?php esc_html_e( 'Need to switch to GeneratePress Premium or GenerateBlocks Pro? Foundry pauses automatically without deleting your data, and Relay Bridge and Relay MCP continue working seamlessly on Pro sites.', 'utility-for-generatepress' ); ?>
+						</p>
 					</div>
 				</div>
 
@@ -475,7 +457,7 @@ class UTILFOGE_Foundry {
 					<div class="utilfoge-card__header">
 						<div>
 							<h2><?php esc_html_e( 'Combined Config-as-Code JSON (Export / Import)', 'utility-for-generatepress' ); ?></h2>
-							<p><?php esc_html_e( 'Version-control your entire Foundry setup (Nuance, Lexicon, Archetype, Facet groups, Option Pages, and Site Profile) in one JSON bundle.', 'utility-for-generatepress' ); ?></p>
+							<p><?php esc_html_e( 'Version-control your entire Foundry setup (Nuance, Components, Lexicon, Archetype, Facet groups, Option Pages, and Site Profile) in one JSON bundle.', 'utility-for-generatepress' ); ?></p>
 						</div>
 					</div>
 					<div class="utilfoge-card__body">

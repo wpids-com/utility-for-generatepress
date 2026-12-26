@@ -69,6 +69,12 @@ class UTILFOGE_Abilities_MCP {
 				'inputSchema' => array( 'type' => 'object', 'properties' => new stdClass() ),
 			),
 			array(
+				'name'        => 'utilfoge/get-nuance-manifest',
+				'description' => 'Read the concise anti-slop Design System manifest (rules, :root tokens, class registry, UI component catalog, and classic theme templates) for token-efficient AI generation.',
+				'permission'  => 'read',
+				'inputSchema' => array( 'type' => 'object', 'properties' => new stdClass() ),
+			),
+			array(
 				'name'        => 'utilfoge/read-fields',
 				'description' => 'Read custom fields on a post ID via ACF/SCF, Meta Box, or native post_meta.',
 				'permission'  => 'read',
@@ -366,6 +372,9 @@ class UTILFOGE_Abilities_MCP {
 
 			case 'utilfoge/get-nuance':
 				return UTILFOGE_Nuance_Module::get_config();
+
+			case 'utilfoge/get-nuance-manifest':
+				return UTILFOGE_Nuance_Module::get_manifest();
 
 			case 'utilfoge/read-fields':
 				return UTILFOGE_Content_Model::read_fields( absint( $args['post_id'] ?? 0 ), $args['keys'] ?? array() );

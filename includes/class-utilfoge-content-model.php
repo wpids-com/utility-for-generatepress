@@ -1,10 +1,14 @@
 <?php
 /**
- * Selective Content Model (VX-inspired, without rebuilding a full field framework).
+ * Archetype & Facet Content Model (Exclusive Foundry Free-Stack Module).
  *
- * - Config-as-Code CPT & Taxonomy registration (`utilfoge_registered_cpts`).
- * - Lightweight Option Pages (`utilfoge_option_pages`).
- * - Field Bridge adapter for reading/writing ACF/SCF, Meta Box, and standard post_meta.
+ * - Archetype: Visual CPT & Taxonomy builder + Config-as-Code JSON tab.
+ * - Facet:     Visual 10-type Field Group builder (supporting Pages, Posts, CPTs,
+ *              and Specific IDs), Visual Option Pages builder, Site Profile,
+ *              ACF/SCF/Meta Box Field Bridge, and JSON tab.
+ *
+ * Static helpers (`upsert_cpt_schema`, `read_fields`, `write_fields`) remain
+ * always available for Relay Bridge & Relay MCP even when Foundry is paused.
  *
  * @package UtilityForGeneratePress
  */
@@ -43,43 +47,28 @@ class UTILFOGE_Content_Model {
 	 * Register WordPress hooks.
 	 */
 	public function init() {
-		add_action( 'init', array( $this, 'register_dynamic_cpts' ), 12 );
-		add_action( 'admin_menu', array( $this, 'register_option_pages' ), 999 );
-		add_action( 'add_meta_boxes', array( $this, 'register_facet_meta_boxes' ) );
-		add_action( 'save_post', array( $this, 'save_facet_meta_boxes' ), 10, 2 );
-		add_action( 'admin_post_utilfoge_save_option_page', array( $this, 'handle_option_page_save' ) );
-		add_action( 'admin_post_utilfoge_save_content_model', array( $this, 'handle_content_model_save' ) );
-	}
-
-	/**
-	 * Enqueue common dashboard styles on the Content Model admin page.
-	 *
-	 * @param string $hook Current admin screen hook.
-	 */
-	public function enqueue_admin_styles( $hook ) {
-		if ( 'appearance_page_utilfoge-content-model' !== $hook ) {
+		if ( class_exists( 'UTILFOGE_Foundry' ) && ! UTILFOGE_Foundry::is_active() ) {
 			return;
 		}
-		wp_enqueue_style(
-			'utilfoge-admin-common',
-			UTILFOGE_PLUGIN_URL . 'assets/css/utilfoge-admin-common.css',
-			array(),
-			UTILFOGE_VERSION
-		);
-	}
 
-	/**
-	 * Register WP Admin management screen for CPTs, Option Pages, and Site Conversion Profile.
-	 */
-	public function register_admin_manager_page() {
-		add_submenu_page(
-			'themes.php',
-			__( 'Content Model & Site Profile', 'utility-for-generatepress' ),
-			__( 'Content Model', 'utility-for-generatepress' ),
-			'manage_options',
-			'utilfoge-content-model',
-			array( $this, 'render_content_model_page' )
-		);
+		add_action( 'init', array( $this, 'register_dynamic_cpts' ), 12 );
+		add_action( 'admin_menu', array( $this, 'register_option_pages' ), 999 );
+		add_action( 'add_meta_boxes', array( $this, 'register_facet_meta_boxes' ), 10, 2 );
+		add_action( 'save_post', array( $this, 'save_facet_meta_boxes' ), 10, 2 );
+
+		// Option page value save.
+		add_action( 'admin_post_utilfoge_save_option_page', array( $this, 'handle_option_page_save' ) );
+
+		// Legacy/JSON save handler.
+		add_action( 'admin_post_utilfoge_save_content_model', array( $this, 'handle_content_model_save' ) );
+
+		// Visual GUI handlers (Archetype & Facet).
+		add_action( 'admin_post_utilfoge_save_archetype_visual', array( $this, 'handle_save_archetype_visual' ) );
+		add_action( 'admin_post_utilfoge_delete_archetype', array( $this, 'handle_delete_archetype' ) );
+		add_action( 'admin_post_utilfoge_save_facet_group_visual', array( $this, 'handle_save_facet_group_visual' ) );
+		add_action( 'admin_post_utilfoge_delete_facet_group', array( $this, 'handle_delete_facet_group' ) );
+		add_action( 'admin_post_utilfoge_save_option_page_visual', array( $this, 'handle_save_option_page_visual' ) );
+		add_action( 'admin_post_utilfoge_delete_option_page', array( $this, 'handle_delete_option_page' ) );
 	}
 
 	/**
@@ -173,7 +162,6 @@ class UTILFOGE_Content_Model {
 
 		update_option( self::CPT_OPTION, $existing, false );
 
-		// Register CPTs & taxonomies immediately in the current request BEFORE flushing rewrite rules.
 		$instance = new self();
 		$instance->register_dynamic_cpts();
 		flush_rewrite_rules( false );
@@ -185,7 +173,7 @@ class UTILFOGE_Content_Model {
 	}
 
 	/**
-	 * Register lightweight Option Pages under Appearance -> Settings/Utility.
+	 * Register lightweight Option Pages under Settings.
 	 */
 	public function register_option_pages() {
 		$pages = get_option( self::PAGES_OPTION, array() );
@@ -212,7 +200,7 @@ class UTILFOGE_Content_Model {
 	}
 
 	/**
-	 * Render a lightweight Option Page form.
+	 * Render a dynamic Option Page form.
 	 *
 	 * @param string $slug Option page slug.
 	 * @param array  $page Page schema.
@@ -257,7 +245,7 @@ class UTILFOGE_Content_Model {
 	}
 
 	/**
-	 * Handle saving a dynamic Option Page.
+	 * Handle saving values from a dynamic Option Page.
 	 */
 	public function handle_option_page_save() {
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -331,11 +319,7 @@ class UTILFOGE_Content_Model {
 	}
 
 	/**
-	 * Field Bridge: Write custom fields via ACF/SCF, Meta Box, or native post_meta
-	 * with type-aware sanitization.
-	 *
-	 * Supports either scalar/array values or typed descriptors:
-	 * `{ "value": "...", "type": "text|textarea|number|url|array" }`.
+	 * Field Bridge: Write custom fields via ACF/SCF, Meta Box, or native post_meta.
 	 *
 	 * @param int   $post_id Post ID.
 	 * @param array $fields  Associative map of key => value.
@@ -388,7 +372,7 @@ class UTILFOGE_Content_Model {
 	 * Sanitize a custom field value based on explicit or inferred type.
 	 *
 	 * @param mixed  $value Raw value.
-	 * @param string $type  Expected type: text, textarea, number, url, array, or auto.
+	 * @param string $type  Expected type.
 	 * @return mixed
 	 */
 	private static function sanitize_field_value( $value, $type = 'auto' ) {
@@ -415,10 +399,7 @@ class UTILFOGE_Content_Model {
 			}
 			return $clean;
 		}
-		if ( is_bool( $value ) ) {
-			return (bool) $value;
-		}
-		if ( is_int( $value ) || is_float( $value ) ) {
+		if ( is_bool( $value ) || is_int( $value ) || is_float( $value ) ) {
 			return $value;
 		}
 		if ( is_string( $value ) ) {
@@ -431,7 +412,243 @@ class UTILFOGE_Content_Model {
 	}
 
 	/**
-	 * Handle saving CPTs JSON, Option Pages JSON, or Site Conversion Profile from WP Admin.
+	 * Handle saving visual Archetype CPT & Taxonomies form.
+	 */
+	public function handle_save_archetype_visual() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Unauthorized.', 'utility-for-generatepress' ) );
+		}
+		check_admin_referer( 'utilfoge_save_archetype_visual' );
+
+		$label    = isset( $_POST['cpt_label'] ) ? sanitize_text_field( wp_unslash( $_POST['cpt_label'] ) ) : '';
+		$singular = isset( $_POST['cpt_singular'] ) ? sanitize_text_field( wp_unslash( $_POST['cpt_singular'] ) ) : $label;
+		$raw_slug = isset( $_POST['cpt_slug'] ) && '' !== trim( (string) wp_unslash( $_POST['cpt_slug'] ) ) ? (string) wp_unslash( $_POST['cpt_slug'] ) : $label;
+		$slug     = sanitize_key( str_replace( '-', '_', sanitize_title( $raw_slug ) ) );
+
+		if ( '' === $slug ) {
+			wp_safe_redirect( add_query_arg( 'cm_status', 'invalid', admin_url( 'admin.php?page=utilfoge-archetype' ) ) );
+			exit;
+		}
+
+		$tax_slugs = isset( $_POST['tax_slug'] ) && is_array( $_POST['tax_slug'] ) ? wp_unslash( $_POST['tax_slug'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$tax_lbls  = isset( $_POST['tax_label'] ) && is_array( $_POST['tax_label'] ) ? wp_unslash( $_POST['tax_label'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$tax_hier  = isset( $_POST['tax_hier'] ) && is_array( $_POST['tax_hier'] ) ? wp_unslash( $_POST['tax_hier'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$taxes     = array();
+		foreach ( $tax_slugs as $i => $raw_ts ) {
+			$ts = sanitize_key( (string) $raw_ts );
+			if ( '' === $ts ) {
+				continue;
+			}
+			$taxes[] = array(
+				'slug'         => $ts,
+				'label'        => isset( $tax_lbls[ $i ] ) && '' !== trim( (string) $tax_lbls[ $i ] ) ? sanitize_text_field( (string) $tax_lbls[ $i ] ) : ucfirst( $ts ),
+				'hierarchical' => isset( $tax_hier[ $i ] ) && '1' === (string) $tax_hier[ $i ],
+			);
+		}
+
+		$supports = isset( $_POST['cpt_supports'] ) && is_array( $_POST['cpt_supports'] )
+			? array_map( 'sanitize_key', wp_unslash( $_POST['cpt_supports'] ) )
+			: array( 'title', 'editor' );
+
+		self::upsert_cpt_schema(
+			array(
+				'post_type'      => $slug,
+				'label'          => '' !== $label ? $label : ucfirst( $slug ),
+				'singular_label' => '' !== $singular ? $singular : ucfirst( $slug ),
+				'rewrite_slug'   => isset( $_POST['cpt_rewrite'] ) && '' !== trim( (string) wp_unslash( $_POST['cpt_rewrite'] ) ) ? sanitize_title( wp_unslash( $_POST['cpt_rewrite'] ) ) : $slug,
+				'menu_icon'      => isset( $_POST['cpt_icon'] ) ? sanitize_text_field( wp_unslash( $_POST['cpt_icon'] ) ) : 'dashicons-admin-post',
+				'public'         => ! empty( $_POST['cpt_public'] ),
+				'has_archive'    => ! empty( $_POST['cpt_archive'] ),
+				'supports'       => $supports,
+				'taxonomies'     => $taxes,
+			)
+		);
+
+		wp_safe_redirect( add_query_arg( array( 'tab' => 'post_types', 'cm_status' => 'saved' ), admin_url( 'admin.php?page=utilfoge-archetype' ) ) );
+		exit;
+	}
+
+	/**
+	 * Delete an Archetype CPT schema.
+	 */
+	public function handle_delete_archetype() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Unauthorized.', 'utility-for-generatepress' ) );
+		}
+		check_admin_referer( 'utilfoge_delete_archetype' );
+		$slug = isset( $_GET['slug'] ) ? sanitize_key( wp_unslash( $_GET['slug'] ) ) : '';
+		$cpts = get_option( self::CPT_OPTION, array() );
+		if ( is_array( $cpts ) && isset( $cpts[ $slug ] ) ) {
+			unset( $cpts[ $slug ] );
+			update_option( self::CPT_OPTION, $cpts, false );
+			flush_rewrite_rules( false );
+		}
+		wp_safe_redirect( add_query_arg( array( 'tab' => 'post_types', 'cm_status' => 'deleted' ), admin_url( 'admin.php?page=utilfoge-archetype' ) ) );
+		exit;
+	}
+
+	/**
+	 * Handle saving a visual Facet Field Group.
+	 */
+	public function handle_save_facet_group_visual() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Unauthorized.', 'utility-for-generatepress' ) );
+		}
+		check_admin_referer( 'utilfoge_save_facet_group_visual' );
+
+		$title    = isset( $_POST['fg_title'] ) ? sanitize_text_field( wp_unslash( $_POST['fg_title'] ) ) : '';
+		$raw_key  = isset( $_POST['fg_key'] ) && '' !== trim( (string) wp_unslash( $_POST['fg_key'] ) ) ? (string) wp_unslash( $_POST['fg_key'] ) : $title;
+		$key      = sanitize_key( str_replace( '-', '_', sanitize_title( $raw_key ) ) );
+		$pts      = isset( $_POST['fg_post_types'] ) && is_array( $_POST['fg_post_types'] ) ? array_map( 'sanitize_key', wp_unslash( $_POST['fg_post_types'] ) ) : array( 'page' );
+		$spec_ids = isset( $_POST['fg_specific_ids'] ) ? sanitize_text_field( wp_unslash( $_POST['fg_specific_ids'] ) ) : '';
+
+		if ( '' === $key ) {
+			wp_safe_redirect( add_query_arg( array( 'tab' => 'facet_groups', 'cm_status' => 'invalid' ), admin_url( 'admin.php?page=utilfoge-facet' ) ) );
+			exit;
+		}
+
+		$f_labels = isset( $_POST['f_label'] ) && is_array( $_POST['f_label'] ) ? wp_unslash( $_POST['f_label'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$f_keys   = isset( $_POST['f_key'] ) && is_array( $_POST['f_key'] ) ? wp_unslash( $_POST['f_key'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$f_types  = isset( $_POST['f_type'] ) && is_array( $_POST['f_type'] ) ? wp_unslash( $_POST['f_type'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$f_extras = isset( $_POST['f_extra'] ) && is_array( $_POST['f_extra'] ) ? wp_unslash( $_POST['f_extra'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+
+		$fields = array();
+		foreach ( $f_keys as $i => $raw_fk ) {
+			$lbl = isset( $f_labels[ $i ] ) ? sanitize_text_field( (string) $f_labels[ $i ] ) : '';
+			$fk  = '' !== trim( (string) $raw_fk ) ? sanitize_key( (string) $raw_fk ) : sanitize_key( str_replace( '-', '_', sanitize_title( $lbl ) ) );
+			if ( '' === $fk ) {
+				continue;
+			}
+			$ft = isset( $f_types[ $i ] ) ? sanitize_key( (string) $f_types[ $i ] ) : 'text';
+			if ( ! in_array( $ft, self::FACET_TYPES, true ) ) {
+				$ft = 'text';
+			}
+			$entry = array(
+				'key'   => $fk,
+				'label' => '' !== $lbl ? $lbl : ucfirst( str_replace( '_', ' ', $fk ) ),
+				'type'  => $ft,
+			);
+			$extra = isset( $f_extras[ $i ] ) ? trim( (string) $f_extras[ $i ] ) : '';
+			if ( 'select' === $ft && '' !== $extra ) {
+				$entry['choices'] = array_values( array_filter( array_map( 'trim', explode( ',', $extra ) ) ) );
+			} elseif ( 'group' === $ft && '' !== $extra ) {
+				$subs = array();
+				foreach ( explode( ',', $extra ) as $pair ) {
+					$parts = array_map( 'trim', explode( ':', $pair, 2 ) );
+					$sk    = sanitize_key( $parts[0] );
+					if ( '' === $sk ) {
+						continue;
+					}
+					$subs[] = array(
+						'key'   => $sk,
+						'label' => isset( $parts[1] ) && '' !== $parts[1] ? sanitize_text_field( $parts[1] ) : ucfirst( $sk ),
+						'type'  => 'text',
+					);
+				}
+				$entry['sub_fields'] = $subs;
+			}
+			$fields[] = $entry;
+		}
+
+		$groups         = get_option( self::FACET_OPTION, array() );
+		$groups         = is_array( $groups ) ? $groups : array();
+		$groups[ $key ] = array(
+			'title'        => '' !== $title ? $title : ucfirst( $key ),
+			'post_types'   => array_values( array_filter( $pts ) ),
+			'specific_ids' => $spec_ids,
+			'fields'       => $fields,
+		);
+
+		update_option( self::FACET_OPTION, self::sanitize_facet_groups( $groups ), false );
+		wp_safe_redirect( add_query_arg( array( 'tab' => 'facet_groups', 'cm_status' => 'saved' ), admin_url( 'admin.php?page=utilfoge-facet' ) ) );
+		exit;
+	}
+
+	/**
+	 * Delete a Facet Field Group.
+	 */
+	public function handle_delete_facet_group() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Unauthorized.', 'utility-for-generatepress' ) );
+		}
+		check_admin_referer( 'utilfoge_delete_facet_group' );
+		$key    = isset( $_GET['key'] ) ? sanitize_key( wp_unslash( $_GET['key'] ) ) : '';
+		$groups = get_option( self::FACET_OPTION, array() );
+		if ( is_array( $groups ) && isset( $groups[ $key ] ) ) {
+			unset( $groups[ $key ] );
+			update_option( self::FACET_OPTION, $groups, false );
+		}
+		wp_safe_redirect( add_query_arg( array( 'tab' => 'facet_groups', 'cm_status' => 'deleted' ), admin_url( 'admin.php?page=utilfoge-facet' ) ) );
+		exit;
+	}
+
+	/**
+	 * Handle saving a visual Option Page schema.
+	 */
+	public function handle_save_option_page_visual() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Unauthorized.', 'utility-for-generatepress' ) );
+		}
+		check_admin_referer( 'utilfoge_save_option_page_visual' );
+
+		$title    = isset( $_POST['op_title'] ) ? sanitize_text_field( wp_unslash( $_POST['op_title'] ) ) : '';
+		$raw_slug = isset( $_POST['op_slug'] ) && '' !== trim( (string) wp_unslash( $_POST['op_slug'] ) ) ? (string) wp_unslash( $_POST['op_slug'] ) : $title;
+		$slug     = sanitize_key( str_replace( '-', '_', sanitize_title( $raw_slug ) ) );
+
+		if ( '' === $slug ) {
+			wp_safe_redirect( add_query_arg( array( 'tab' => 'option_pages', 'cm_status' => 'invalid' ), admin_url( 'admin.php?page=utilfoge-facet' ) ) );
+			exit;
+		}
+
+		$keys   = isset( $_POST['op_f_key'] ) && is_array( $_POST['op_f_key'] ) ? wp_unslash( $_POST['op_f_key'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$labels = isset( $_POST['op_f_label'] ) && is_array( $_POST['op_f_label'] ) ? wp_unslash( $_POST['op_f_label'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$types  = isset( $_POST['op_f_type'] ) && is_array( $_POST['op_f_type'] ) ? wp_unslash( $_POST['op_f_type'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$fields = array();
+		foreach ( $keys as $i => $raw_k ) {
+			$fk = sanitize_key( (string) $raw_k );
+			if ( '' === $fk ) {
+				continue;
+			}
+			$ft       = ( isset( $types[ $i ] ) && 'textarea' === $types[ $i ] ) ? 'textarea' : 'text';
+			$fields[] = array(
+				'key'   => $fk,
+				'label' => isset( $labels[ $i ] ) && '' !== trim( (string) $labels[ $i ] ) ? sanitize_text_field( (string) $labels[ $i ] ) : ucfirst( $fk ),
+				'type'  => $ft,
+			);
+		}
+
+		$pages          = get_option( self::PAGES_OPTION, array() );
+		$pages          = is_array( $pages ) ? $pages : array();
+		$pages[ $slug ] = array(
+			'title'  => '' !== $title ? $title : ucfirst( $slug ),
+			'fields' => $fields,
+		);
+		update_option( self::PAGES_OPTION, $pages, false );
+
+		wp_safe_redirect( add_query_arg( array( 'tab' => 'option_pages', 'cm_status' => 'saved' ), admin_url( 'admin.php?page=utilfoge-facet' ) ) );
+		exit;
+	}
+
+	/**
+	 * Delete an Option Page schema.
+	 */
+	public function handle_delete_option_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Unauthorized.', 'utility-for-generatepress' ) );
+		}
+		check_admin_referer( 'utilfoge_delete_option_page' );
+		$slug  = isset( $_GET['slug'] ) ? sanitize_key( wp_unslash( $_GET['slug'] ) ) : '';
+		$pages = get_option( self::PAGES_OPTION, array() );
+		if ( is_array( $pages ) && isset( $pages[ $slug ] ) ) {
+			unset( $pages[ $slug ] );
+			update_option( self::PAGES_OPTION, $pages, false );
+		}
+		wp_safe_redirect( add_query_arg( array( 'tab' => 'option_pages', 'cm_status' => 'deleted' ), admin_url( 'admin.php?page=utilfoge-facet' ) ) );
+		exit;
+	}
+
+	/**
+	 * Handle saving raw JSON or Site Profile from WP Admin.
 	 */
 	public function handle_content_model_save() {
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -468,43 +685,14 @@ class UTILFOGE_Content_Model {
 				flush_rewrite_rules( false );
 				$status = 'saved';
 			}
-		} elseif ( 'option_pages' === $section ) {
-			$raw = isset( $_POST['option_pages_json'] ) ? wp_unslash( $_POST['option_pages_json'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-			$dec = json_decode( (string) $raw, true );
-			if ( is_array( $dec ) ) {
-				$sanitized = array();
-				foreach ( $dec as $slug => $page ) {
-					$k = sanitize_key( (string) $slug );
-					if ( '' === $k || ! is_array( $page ) ) {
-						continue;
-					}
-					$fields = array();
-					if ( ! empty( $page['fields'] ) && is_array( $page['fields'] ) ) {
-						foreach ( $page['fields'] as $f ) {
-							if ( ! is_array( $f ) || empty( $f['key'] ) ) {
-								continue;
-							}
-							$fields[] = array(
-								'key'   => sanitize_key( (string) $f['key'] ),
-								'label' => sanitize_text_field( (string) ( $f['label'] ?? $f['key'] ) ),
-								'type'  => in_array( (string) ( $f['type'] ?? 'text' ), array( 'text', 'textarea' ), true ) ? (string) $f['type'] : 'text',
-							);
-						}
-					}
-					$sanitized[ $k ] = array(
-						'title'  => sanitize_text_field( (string) ( $page['title'] ?? ucfirst( $k ) ) ),
-						'fields' => $fields,
-					);
-				}
-				update_option( self::PAGES_OPTION, $sanitized, false );
-				$status = 'saved';
-			}
-		} elseif ( 'facet_groups' === $section ) {
-			$raw = isset( $_POST['facet_groups_json'] ) ? wp_unslash( $_POST['facet_groups_json'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-			$dec = json_decode( (string) $raw, true );
-			if ( is_array( $dec ) ) {
-				$sanitized = self::sanitize_facet_groups( $dec );
-				update_option( self::FACET_OPTION, $sanitized, false );
+		} elseif ( 'facet_json' === $section ) {
+			$raw_fg = isset( $_POST['facet_groups_json'] ) ? wp_unslash( $_POST['facet_groups_json'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			$raw_op = isset( $_POST['option_pages_json'] ) ? wp_unslash( $_POST['option_pages_json'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			$dec_fg = json_decode( (string) $raw_fg, true );
+			$dec_op = json_decode( (string) $raw_op, true );
+			if ( is_array( $dec_fg ) && is_array( $dec_op ) ) {
+				update_option( self::FACET_OPTION, self::sanitize_facet_groups( $dec_fg ), false );
+				update_option( self::PAGES_OPTION, $dec_op, false );
 				$status = 'saved';
 			}
 		} elseif ( 'site_profile' === $section ) {
@@ -529,10 +717,11 @@ class UTILFOGE_Content_Model {
 		}
 
 		$return_page = ( 'cpts' === $section ) ? 'utilfoge-archetype' : 'utilfoge-facet';
+		$return_tab  = ( 'cpts' === $section ) ? 'json' : ( 'facet_json' === $section ? 'json' : $section );
 		wp_safe_redirect(
 			add_query_arg(
 				array(
-					'tab'       => $section,
+					'tab'       => $return_tab,
 					'cm_status' => $status,
 				),
 				admin_url( 'admin.php?page=' . $return_page )
@@ -542,7 +731,7 @@ class UTILFOGE_Content_Model {
 	}
 
 	/**
-	 * Sanitize Facet field group JSON definitions (capped to 10 core types).
+	 * Sanitize Facet field group definitions (capped to 10 core types).
 	 *
 	 * @param array $groups Raw groups array.
 	 * @return array
@@ -597,20 +786,24 @@ class UTILFOGE_Content_Model {
 				}
 			}
 			$out[ $gk ] = array(
-				'title'      => sanitize_text_field( (string) ( $group['title'] ?? ucfirst( $gk ) ) ),
-				'post_types' => ! empty( $group['post_types'] ) && is_array( $group['post_types'] )
+				'title'        => sanitize_text_field( (string) ( $group['title'] ?? ucfirst( $gk ) ) ),
+				'post_types'   => ! empty( $group['post_types'] ) && is_array( $group['post_types'] )
 					? array_map( 'sanitize_key', $group['post_types'] )
 					: array( 'page' ),
-				'fields'     => $fields,
+				'specific_ids' => isset( $group['specific_ids'] ) ? sanitize_text_field( (string) $group['specific_ids'] ) : '',
+				'fields'       => $fields,
 			);
 		}
 		return $out;
 	}
 
 	/**
-	 * Register lightweight meta boxes for defined Facet field groups.
+	 * Register meta boxes for defined Facet field groups (respecting Specific IDs filter).
+	 *
+	 * @param string  $post_type Post type slug.
+	 * @param WP_Post $post      Post object (optional).
 	 */
-	public function register_facet_meta_boxes() {
+	public function register_facet_meta_boxes( $post_type = '', $post = null ) {
 		$groups = get_option( self::FACET_OPTION, array() );
 		if ( ! is_array( $groups ) ) {
 			return;
@@ -620,12 +813,21 @@ class UTILFOGE_Content_Model {
 				continue;
 			}
 			$post_types = ! empty( $group['post_types'] ) && is_array( $group['post_types'] ) ? $group['post_types'] : array( 'page' );
+			if ( $post_type && ! in_array( $post_type, $post_types, true ) ) {
+				continue;
+			}
+			if ( ! empty( $group['specific_ids'] ) && $post && isset( $post->ID ) ) {
+				$allowed_ids = array_filter( array_map( 'absint', explode( ',', (string) $group['specific_ids'] ) ) );
+				if ( ! empty( $allowed_ids ) && ! in_array( (int) $post->ID, $allowed_ids, true ) ) {
+					continue;
+				}
+			}
 			foreach ( $post_types as $pt ) {
 				add_meta_box(
 					'utilfoge_facet_' . sanitize_key( (string) $group_key ),
 					sanitize_text_field( (string) ( $group['title'] ?? ucfirst( (string) $group_key ) ) ),
-					function ( $post ) use ( $group_key, $group ) {
-						$this->render_facet_meta_box( $post, $group_key, $group );
+					function ( $p ) use ( $group_key, $group ) {
+						$this->render_facet_meta_box( $p, $group_key, $group );
 					},
 					sanitize_key( (string) $pt ),
 					'normal',
@@ -651,7 +853,7 @@ class UTILFOGE_Content_Model {
 			$type  = sanitize_key( (string) ( $field['type'] ?? 'text' ) );
 			$val   = get_post_meta( $post->ID, $key, true );
 			$name  = 'utilfoge_facet[' . $group_key . '][' . $key . ']';
-			echo '<tr><th style="width:200px;"><label>' . esc_html( $label ) . '<br/><code style="font-weight:400;font-size:11px;">' . esc_html( $key . ' · ' . $type ) . '</code></label></th><td>';
+			echo '<tr><th style="width:200px;"><label>' . esc_html( $label ) . '<br/><code style="font-weight:400;font-size:11px;">' . esc_html( $key . ' (' . $type . ')' ) . '</code></label></th><td>';
 			if ( 'textarea' === $type ) {
 				echo '<textarea name="' . esc_attr( $name ) . '" rows="3" class="large-text">' . esc_textarea( (string) $val ) . '</textarea>';
 			} elseif ( 'number' === $type ) {
@@ -741,12 +943,17 @@ class UTILFOGE_Content_Model {
 	}
 
 	/**
-	 * Render Foundry → Archetype page (CPTs & Taxonomies JSON).
+	 * Render Foundry > Archetype page (Visual Post Types GUI + JSON tab).
 	 */
 	public function render_archetype_page() {
+		$tab    = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'post_types'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$status = isset( $_GET['cm_status'] ) ? sanitize_key( wp_unslash( $_GET['cm_status'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$edit   = isset( $_GET['edit'] ) ? sanitize_key( wp_unslash( $_GET['edit'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$cpts   = get_option( self::CPT_OPTION, array() );
 		$cpts   = is_array( $cpts ) ? $cpts : array();
+		$active = ( '' !== $edit && isset( $cpts[ $edit ] ) ) ? $cpts[ $edit ] : array();
+		$supps  = ! empty( $active['supports'] ) && is_array( $active['supports'] ) ? $active['supports'] : array( 'title', 'editor', 'thumbnail', 'excerpt', 'custom-fields' );
+		$taxes  = ! empty( $active['taxonomies'] ) && is_array( $active['taxonomies'] ) ? $active['taxonomies'] : array();
 		?>
 		<div class="utilfoge-dashboard-header">
 			<div class="utilfoge-dashboard-header__title">
@@ -756,46 +963,229 @@ class UTILFOGE_Content_Model {
 				</h1>
 			</div>
 			<div class="utilfoge-dashboard-header__nav">
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-archetype' ) ); ?>" class="utilfoge-active"><?php esc_html_e( 'Archetype', 'utility-for-generatepress' ); ?></a>
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-facet' ) ); ?>"><?php esc_html_e( 'Facet', 'utility-for-generatepress' ); ?></a>
+				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-archetype&tab=post_types' ) ); ?>" class="<?php echo 'post_types' === $tab ? 'utilfoge-active' : ''; ?>"><?php esc_html_e( 'Post Types', 'utility-for-generatepress' ); ?></a>
+				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-archetype&tab=json' ) ); ?>" class="<?php echo 'json' === $tab ? 'utilfoge-active' : ''; ?>"><?php esc_html_e( 'JSON', 'utility-for-generatepress' ); ?></a>
 				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-foundry' ) ); ?>"><?php esc_html_e( '← Foundry', 'utility-for-generatepress' ); ?></a>
 			</div>
 		</div>
+
 		<div class="wrap" style="margin-top:0;">
 			<div class="utilfoge-dashboard-content">
 				<?php if ( 'saved' === $status ) : ?>
-					<div class="utilfoge-notice-success"><p><?php esc_html_e( 'CPT schemas saved and rewrite rules flushed.', 'utility-for-generatepress' ); ?></p></div>
+					<div class="utilfoge-notice-success"><p><?php esc_html_e( 'CPT schema saved and rewrite rules flushed.', 'utility-for-generatepress' ); ?></p></div>
+				<?php elseif ( 'deleted' === $status ) : ?>
+					<div class="utilfoge-notice-success"><p><?php esc_html_e( 'Post type removed and rewrite rules flushed.', 'utility-for-generatepress' ); ?></p></div>
 				<?php elseif ( 'invalid' === $status ) : ?>
-					<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'Invalid JSON format. Nothing was changed.', 'utility-for-generatepress' ); ?></p></div>
+					<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'Invalid input or JSON format. Nothing was changed.', 'utility-for-generatepress' ); ?></p></div>
 				<?php endif; ?>
-				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="utilfoge-advanced-section">
-					<input type="hidden" name="action" value="utilfoge_save_content_model" />
-					<input type="hidden" name="section" value="cpts" />
-					<?php wp_nonce_field( 'utilfoge_save_content_model' ); ?>
-					<h2><?php esc_html_e( 'Registered Custom Post Types & Taxonomies (JSON)', 'utility-for-generatepress' ); ?></h2>
-					<p class="description" style="margin-bottom:12px;"><?php esc_html_e( 'Edit, import, or export Config-as-Code CPT schemas.', 'utility-for-generatepress' ); ?></p>
-					<textarea name="cpts_json" rows="16"><?php echo esc_textarea( (string) wp_json_encode( $cpts, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) ); ?></textarea>
-					<div class="utilfoge-form-footer">
-						<button type="submit" class="components-button is-primary"><?php esc_html_e( 'Save Archetype JSON & Flush Rules', 'utility-for-generatepress' ); ?></button>
+
+				<?php if ( 'json' === $tab ) : ?>
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="utilfoge-card">
+						<input type="hidden" name="action" value="utilfoge_save_content_model" />
+						<input type="hidden" name="section" value="cpts" />
+						<?php wp_nonce_field( 'utilfoge_save_content_model' ); ?>
+						<div class="utilfoge-card__header">
+							<div>
+								<h2><?php esc_html_e( 'Config-as-Code CPTs & Taxonomies (JSON)', 'utility-for-generatepress' ); ?></h2>
+								<p><?php esc_html_e( 'Import, export, or bulk-edit Custom Post Type schemas.', 'utility-for-generatepress' ); ?></p>
+							</div>
+						</div>
+						<div class="utilfoge-card__body">
+							<textarea name="cpts_json" rows="18" class="utilfoge-snippet-area"><?php echo esc_textarea( (string) wp_json_encode( $cpts, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) ); ?></textarea>
+							<div class="utilfoge-form-footer">
+								<button type="submit" class="components-button is-primary"><?php esc_html_e( 'Save JSON & Flush Rules', 'utility-for-generatepress' ); ?></button>
+							</div>
+						</div>
+					</form>
+				<?php else : ?>
+					<div class="utilfoge-card">
+						<div class="utilfoge-card__header">
+							<div>
+								<h2><?php esc_html_e( 'Registered Post Types', 'utility-for-generatepress' ); ?></h2>
+								<p><?php esc_html_e( 'Create Custom Post Types and Taxonomies visually without writing boilerplate PHP.', 'utility-for-generatepress' ); ?></p>
+							</div>
+						</div>
+						<div class="utilfoge-card__body">
+							<?php if ( empty( $cpts ) ) : ?>
+								<p class="description"><?php esc_html_e( 'No custom post types created yet. Use the form below to add your first Post Type.', 'utility-for-generatepress' ); ?></p>
+							<?php else : ?>
+								<div class="utilfoge-table-wrap">
+									<table class="widefat striped">
+										<thead>
+											<tr>
+												<th><?php esc_html_e( 'Label', 'utility-for-generatepress' ); ?></th>
+												<th><?php esc_html_e( 'Slug', 'utility-for-generatepress' ); ?></th>
+												<th><?php esc_html_e( 'Rewrite', 'utility-for-generatepress' ); ?></th>
+												<th><?php esc_html_e( 'Taxonomies', 'utility-for-generatepress' ); ?></th>
+												<th><?php esc_html_e( 'Flags', 'utility-for-generatepress' ); ?></th>
+												<th><?php esc_html_e( 'Actions', 'utility-for-generatepress' ); ?></th>
+											</tr>
+										</thead>
+										<tbody>
+											<?php foreach ( $cpts as $slug => $cfg ) : ?>
+												<tr>
+													<td><strong><?php echo esc_html( $cfg['label'] ?? ucfirst( $slug ) ); ?></strong></td>
+													<td><code><?php echo esc_html( $slug ); ?></code></td>
+													<td><code>/<?php echo esc_html( $cfg['rewrite_slug'] ?? $slug ); ?>/</code></td>
+													<td><?php echo esc_html( (string) count( (array) ( $cfg['taxonomies'] ?? array() ) ) ); ?></td>
+													<td>
+														<?php if ( ! empty( $cfg['public'] ) ) : ?><span class="utilfoge-pill utilfoge-pill--success">public</span><?php endif; ?>
+														<?php if ( ! empty( $cfg['has_archive'] ) ) : ?><span class="utilfoge-pill utilfoge-pill--info">archive</span><?php endif; ?>
+													</td>
+													<td style="display:flex;gap:6px;">
+														<a class="components-button is-secondary" href="<?php echo esc_url( add_query_arg( array( 'tab' => 'post_types', 'edit' => $slug ), admin_url( 'admin.php?page=utilfoge-archetype' ) ) ); ?>"><?php esc_html_e( 'Edit', 'utility-for-generatepress' ); ?></a>
+														<a class="components-button is-secondary" href="<?php echo esc_url( wp_nonce_url( add_query_arg( array( 'action' => 'utilfoge_delete_archetype', 'slug' => $slug ), admin_url( 'admin-post.php' ) ), 'utilfoge_delete_archetype' ) ); ?>" onclick="return window.confirm('Delete this post type schema?');"><?php esc_html_e( 'Delete', 'utility-for-generatepress' ); ?></a>
+													</td>
+												</tr>
+											<?php endforeach; ?>
+										</tbody>
+									</table>
+								</div>
+							<?php endif; ?>
+						</div>
 					</div>
-				</form>
+
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="utilfoge-card">
+						<input type="hidden" name="action" value="utilfoge_save_archetype_visual" />
+						<?php wp_nonce_field( 'utilfoge_save_archetype_visual' ); ?>
+						<div class="utilfoge-card__header">
+							<div>
+								<h2><?php echo '' !== $edit ? esc_html( 'Edit Post Type: ' . $edit ) : esc_html__( 'Add New Post Type', 'utility-for-generatepress' ); ?></h2>
+								<p><?php esc_html_e( 'All fields are stored cleanly in Config-as-Code JSON and stay synced with the JSON tab.', 'utility-for-generatepress' ); ?></p>
+							</div>
+							<?php if ( '' !== $edit ) : ?>
+								<a class="components-button is-secondary" href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-archetype&tab=post_types' ) ); ?>"><?php esc_html_e( '+ New Post Type', 'utility-for-generatepress' ); ?></a>
+							<?php endif; ?>
+						</div>
+						<div class="utilfoge-card__body">
+							<div class="utilfoge-form-grid">
+								<div class="utilfoge-field">
+									<label for="cpt_label"><?php esc_html_e( 'Plural Label', 'utility-for-generatepress' ); ?></label>
+									<input id="cpt_label" type="text" name="cpt_label" value="<?php echo esc_attr( $active['label'] ?? '' ); ?>" placeholder="Services" required />
+								</div>
+								<div class="utilfoge-field">
+									<label for="cpt_singular"><?php esc_html_e( 'Singular Label', 'utility-for-generatepress' ); ?></label>
+									<input id="cpt_singular" type="text" name="cpt_singular" value="<?php echo esc_attr( $active['singular_label'] ?? '' ); ?>" placeholder="Service" />
+								</div>
+								<div class="utilfoge-field">
+									<label for="cpt_slug"><?php esc_html_e( 'Post Type Slug', 'utility-for-generatepress' ); ?></label>
+									<input id="cpt_slug" type="text" name="cpt_slug" value="<?php echo esc_attr( $edit ); ?>" placeholder="services" required />
+								</div>
+								<div class="utilfoge-field">
+									<label for="cpt_rewrite"><?php esc_html_e( 'Rewrite Slug', 'utility-for-generatepress' ); ?></label>
+									<input id="cpt_rewrite" type="text" name="cpt_rewrite" value="<?php echo esc_attr( $active['rewrite_slug'] ?? '' ); ?>" placeholder="services" />
+								</div>
+								<div class="utilfoge-field">
+									<label for="cpt_icon"><?php esc_html_e( 'Menu Icon (Dashicon)', 'utility-for-generatepress' ); ?></label>
+									<input id="cpt_icon" type="text" name="cpt_icon" list="uf-dashicons" value="<?php echo esc_attr( $active['menu_icon'] ?? 'dashicons-admin-post' ); ?>" />
+									<datalist id="uf-dashicons">
+										<option value="dashicons-admin-post"></option>
+										<option value="dashicons-portfolio"></option>
+										<option value="dashicons-briefcase"></option>
+										<option value="dashicons-products"></option>
+										<option value="dashicons-groups"></option>
+										<option value="dashicons-testimonial"></option>
+										<option value="dashicons-location-alt"></option>
+									</datalist>
+								</div>
+								<div class="utilfoge-field">
+									<label><?php esc_html_e( 'Visibility', 'utility-for-generatepress' ); ?></label>
+									<div class="utilfoge-checkbox-group">
+										<label><input type="checkbox" name="cpt_public" value="1" <?php checked( empty( $active ) || ! empty( $active['public'] ) ); ?> /> <?php esc_html_e( 'Public', 'utility-for-generatepress' ); ?></label>
+										<label><input type="checkbox" name="cpt_archive" value="1" <?php checked( empty( $active ) || ! empty( $active['has_archive'] ) ); ?> /> <?php esc_html_e( 'Has Archive', 'utility-for-generatepress' ); ?></label>
+									</div>
+								</div>
+							</div>
+
+							<div class="utilfoge-field" style="margin-top:16px;">
+								<label><?php esc_html_e( 'Supports', 'utility-for-generatepress' ); ?></label>
+								<div class="utilfoge-checkbox-group">
+									<?php foreach ( array( 'title' => 'Title', 'editor' => 'Editor', 'thumbnail' => 'Featured Image', 'excerpt' => 'Excerpt', 'custom-fields' => 'Custom Fields', 'revisions' => 'Revisions' ) as $sk => $sl ) : ?>
+										<label><input type="checkbox" name="cpt_supports[]" value="<?php echo esc_attr( $sk ); ?>" <?php checked( in_array( $sk, $supps, true ) ); ?> /> <?php echo esc_html( $sl ); ?></label>
+									<?php endforeach; ?>
+								</div>
+							</div>
+
+							<div class="utilfoge-card__section">
+								<h3><?php esc_html_e( 'Attached Taxonomies', 'utility-for-generatepress' ); ?></h3>
+								<div id="uf-tax-rows" style="display:grid;gap:8px;margin-bottom:10px;">
+									<?php foreach ( $taxes as $ti => $tax ) :
+										$t_slug = is_array( $tax ) ? (string) ( $tax['slug'] ?? '' ) : (string) $tax;
+										$t_lbl  = is_array( $tax ) ? (string) ( $tax['label'] ?? ucfirst( $t_slug ) ) : ucfirst( $t_slug );
+										$t_hier = is_array( $tax ) ? ! empty( $tax['hierarchical'] ) : true;
+										?>
+										<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+											<input type="text" name="tax_slug[]" value="<?php echo esc_attr( $t_slug ); ?>" placeholder="service_category" style="width:200px;" />
+											<input type="text" name="tax_label[]" value="<?php echo esc_attr( $t_lbl ); ?>" placeholder="Categories" style="width:200px;" />
+											<select name="tax_hier[]" style="width:150px;">
+												<option value="1" <?php selected( $t_hier, true ); ?>><?php esc_html_e( 'Hierarchical', 'utility-for-generatepress' ); ?></option>
+												<option value="0" <?php selected( $t_hier, false ); ?>><?php esc_html_e( 'Tag-like (Flat)', 'utility-for-generatepress' ); ?></option>
+											</select>
+											<button type="button" class="components-button is-secondary" onclick="this.parentNode.remove();"><?php esc_html_e( 'Remove', 'utility-for-generatepress' ); ?></button>
+										</div>
+									<?php endforeach; ?>
+								</div>
+								<button type="button" class="components-button is-secondary" onclick="ufAddTaxRow();"><?php esc_html_e( '+ Add Taxonomy', 'utility-for-generatepress' ); ?></button>
+							</div>
+
+							<div class="utilfoge-form-footer">
+								<button type="submit" class="components-button is-primary"><?php esc_html_e( 'Save & Flush Rewrite Rules', 'utility-for-generatepress' ); ?></button>
+							</div>
+						</div>
+					</form>
+					<script>
+					(function() {
+						var lbl = document.getElementById('cpt_label');
+						var slug = document.getElementById('cpt_slug');
+						var rw = document.getElementById('cpt_rewrite');
+						if (lbl && slug) {
+							lbl.addEventListener('input', function() {
+								if (slug.value && slug.dataset.touched === '1') return;
+								var clean = lbl.value.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+								slug.value = clean;
+								if (rw && !rw.dataset.touched) rw.value = clean.replace(/_/g, '-');
+							});
+							slug.addEventListener('input', function() { slug.dataset.touched = '1'; });
+							if (rw) rw.addEventListener('input', function() { rw.dataset.touched = '1'; });
+						}
+					})();
+					function ufAddTaxRow() {
+						var wrap = document.getElementById('uf-tax-rows');
+						if (!wrap) return;
+						var row = document.createElement('div');
+						row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;';
+						row.innerHTML = '<input type="text" name="tax_slug[]" placeholder="service_category" style="width:200px;" />'
+							+ '<input type="text" name="tax_label[]" placeholder="Categories" style="width:200px;" />'
+							+ '<select name="tax_hier[]" style="width:150px;"><option value="1">Hierarchical</option><option value="0">Tag-like (Flat)</option></select>'
+							+ '<button type="button" class="components-button is-secondary" onclick="this.parentNode.remove();">Remove</button>';
+						wrap.appendChild(row);
+					}
+					</script>
+				<?php endif; ?>
 			</div>
 		</div>
 		<?php
 	}
 
 	/**
-	 * Render Foundry → Facet page (10-type Field Groups, Option Pages, Site Profile & Field Bridge).
+	 * Render Foundry > Facet page (Visual Field Groups, Option Pages, Site Profile & JSON).
 	 */
 	public function render_facet_page() {
-		$tab     = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'facet_groups'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$status  = isset( $_GET['cm_status'] ) ? sanitize_key( wp_unslash( $_GET['cm_status'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$groups  = get_option( self::FACET_OPTION, array() );
-		$pages   = get_option( self::PAGES_OPTION, array() );
-		$profile = get_option( UTILFOGE_Bridge::PROFILE_OPTION, array() );
-		$groups  = is_array( $groups ) ? $groups : array();
-		$pages   = is_array( $pages ) ? $pages : array();
-		$profile = is_array( $profile ) ? $profile : array();
+		$tab      = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'facet_groups'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$status   = isset( $_GET['cm_status'] ) ? sanitize_key( wp_unslash( $_GET['cm_status'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$edit_fg  = isset( $_GET['edit_group'] ) ? sanitize_key( wp_unslash( $_GET['edit_group'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$edit_op  = isset( $_GET['edit_page'] ) ? sanitize_key( wp_unslash( $_GET['edit_page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$groups   = get_option( self::FACET_OPTION, array() );
+		$pages    = get_option( self::PAGES_OPTION, array() );
+		$profile  = get_option( UTILFOGE_Bridge::PROFILE_OPTION, array() );
+		$groups   = is_array( $groups ) ? $groups : array();
+		$pages    = is_array( $pages ) ? $pages : array();
+		$profile  = is_array( $profile ) ? $profile : array();
+		$has_acf  = function_exists( 'get_field' );
+		$has_mb   = function_exists( 'rwmb_meta' );
+		$all_pts  = get_post_types( array( 'public' => true ), 'objects' );
+		$active_g = ( '' !== $edit_fg && isset( $groups[ $edit_fg ] ) ) ? $groups[ $edit_fg ] : array();
+		$active_p = ( '' !== $edit_op && isset( $pages[ $edit_op ] ) ) ? $pages[ $edit_op ] : array();
 		?>
 		<div class="utilfoge-dashboard-header">
 			<div class="utilfoge-dashboard-header__title">
@@ -808,144 +1198,338 @@ class UTILFOGE_Content_Model {
 				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-facet&tab=facet_groups' ) ); ?>" class="<?php echo 'facet_groups' === $tab ? 'utilfoge-active' : ''; ?>"><?php esc_html_e( 'Field Groups', 'utility-for-generatepress' ); ?></a>
 				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-facet&tab=option_pages' ) ); ?>" class="<?php echo 'option_pages' === $tab ? 'utilfoge-active' : ''; ?>"><?php esc_html_e( 'Option Pages', 'utility-for-generatepress' ); ?></a>
 				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-facet&tab=site_profile' ) ); ?>" class="<?php echo 'site_profile' === $tab ? 'utilfoge-active' : ''; ?>"><?php esc_html_e( 'Site Profile', 'utility-for-generatepress' ); ?></a>
+				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-facet&tab=json' ) ); ?>" class="<?php echo 'json' === $tab ? 'utilfoge-active' : ''; ?>"><?php esc_html_e( 'JSON', 'utility-for-generatepress' ); ?></a>
 				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-foundry' ) ); ?>"><?php esc_html_e( '← Foundry', 'utility-for-generatepress' ); ?></a>
 			</div>
 		</div>
+
 		<div class="wrap" style="margin-top:0;">
 			<div class="utilfoge-dashboard-content">
 				<?php if ( 'saved' === $status ) : ?>
 					<div class="utilfoge-notice-success"><p><?php esc_html_e( 'Facet configuration saved.', 'utility-for-generatepress' ); ?></p></div>
+				<?php elseif ( 'deleted' === $status ) : ?>
+					<div class="utilfoge-notice-success"><p><?php esc_html_e( 'Item deleted.', 'utility-for-generatepress' ); ?></p></div>
 				<?php elseif ( 'invalid' === $status ) : ?>
-					<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'Invalid JSON format. Nothing was changed.', 'utility-for-generatepress' ); ?></p></div>
+					<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'Invalid input or JSON format. Nothing was changed.', 'utility-for-generatepress' ); ?></p></div>
 				<?php endif; ?>
 
 				<?php if ( 'option_pages' === $tab ) : ?>
-					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="utilfoge-advanced-section">
-						<input type="hidden" name="action" value="utilfoge_save_content_model" />
-						<input type="hidden" name="section" value="option_pages" />
-						<?php wp_nonce_field( 'utilfoge_save_content_model' ); ?>
-						<h2><?php esc_html_e( 'Lightweight Option Pages (Config-as-Code JSON)', 'utility-for-generatepress' ); ?></h2>
-						<textarea name="option_pages_json" rows="16"><?php echo esc_textarea( (string) wp_json_encode( $pages, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) ); ?></textarea>
-						<div class="utilfoge-form-footer"><button type="submit" class="components-button is-primary"><?php esc_html_e( 'Save Option Pages JSON', 'utility-for-generatepress' ); ?></button></div>
+					<div class="utilfoge-card">
+						<div class="utilfoge-card__header">
+							<div>
+								<h2><?php esc_html_e( 'Option Pages', 'utility-for-generatepress' ); ?></h2>
+								<p><?php esc_html_e( 'Lightweight site-wide settings pages registered under WordPress Settings.', 'utility-for-generatepress' ); ?></p>
+							</div>
+						</div>
+						<div class="utilfoge-card__body">
+							<?php if ( empty( $pages ) ) : ?>
+								<p class="description"><?php esc_html_e( 'No option pages defined yet.', 'utility-for-generatepress' ); ?></p>
+							<?php else : ?>
+								<div class="utilfoge-table-wrap">
+									<table class="widefat striped">
+										<thead><tr><th><?php esc_html_e( 'Title', 'utility-for-generatepress' ); ?></th><th><?php esc_html_e( 'Slug', 'utility-for-generatepress' ); ?></th><th><?php esc_html_e( 'Fields', 'utility-for-generatepress' ); ?></th><th><?php esc_html_e( 'Actions', 'utility-for-generatepress' ); ?></th></tr></thead>
+										<tbody>
+											<?php foreach ( $pages as $slug => $pg ) : ?>
+												<tr>
+													<td><strong><?php echo esc_html( $pg['title'] ?? ucfirst( $slug ) ); ?></strong></td>
+													<td><code><?php echo esc_html( $slug ); ?></code></td>
+													<td><?php echo esc_html( (string) count( (array) ( $pg['fields'] ?? array() ) ) ); ?></td>
+													<td style="display:flex;gap:6px;">
+														<a class="components-button is-secondary" href="<?php echo esc_url( add_query_arg( array( 'tab' => 'option_pages', 'edit_page' => $slug ), admin_url( 'admin.php?page=utilfoge-facet' ) ) ); ?>"><?php esc_html_e( 'Edit', 'utility-for-generatepress' ); ?></a>
+														<a class="components-button is-secondary" href="<?php echo esc_url( wp_nonce_url( add_query_arg( array( 'action' => 'utilfoge_delete_option_page', 'slug' => $slug ), admin_url( 'admin-post.php' ) ), 'utilfoge_delete_option_page' ) ); ?>" onclick="return window.confirm('Delete this option page?');"><?php esc_html_e( 'Delete', 'utility-for-generatepress' ); ?></a>
+													</td>
+												</tr>
+											<?php endforeach; ?>
+										</tbody>
+									</table>
+								</div>
+							<?php endif; ?>
+						</div>
+					</div>
+
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="utilfoge-card">
+						<input type="hidden" name="action" value="utilfoge_save_option_page_visual" />
+						<?php wp_nonce_field( 'utilfoge_save_option_page_visual' ); ?>
+						<div class="utilfoge-card__header">
+							<div><h2><?php echo '' !== $edit_op ? esc_html( 'Edit Option Page: ' . $edit_op ) : esc_html__( 'Add Option Page', 'utility-for-generatepress' ); ?></h2></div>
+						</div>
+						<div class="utilfoge-card__body">
+							<div class="utilfoge-form-grid">
+								<div class="utilfoge-field">
+									<label for="op_title"><?php esc_html_e( 'Page Title', 'utility-for-generatepress' ); ?></label>
+									<input id="op_title" type="text" name="op_title" value="<?php echo esc_attr( $active_p['title'] ?? '' ); ?>" placeholder="Business Info" required />
+								</div>
+								<div class="utilfoge-field">
+									<label for="op_slug"><?php esc_html_e( 'Slug', 'utility-for-generatepress' ); ?></label>
+									<input id="op_slug" type="text" name="op_slug" value="<?php echo esc_attr( $edit_op ); ?>" placeholder="business_info" required />
+								</div>
+							</div>
+							<div class="utilfoge-card__section">
+								<h3><?php esc_html_e( 'Fields', 'utility-for-generatepress' ); ?></h3>
+								<div id="uf-op-fields" style="display:grid;gap:8px;margin-bottom:10px;">
+									<?php foreach ( (array) ( $active_p['fields'] ?? array() ) as $opf ) : ?>
+										<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+											<input type="text" name="op_f_key[]" value="<?php echo esc_attr( $opf['key'] ?? '' ); ?>" placeholder="phone" style="width:180px;" />
+											<input type="text" name="op_f_label[]" value="<?php echo esc_attr( $opf['label'] ?? '' ); ?>" placeholder="Phone Number" style="width:200px;" />
+											<select name="op_f_type[]" style="width:130px;">
+												<option value="text" <?php selected( $opf['type'] ?? 'text', 'text' ); ?>>Text</option>
+												<option value="textarea" <?php selected( $opf['type'] ?? 'text', 'textarea' ); ?>>Textarea</option>
+											</select>
+											<button type="button" class="components-button is-secondary" onclick="this.parentNode.remove();">Remove</button>
+										</div>
+									<?php endforeach; ?>
+								</div>
+								<button type="button" class="components-button is-secondary" onclick="ufAddOpField();"><?php esc_html_e( '+ Add Field', 'utility-for-generatepress' ); ?></button>
+							</div>
+							<div class="utilfoge-form-footer"><button type="submit" class="components-button is-primary"><?php esc_html_e( 'Save Option Page', 'utility-for-generatepress' ); ?></button></div>
+						</div>
 					</form>
+					<script>
+					function ufAddOpField() {
+						var wrap = document.getElementById('uf-op-fields');
+						if (!wrap) return;
+						var row = document.createElement('div');
+						row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;';
+						row.innerHTML = '<input type="text" name="op_f_key[]" placeholder="phone" style="width:180px;" />'
+							+ '<input type="text" name="op_f_label[]" placeholder="Phone Number" style="width:200px;" />'
+							+ '<select name="op_f_type[]" style="width:130px;"><option value="text">Text</option><option value="textarea">Textarea</option></select>'
+							+ '<button type="button" class="components-button is-secondary" onclick="this.parentNode.remove();">Remove</button>';
+						wrap.appendChild(row);
+					}
+					</script>
+
 				<?php elseif ( 'site_profile' === $tab ) : ?>
-					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="utilfoge-advanced-section">
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="utilfoge-card">
 						<input type="hidden" name="action" value="utilfoge_save_content_model" />
 						<input type="hidden" name="section" value="site_profile" />
 						<?php wp_nonce_field( 'utilfoge_save_content_model' ); ?>
-						<h2><?php esc_html_e( 'Site Conversion & SEO Profile (wpids_site_profile)', 'utility-for-generatepress' ); ?></h2>
-						<table class="form-table">
-							<tr><th><label for="uf_usp"><?php esc_html_e( 'Primary Offer / USP', 'utility-for-generatepress' ); ?></label></th><td><input id="uf_usp" type="text" name="profile[primary_offer_usp]" value="<?php echo esc_attr( $profile['primary_offer_usp'] ?? '' ); ?>" class="large-text" /></td></tr>
-							<tr><th><label for="uf_cta_label"><?php esc_html_e( 'Primary CTA Label', 'utility-for-generatepress' ); ?></label></th><td><input id="uf_cta_label" type="text" name="profile[primary_cta_label]" value="<?php echo esc_attr( $profile['primary_cta_label'] ?? '' ); ?>" class="regular-text" /></td></tr>
-							<tr><th><label for="uf_cta_type"><?php esc_html_e( 'CTA Destination Type', 'utility-for-generatepress' ); ?></label></th><td><input id="uf_cta_type" type="text" name="profile[cta_destination_type]" value="<?php echo esc_attr( $profile['cta_destination_type'] ?? '' ); ?>" class="regular-text" /></td></tr>
-							<tr><th><label for="uf_cta_val"><?php esc_html_e( 'CTA Destination Value', 'utility-for-generatepress' ); ?></label></th><td><input id="uf_cta_val" type="text" name="profile[cta_destination_value]" value="<?php echo esc_attr( $profile['cta_destination_value'] ?? '' ); ?>" class="large-text" /></td></tr>
-							<tr><th><label for="uf_ga4"><?php esc_html_e( 'GA4 Event Name', 'utility-for-generatepress' ); ?></label></th><td><input id="uf_ga4" type="text" name="profile[ga4_event_name]" value="<?php echo esc_attr( $profile['ga4_event_name'] ?? '' ); ?>" class="regular-text" /></td></tr>
-							<tr><th><label for="uf_gads"><?php esc_html_e( 'Google Ads Label', 'utility-for-generatepress' ); ?></label></th><td><input id="uf_gads" type="text" name="profile[google_ads_label]" value="<?php echo esc_attr( $profile['google_ads_label'] ?? '' ); ?>" class="regular-text" /></td></tr>
-							<tr><th><label for="uf_meta"><?php esc_html_e( 'Meta Pixel Event', 'utility-for-generatepress' ); ?></label></th><td><input id="uf_meta" type="text" name="profile[meta_pixel_event]" value="<?php echo esc_attr( $profile['meta_pixel_event'] ?? '' ); ?>" class="regular-text" /></td></tr>
-							<tr><th><label for="uf_schema"><?php esc_html_e( 'Default Schema Type', 'utility-for-generatepress' ); ?></label></th><td><input id="uf_schema" type="text" name="profile[schema_type]" value="<?php echo esc_attr( $profile['schema_type'] ?? '' ); ?>" class="regular-text" /></td></tr>
-						</table>
-						<div class="utilfoge-form-footer"><button type="submit" class="components-button is-primary"><?php esc_html_e( 'Save Site Profile', 'utility-for-generatepress' ); ?></button></div>
-					</form>
-				<?php else : ?>
-					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="utilfoge-advanced-section">
-						<input type="hidden" name="action" value="utilfoge_save_content_model" />
-						<input type="hidden" name="section" value="facet_groups" />
-						<?php wp_nonce_field( 'utilfoge_save_content_model' ); ?>
-						<h2><?php esc_html_e( 'Facet Field Groups (10 Core Types JSON)', 'utility-for-generatepress' ); ?></h2>
-						<p class="description" style="margin-bottom:12px;">
-							<?php esc_html_e( 'Supported types: text, textarea, number, url, email, image, select, toggle, color, group (simple sub-fields). For complex repeaters or relations, use ACF/SCF or Meta Box. Relay reads/writes them automatically via Field Bridge.', 'utility-for-generatepress' ); ?>
-						</p>
-						<textarea name="facet_groups_json" rows="16"><?php echo esc_textarea( (string) wp_json_encode( $groups, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) ); ?></textarea>
-						<div class="utilfoge-form-footer"><button type="submit" class="components-button is-primary"><?php esc_html_e( 'Save Facet Field Groups', 'utility-for-generatepress' ); ?></button></div>
-					</form>
-				<?php endif; ?>
-			</div>
-		</div>
-		<?php
-	}
-
-	/**
-	 * Render WP Admin UI for managing CPTs, Option Pages (JSON import/export), and Site Conversion Profile.
-	 */
-	public function render_content_model_page() {
-		$tab     = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'cpts'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$status  = isset( $_GET['cm_status'] ) ? sanitize_key( wp_unslash( $_GET['cm_status'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$cpts    = get_option( self::CPT_OPTION, array() );
-		$pages   = get_option( self::PAGES_OPTION, array() );
-		$profile = get_option( UTILFOGE_Bridge::PROFILE_OPTION, array() );
-		$cpts    = is_array( $cpts ) ? $cpts : array();
-		$pages   = is_array( $pages ) ? $pages : array();
-		$profile = is_array( $profile ) ? $profile : array();
-		?>
-		<div class="utilfoge-dashboard-header">
-			<div class="utilfoge-dashboard-header__title">
-				<h1><?php esc_html_e( 'Content Model & Site Profile', 'utility-for-generatepress' ); ?></h1>
-			</div>
-			<div class="utilfoge-dashboard-header__nav">
-				<a href="<?php echo esc_url( admin_url( 'themes.php?page=utilfoge-content-model&tab=cpts' ) ); ?>" class="<?php echo 'cpts' === $tab ? 'utilfoge-active' : ''; ?>"><?php esc_html_e( 'CPTs & Taxonomies', 'utility-for-generatepress' ); ?></a>
-				<a href="<?php echo esc_url( admin_url( 'themes.php?page=utilfoge-content-model&tab=option_pages' ) ); ?>" class="<?php echo 'option_pages' === $tab ? 'utilfoge-active' : ''; ?>"><?php esc_html_e( 'Option Pages', 'utility-for-generatepress' ); ?></a>
-				<a href="<?php echo esc_url( admin_url( 'themes.php?page=utilfoge-content-model&tab=site_profile' ) ); ?>" class="<?php echo 'site_profile' === $tab ? 'utilfoge-active' : ''; ?>"><?php esc_html_e( 'Site Conversion Profile', 'utility-for-generatepress' ); ?></a>
-				<a href="<?php echo esc_url( admin_url( 'themes.php?page=utilfoge-utility' ) ); ?>"><?php esc_html_e( '← Utilities', 'utility-for-generatepress' ); ?></a>
-			</div>
-		</div>
-
-		<div class="wrap" style="margin-top:0;">
-			<div class="utilfoge-dashboard-content">
-				<?php if ( 'saved' === $status ) : ?>
-					<div class="utilfoge-notice-success"><p><?php esc_html_e( 'Saved successfully.', 'utility-for-generatepress' ); ?></p></div>
-				<?php elseif ( 'invalid' === $status ) : ?>
-					<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'Invalid JSON format. Nothing was changed.', 'utility-for-generatepress' ); ?></p></div>
-				<?php endif; ?>
-
-				<?php if ( 'option_pages' === $tab ) : ?>
-					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="utilfoge-advanced-section">
-						<input type="hidden" name="action" value="utilfoge_save_content_model" />
-						<input type="hidden" name="section" value="option_pages" />
-						<?php wp_nonce_field( 'utilfoge_save_content_model' ); ?>
-						<h2><?php esc_html_e( 'Lightweight Option Pages (Config-as-Code JSON)', 'utility-for-generatepress' ); ?></h2>
-						<p class="description" style="margin-bottom:12px;"><?php esc_html_e( 'Define lightweight option pages rendered under Settings. Import/export JSON directly.', 'utility-for-generatepress' ); ?></p>
-						<textarea name="option_pages_json" rows="16"><?php echo esc_textarea( (string) wp_json_encode( $pages, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) ); ?></textarea>
-						<div class="utilfoge-form-footer">
-							<button type="submit" class="components-button is-primary"><?php esc_html_e( 'Save Option Pages JSON', 'utility-for-generatepress' ); ?></button>
+						<div class="utilfoge-card__header">
+							<div>
+								<h2><?php esc_html_e( 'Site Conversion & SEO Profile', 'utility-for-generatepress' ); ?></h2>
+								<p><?php esc_html_e( 'Shared with /wp-json/utilfoge/v1/site-profile for AI builders.', 'utility-for-generatepress' ); ?></p>
+							</div>
+						</div>
+						<div class="utilfoge-card__body">
+							<div class="utilfoge-form-grid">
+								<div class="utilfoge-field"><label for="uf_usp"><?php esc_html_e( 'Primary Offer / USP', 'utility-for-generatepress' ); ?></label><input id="uf_usp" type="text" name="profile[primary_offer_usp]" value="<?php echo esc_attr( $profile['primary_offer_usp'] ?? '' ); ?>" /></div>
+								<div class="utilfoge-field"><label for="uf_cta_label"><?php esc_html_e( 'Primary CTA Label', 'utility-for-generatepress' ); ?></label><input id="uf_cta_label" type="text" name="profile[primary_cta_label]" value="<?php echo esc_attr( $profile['primary_cta_label'] ?? '' ); ?>" /></div>
+								<div class="utilfoge-field"><label for="uf_cta_type"><?php esc_html_e( 'CTA Destination Type', 'utility-for-generatepress' ); ?></label><input id="uf_cta_type" type="text" name="profile[cta_destination_type]" value="<?php echo esc_attr( $profile['cta_destination_type'] ?? '' ); ?>" placeholder="whatsapp | form | booking" /></div>
+								<div class="utilfoge-field"><label for="uf_cta_val"><?php esc_html_e( 'CTA Destination Value', 'utility-for-generatepress' ); ?></label><input id="uf_cta_val" type="text" name="profile[cta_destination_value]" value="<?php echo esc_attr( $profile['cta_destination_value'] ?? '' ); ?>" placeholder="https://wa.me/..." /></div>
+								<div class="utilfoge-field"><label for="uf_ga4"><?php esc_html_e( 'GA4 Event Name', 'utility-for-generatepress' ); ?></label><input id="uf_ga4" type="text" name="profile[ga4_event_name]" value="<?php echo esc_attr( $profile['ga4_event_name'] ?? '' ); ?>" /></div>
+								<div class="utilfoge-field"><label for="uf_gads"><?php esc_html_e( 'Google Ads Label', 'utility-for-generatepress' ); ?></label><input id="uf_gads" type="text" name="profile[google_ads_label]" value="<?php echo esc_attr( $profile['google_ads_label'] ?? '' ); ?>" /></div>
+								<div class="utilfoge-field"><label for="uf_meta"><?php esc_html_e( 'Meta Pixel Event', 'utility-for-generatepress' ); ?></label><input id="uf_meta" type="text" name="profile[meta_pixel_event]" value="<?php echo esc_attr( $profile['meta_pixel_event'] ?? '' ); ?>" /></div>
+								<div class="utilfoge-field"><label for="uf_schema"><?php esc_html_e( 'Default Schema Type', 'utility-for-generatepress' ); ?></label><input id="uf_schema" type="text" name="profile[schema_type]" value="<?php echo esc_attr( $profile['schema_type'] ?? '' ); ?>" /></div>
+							</div>
+							<div class="utilfoge-form-footer"><button type="submit" class="components-button is-primary"><?php esc_html_e( 'Save Site Profile', 'utility-for-generatepress' ); ?></button></div>
 						</div>
 					</form>
 
-				<?php elseif ( 'site_profile' === $tab ) : ?>
-					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="utilfoge-advanced-section">
+				<?php elseif ( 'json' === $tab ) : ?>
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="utilfoge-card">
 						<input type="hidden" name="action" value="utilfoge_save_content_model" />
-						<input type="hidden" name="section" value="site_profile" />
+						<input type="hidden" name="section" value="facet_json" />
 						<?php wp_nonce_field( 'utilfoge_save_content_model' ); ?>
-						<h2><?php esc_html_e( 'Site Conversion & SEO Profile (wpids_site_profile)', 'utility-for-generatepress' ); ?></h2>
-						<p class="description" style="margin-bottom:12px;"><?php esc_html_e( 'Shared with /wp-json/utilfoge/v1/site-profile so AI agents inherit your offer, CTA destination, tracking events, and default JSON-LD schema.', 'utility-for-generatepress' ); ?></p>
-						<table class="form-table">
-							<tr><th><label for="uf_usp"><?php esc_html_e( 'Primary Offer / USP', 'utility-for-generatepress' ); ?></label></th><td><input id="uf_usp" type="text" name="profile[primary_offer_usp]" value="<?php echo esc_attr( $profile['primary_offer_usp'] ?? '' ); ?>" class="large-text" /></td></tr>
-							<tr><th><label for="uf_cta_label"><?php esc_html_e( 'Primary CTA Label', 'utility-for-generatepress' ); ?></label></th><td><input id="uf_cta_label" type="text" name="profile[primary_cta_label]" value="<?php echo esc_attr( $profile['primary_cta_label'] ?? '' ); ?>" class="regular-text" /></td></tr>
-							<tr><th><label for="uf_cta_type"><?php esc_html_e( 'CTA Destination Type', 'utility-for-generatepress' ); ?></label></th><td><input id="uf_cta_type" type="text" name="profile[cta_destination_type]" value="<?php echo esc_attr( $profile['cta_destination_type'] ?? '' ); ?>" placeholder="whatsapp | form | booking" class="regular-text" /></td></tr>
-							<tr><th><label for="uf_cta_val"><?php esc_html_e( 'CTA Destination Value', 'utility-for-generatepress' ); ?></label></th><td><input id="uf_cta_val" type="text" name="profile[cta_destination_value]" value="<?php echo esc_attr( $profile['cta_destination_value'] ?? '' ); ?>" placeholder="https://wa.me/628..." class="large-text" /></td></tr>
-							<tr><th><label for="uf_ga4"><?php esc_html_e( 'GA4 Event Name', 'utility-for-generatepress' ); ?></label></th><td><input id="uf_ga4" type="text" name="profile[ga4_event_name]" value="<?php echo esc_attr( $profile['ga4_event_name'] ?? '' ); ?>" placeholder="generate_lead" class="regular-text" /></td></tr>
-							<tr><th><label for="uf_gads"><?php esc_html_e( 'Google Ads Label', 'utility-for-generatepress' ); ?></label></th><td><input id="uf_gads" type="text" name="profile[google_ads_label]" value="<?php echo esc_attr( $profile['google_ads_label'] ?? '' ); ?>" class="regular-text" /></td></tr>
-							<tr><th><label for="uf_meta"><?php esc_html_e( 'Meta Pixel Event', 'utility-for-generatepress' ); ?></label></th><td><input id="uf_meta" type="text" name="profile[meta_pixel_event]" value="<?php echo esc_attr( $profile['meta_pixel_event'] ?? '' ); ?>" placeholder="Lead" class="regular-text" /></td></tr>
-							<tr><th><label for="uf_schema"><?php esc_html_e( 'Default Schema Type', 'utility-for-generatepress' ); ?></label></th><td><input id="uf_schema" type="text" name="profile[schema_type]" value="<?php echo esc_attr( $profile['schema_type'] ?? '' ); ?>" placeholder="LocalBusiness" class="regular-text" /></td></tr>
-						</table>
-						<div class="utilfoge-form-footer">
-							<button type="submit" class="components-button is-primary"><?php esc_html_e( 'Save Site Profile', 'utility-for-generatepress' ); ?></button>
+						<div class="utilfoge-card__header">
+							<div>
+								<h2><?php esc_html_e( 'Facet Config-as-Code JSON', 'utility-for-generatepress' ); ?></h2>
+								<p><?php esc_html_e( 'Export or import Field Groups and Option Pages schemas directly.', 'utility-for-generatepress' ); ?></p>
+							</div>
+						</div>
+						<div class="utilfoge-card__body">
+							<h3 style="margin-top:0;"><?php esc_html_e( 'Field Groups JSON', 'utility-for-generatepress' ); ?></h3>
+							<textarea name="facet_groups_json" rows="12" class="utilfoge-snippet-area"><?php echo esc_textarea( (string) wp_json_encode( $groups, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) ); ?></textarea>
+							<h3 style="margin-top:20px;"><?php esc_html_e( 'Option Pages JSON', 'utility-for-generatepress' ); ?></h3>
+							<textarea name="option_pages_json" rows="10" class="utilfoge-snippet-area"><?php echo esc_textarea( (string) wp_json_encode( $pages, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) ); ?></textarea>
+							<div class="utilfoge-form-footer"><button type="submit" class="components-button is-primary"><?php esc_html_e( 'Save Facet JSON', 'utility-for-generatepress' ); ?></button></div>
 						</div>
 					</form>
 
 				<?php else : ?>
-					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="utilfoge-advanced-section">
-						<input type="hidden" name="action" value="utilfoge_save_content_model" />
-						<input type="hidden" name="section" value="cpts" />
-						<?php wp_nonce_field( 'utilfoge_save_content_model' ); ?>
-						<h2><?php esc_html_e( 'Registered Custom Post Types & Taxonomies (JSON)', 'utility-for-generatepress' ); ?></h2>
-						<p class="description" style="margin-bottom:12px;">
-							<?php esc_html_e( 'Edit, import, or export Config-as-Code CPT schemas. Custom fields are bridged automatically to ACF/SCF, Meta Box, or native post_meta.', 'utility-for-generatepress' ); ?>
-						</p>
-						<textarea name="cpts_json" rows="16"><?php echo esc_textarea( (string) wp_json_encode( $cpts, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) ); ?></textarea>
-						<div class="utilfoge-form-footer">
-							<button type="submit" class="components-button is-primary"><?php esc_html_e( 'Save CPT Schemas & Flush Rules', 'utility-for-generatepress' ); ?></button>
+					<!-- Field Bridge Status -->
+					<div class="utilfoge-card">
+						<div class="utilfoge-card__header">
+							<div>
+								<h2><?php esc_html_e( 'Field Bridge Status', 'utility-for-generatepress' ); ?></h2>
+								<p><?php esc_html_e( 'Facet covers 10 core field types natively. Complex repeaters or relations delegate automatically to ACF/SCF or Meta Box when installed.', 'utility-for-generatepress' ); ?></p>
+							</div>
+							<div class="utilfoge-pill-group">
+								<span class="utilfoge-pill <?php echo $has_acf ? 'utilfoge-pill--success' : 'utilfoge-pill--muted'; ?>">ACF/SCF: <?php echo $has_acf ? 'detected' : 'inactive'; ?></span>
+								<span class="utilfoge-pill <?php echo $has_mb ? 'utilfoge-pill--success' : 'utilfoge-pill--muted'; ?>">Meta Box: <?php echo $has_mb ? 'detected' : 'inactive'; ?></span>
+							</div>
+						</div>
+					</div>
+
+					<!-- Visual Field Groups List -->
+					<div class="utilfoge-card">
+						<div class="utilfoge-card__header">
+							<div><h2><?php esc_html_e( 'Field Groups', 'utility-for-generatepress' ); ?></h2></div>
+						</div>
+						<div class="utilfoge-card__body">
+							<?php if ( empty( $groups ) ) : ?>
+								<p class="description"><?php esc_html_e( 'No field groups created yet. Use the form below to attach custom fields to Pages, Posts, or CPTs.', 'utility-for-generatepress' ); ?></p>
+							<?php else : ?>
+								<div class="utilfoge-table-wrap">
+									<table class="widefat striped">
+										<thead><tr><th><?php esc_html_e( 'Title', 'utility-for-generatepress' ); ?></th><th><?php esc_html_e( 'Key', 'utility-for-generatepress' ); ?></th><th><?php esc_html_e( 'Target Post Types', 'utility-for-generatepress' ); ?></th><th><?php esc_html_e( 'Fields', 'utility-for-generatepress' ); ?></th><th><?php esc_html_e( 'Actions', 'utility-for-generatepress' ); ?></th></tr></thead>
+										<tbody>
+											<?php foreach ( $groups as $gk => $gr ) : ?>
+												<tr>
+													<td><strong><?php echo esc_html( $gr['title'] ?? ucfirst( $gk ) ); ?></strong></td>
+													<td><code><?php echo esc_html( $gk ); ?></code></td>
+													<td><?php echo esc_html( implode( ', ', (array) ( $gr['post_types'] ?? array( 'page' ) ) ) . ( ! empty( $gr['specific_ids'] ) ? ' (IDs: ' . $gr['specific_ids'] . ')' : '' ) ); ?></td>
+													<td><?php echo esc_html( (string) count( (array) ( $gr['fields'] ?? array() ) ) ); ?></td>
+													<td style="display:flex;gap:6px;">
+														<a class="components-button is-secondary" href="<?php echo esc_url( add_query_arg( array( 'tab' => 'facet_groups', 'edit_group' => $gk ), admin_url( 'admin.php?page=utilfoge-facet' ) ) ); ?>"><?php esc_html_e( 'Edit', 'utility-for-generatepress' ); ?></a>
+														<a class="components-button is-secondary" href="<?php echo esc_url( wp_nonce_url( add_query_arg( array( 'action' => 'utilfoge_delete_facet_group', 'key' => $gk ), admin_url( 'admin-post.php' ) ), 'utilfoge_delete_facet_group' ) ); ?>" onclick="return window.confirm('Delete this field group?');"><?php esc_html_e( 'Delete', 'utility-for-generatepress' ); ?></a>
+													</td>
+												</tr>
+											<?php endforeach; ?>
+										</tbody>
+									</table>
+								</div>
+							<?php endif; ?>
+						</div>
+					</div>
+
+					<!-- Visual Add/Edit Field Group Form -->
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="utilfoge-card">
+						<input type="hidden" name="action" value="utilfoge_save_facet_group_visual" />
+						<?php wp_nonce_field( 'utilfoge_save_facet_group_visual' ); ?>
+						<div class="utilfoge-card__header">
+							<div>
+								<h2><?php echo '' !== $edit_fg ? esc_html( 'Edit Field Group: ' . $edit_fg ) : esc_html__( 'Add New Field Group', 'utility-for-generatepress' ); ?></h2>
+							</div>
+							<?php if ( '' !== $edit_fg ) : ?>
+								<a class="components-button is-secondary" href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-facet&tab=facet_groups' ) ); ?>"><?php esc_html_e( '+ New Field Group', 'utility-for-generatepress' ); ?></a>
+							<?php endif; ?>
+						</div>
+						<div class="utilfoge-card__body">
+							<div class="utilfoge-form-grid">
+								<div class="utilfoge-field">
+									<label for="fg_title"><?php esc_html_e( 'Group Title', 'utility-for-generatepress' ); ?></label>
+									<input id="fg_title" type="text" name="fg_title" value="<?php echo esc_attr( $active_g['title'] ?? '' ); ?>" placeholder="Hero Details" required />
+								</div>
+								<div class="utilfoge-field">
+									<label for="fg_key"><?php esc_html_e( 'Group Key', 'utility-for-generatepress' ); ?></label>
+									<input id="fg_key" type="text" name="fg_key" value="<?php echo esc_attr( $edit_fg ); ?>" placeholder="hero_details" required />
+								</div>
+							</div>
+
+							<div class="utilfoge-form-grid" style="margin-top:16px;">
+								<div class="utilfoge-field">
+									<label><?php esc_html_e( 'Assign to Post Types', 'utility-for-generatepress' ); ?></label>
+									<div class="utilfoge-checkbox-group">
+										<?php
+										$sel_pts = ! empty( $active_g['post_types'] ) && is_array( $active_g['post_types'] ) ? $active_g['post_types'] : array( 'page' );
+										foreach ( $all_pts as $pt_slug => $pt_obj ) :
+											if ( 'attachment' === $pt_slug ) {
+												continue;
+											}
+											?>
+											<label><input type="checkbox" name="fg_post_types[]" value="<?php echo esc_attr( $pt_slug ); ?>" <?php checked( in_array( $pt_slug, $sel_pts, true ) ); ?> /> <?php echo esc_html( $pt_obj->labels->name ); ?></label>
+										<?php endforeach; ?>
+									</div>
+								</div>
+								<div class="utilfoge-field">
+									<label for="fg_specific_ids"><?php esc_html_e( 'Specific Page / Post IDs (optional)', 'utility-for-generatepress' ); ?></label>
+									<input id="fg_specific_ids" type="text" name="fg_specific_ids" value="<?php echo esc_attr( $active_g['specific_ids'] ?? '' ); ?>" placeholder="e.g. 12, 45 (leave blank for all)" />
+								</div>
+							</div>
+
+							<div class="utilfoge-card__section">
+								<h3><?php esc_html_e( 'Fields (10 Core Types)', 'utility-for-generatepress' ); ?></h3>
+								<div class="utilfoge-table-wrap">
+									<table class="widefat striped" id="uf-facet-fields-table">
+										<thead>
+											<tr>
+												<th><?php esc_html_e( 'Label', 'utility-for-generatepress' ); ?></th>
+												<th><?php esc_html_e( 'Field Key', 'utility-for-generatepress' ); ?></th>
+												<th style="width:130px;"><?php esc_html_e( 'Type', 'utility-for-generatepress' ); ?></th>
+												<th><?php esc_html_e( 'Choices (select) / Sub-fields (group)', 'utility-for-generatepress' ); ?></th>
+												<th style="width:130px;"><?php esc_html_e( 'Order', 'utility-for-generatepress' ); ?></th>
+											</tr>
+										</thead>
+										<tbody>
+											<?php foreach ( (array) ( $active_g['fields'] ?? array() ) as $fld ) :
+												$ft    = (string) ( $fld['type'] ?? 'text' );
+												$extra = '';
+												if ( 'select' === $ft && ! empty( $fld['choices'] ) ) {
+													$extra = implode( ', ', (array) $fld['choices'] );
+												} elseif ( 'group' === $ft && ! empty( $fld['sub_fields'] ) ) {
+													$pairs = array();
+													foreach ( (array) $fld['sub_fields'] as $sf ) {
+														$pairs[] = ( $sf['key'] ?? '' ) . ':' . ( $sf['label'] ?? '' );
+													}
+													$extra = implode( ', ', $pairs );
+												}
+												?>
+												<tr>
+													<td><input type="text" name="f_label[]" value="<?php echo esc_attr( $fld['label'] ?? '' ); ?>" style="width:100%;" /></td>
+													<td><input type="text" name="f_key[]" value="<?php echo esc_attr( $fld['key'] ?? '' ); ?>" style="width:100%;font-family:monospace;" /></td>
+													<td>
+														<select name="f_type[]" style="width:100%;">
+															<?php foreach ( self::FACET_TYPES as $t ) : ?>
+																<option value="<?php echo esc_attr( $t ); ?>" <?php selected( $ft, $t ); ?>><?php echo esc_html( $t ); ?></option>
+															<?php endforeach; ?>
+														</select>
+													</td>
+													<td><input type="text" name="f_extra[]" value="<?php echo esc_attr( $extra ); ?>" placeholder="a, b, c  OR  title:Title, url:URL" style="width:100%;" /></td>
+													<td style="white-space:nowrap;">
+														<button type="button" class="button button-small" onclick="ufMoveRow(this,-1);">&uarr;</button>
+														<button type="button" class="button button-small" onclick="ufMoveRow(this,1);">&darr;</button>
+														<button type="button" class="button button-small" onclick="this.closest('tr').remove();">&times;</button>
+													</td>
+												</tr>
+											<?php endforeach; ?>
+										</tbody>
+									</table>
+								</div>
+								<p style="margin-top:10px;"><button type="button" class="components-button is-secondary" onclick="ufAddFacetFieldRow();"><?php esc_html_e( '+ Add Field', 'utility-for-generatepress' ); ?></button></p>
+							</div>
+
+							<div class="utilfoge-form-footer"><button type="submit" class="components-button is-primary"><?php esc_html_e( 'Save Field Group', 'utility-for-generatepress' ); ?></button></div>
 						</div>
 					</form>
+
+					<script>
+					(function() {
+						var title = document.getElementById('fg_title');
+						var key = document.getElementById('fg_key');
+						if (title && key) {
+							title.addEventListener('input', function() {
+								if (key.value && key.dataset.touched === '1') return;
+								key.value = title.value.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+							});
+							key.addEventListener('input', function() { key.dataset.touched = '1'; });
+						}
+					})();
+					function ufMoveRow(btn, dir) {
+						var tr = btn.closest('tr');
+						if (!tr) return;
+						if (dir < 0 && tr.previousElementSibling) {
+							tr.parentNode.insertBefore(tr, tr.previousElementSibling);
+						} else if (dir > 0 && tr.nextElementSibling) {
+							tr.parentNode.insertBefore(tr.nextElementSibling, tr);
+						}
+					}
+					function ufAddFacetFieldRow() {
+						var tbody = document.querySelector('#uf-facet-fields-table tbody');
+						if (!tbody) return;
+						var types = <?php echo wp_json_encode( self::FACET_TYPES ); ?>;
+						var opts = types.map(function(t) { return '<option value="' + t + '">' + t + '</option>'; }).join('');
+						var tr = document.createElement('tr');
+						tr.innerHTML = '<td><input type="text" name="f_label[]" placeholder="Subtitle" style="width:100%;" /></td>'
+							+ '<td><input type="text" name="f_key[]" placeholder="hero_subtitle" style="width:100%;font-family:monospace;" /></td>'
+							+ '<td><select name="f_type[]" style="width:100%;">' + opts + '</select></td>'
+							+ '<td><input type="text" name="f_extra[]" placeholder="a, b, c OR title:Title, url:URL" style="width:100%;" /></td>'
+							+ '<td style="white-space:nowrap;">'
+							+ '<button type="button" class="button button-small" onclick="ufMoveRow(this,-1);">&uarr;</button> '
+							+ '<button type="button" class="button button-small" onclick="ufMoveRow(this,1);">&darr;</button> '
+							+ '<button type="button" class="button button-small" onclick="this.closest(\'tr\').remove();">&times;</button>'
+							+ '</td>';
+						tbody.appendChild(tr);
+					}
+					</script>
 				<?php endif; ?>
 			</div>
 		</div>

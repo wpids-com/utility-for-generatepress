@@ -268,8 +268,23 @@ class UTILFOGE_Settings {
 				$options       = get_option( 'utilfoge_utility_options', array() );
 				$default_state = isset( $modules[ $module_id ]['default'] ) ? $modules[ $module_id ]['default'] : true;
 				$current_state = isset( $options[ $module_id ] ) ? $options[ $module_id ] : $default_state;
+				$next_state    = ! $current_state;
 
-				$options[ $module_id ] = ! $current_state;
+				// Exclusive Foundry guard: block activation when GP Premium or GB Pro is detected.
+				if ( 'enable_foundry' === $module_id && $next_state && class_exists( 'UTILFOGE_Foundry' ) && UTILFOGE_Foundry::is_pro_detected() ) {
+					$redirect_url = add_query_arg(
+						array(
+							'message'   => 'foundry_blocked_pro',
+							'module_id' => $module_id,
+							'msg_nonce' => wp_create_nonce( 'utilfoge_show_message' ),
+						),
+						admin_url( 'themes.php?page=utilfoge-utility' )
+					);
+					wp_safe_redirect( $redirect_url );
+					exit;
+				}
+
+				$options[ $module_id ] = $next_state;
 				update_option( 'utilfoge_utility_options', $options );
 
 				$message      = $options[ $module_id ] ? 'activated' : 'deactivated';
@@ -336,12 +351,18 @@ class UTILFOGE_Settings {
 
 				<div class="utilfoge-module-list">
 					<?php
+					$pro_detected = class_exists( 'UTILFOGE_Foundry' ) && UTILFOGE_Foundry::is_pro_detected();
 					foreach ( $modules as $id => $module ) :
 						$default_state = isset( $module['default'] ) ? $module['default'] : true;
-						$is_active     = isset( $options[ $id ] ) ? $options[ $id ] : $default_state;
+						$is_enabled    = isset( $options[ $id ] ) ? (bool) $options[ $id ] : (bool) $default_state;
+						$is_foundry    = ( 'enable_foundry' === $id );
+						$is_halted     = ( $is_foundry && $is_enabled && $pro_detected );
+						$is_active     = $is_enabled && ! $is_halted;
 						$toggle_url    = wp_nonce_url( admin_url( 'themes.php?page=utilfoge-utility&action=toggle_module&module=' . $id ), 'utilfoge_toggle_module' );
 
-						$shadow_color = $is_active ? 'var(--wp-components-color-accent, var(--wp-admin-theme-color, #007cba))' : 'rgb(221, 221, 221)';
+						$shadow_color = $is_active
+							? 'var(--wp-components-color-accent, var(--wp-admin-theme-color, #007cba))'
+							: ( $is_halted ? '#dba617' : 'rgb(221, 221, 221)' );
 						$row_style    = "box-shadow: {$shadow_color} -5px 0px 0px;";
 					?>
 					<div class="utilfoge-module-row <?php echo esc_attr( $is_active ? 'utilfoge-active' : 'utilfoge-inactive' ); ?>" style="<?php echo esc_attr( $row_style ); ?>">
@@ -351,8 +372,16 @@ class UTILFOGE_Settings {
 								<?php if ( ! empty( $module['subtitle'] ) ) : ?>
 									<span class="utilfoge-module-subtitle"><?php echo esc_html( $module['subtitle'] ); ?></span>
 								<?php endif; ?>
+								<?php if ( $is_halted ) : ?>
+									<span class="utilfoge-pill utilfoge-pill--muted" style="margin-left:8px;"><?php esc_html_e( 'Paused (Pro Active)', 'utility-for-generatepress' ); ?></span>
+								<?php endif; ?>
 							</h3>
 							<p><?php echo esc_html( $module['desc'] ); ?></p>
+							<?php if ( $is_foundry && $pro_detected ) : ?>
+								<p style="color:#9a6700;margin-top:6px;">
+									<?php echo esc_html( UTILFOGE_Foundry::get_friendly_notice_text() ); ?>
+								</p>
+							<?php endif; ?>
 							<?php
 							if ( $is_active && ! empty( $module['sync_now'] ) && UTILFOGE_Customizer_Sync::is_gb_pro_available() ) :
 								$sync_status = UTILFOGE_Customizer_Sync::get_status();
@@ -378,7 +407,11 @@ class UTILFOGE_Settings {
 
 							$show_message = ( wp_verify_nonce( $msg_nonce, 'utilfoge_show_message' ) && $msg_id === $id );
 							if ( $show_message ) :
-								$msg_text = ( $msg_type === 'activated' ) ? __( 'Module activated.', 'utility-for-generatepress' ) : __( 'Module deactivated.', 'utility-for-generatepress' );
+								if ( 'foundry_blocked_pro' === $msg_type ) {
+									$msg_text = __( 'Foundry stays paused while GP Premium or GenerateBlocks Pro is active.', 'utility-for-generatepress' );
+								} else {
+									$msg_text = ( 'activated' === $msg_type ) ? __( 'Module activated.', 'utility-for-generatepress' ) : __( 'Module deactivated.', 'utility-for-generatepress' );
+								}
 							?>
 								<span class="utilfoge-module-message utilfoge-module-message__show"><?php echo esc_html( $msg_text ); ?></span>
 							<?php endif; ?>
@@ -396,8 +429,12 @@ class UTILFOGE_Settings {
 									<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=utilfoge_customizer_sync_now' ), 'utilfoge_customizer_sync_now' ) ); ?>" class="components-button is-tertiary utilfoge-sync-now-button"><?php esc_html_e( 'Sync Now', 'utility-for-generatepress' ); ?></a>
 								</div>
 							<?php endif; ?>
-							<?php if ( $is_active ) : ?>
+							<?php if ( $is_enabled ) : ?>
 								<a href="<?php echo esc_url( $toggle_url ); ?>" class="components-button is-secondary"><?php esc_html_e( 'Deactivate', 'utility-for-generatepress' ); ?></a>
+							<?php elseif ( $is_foundry && $pro_detected ) : ?>
+								<button type="button" class="components-button is-secondary" disabled="disabled" aria-disabled="true"><?php esc_html_e( 'Unavailable (Pro Active)', 'utility-for-generatepress' ); ?></button>
+							<?php elseif ( $is_foundry ) : ?>
+								<a href="<?php echo esc_url( $toggle_url ); ?>" class="components-button is-primary" id="uf-foundry-activate-btn" data-toggle-url="<?php echo esc_url( $toggle_url ); ?>"><?php esc_html_e( 'Activate', 'utility-for-generatepress' ); ?></a>
 							<?php else : ?>
 								<a href="<?php echo esc_url( $toggle_url ); ?>" class="components-button is-primary"><?php esc_html_e( 'Activate', 'utility-for-generatepress' ); ?></a>
 							<?php endif; ?>
@@ -418,6 +455,23 @@ class UTILFOGE_Settings {
 			</div>
 		</div>
 
+		<!-- Foundry Activation Confirmation Modal -->
+		<div id="uf-foundry-enable-modal" class="utilfoge-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="uf-foundry-modal-title" hidden>
+			<div class="utilfoge-modal">
+				<div class="utilfoge-modal__header">
+					<h2 id="uf-foundry-modal-title"><?php esc_html_e( 'Enable Foundry', 'utility-for-generatepress' ); ?></h2>
+					<button type="button" class="utilfoge-modal__close" id="uf-foundry-modal-close" aria-label="<?php esc_attr_e( 'Close dialog', 'utility-for-generatepress' ); ?>">&times;</button>
+				</div>
+				<div class="utilfoge-modal__body">
+					<p><?php echo esc_html( class_exists( 'UTILFOGE_Foundry' ) ? UTILFOGE_Foundry::get_friendly_notice_text() : __( 'Foundry is crafted specifically for users building with free plugins from the WordPress.org repository (GeneratePress & GenerateBlocks). It is not recommended if you are already using GeneratePress Premium, GenerateBlocks Pro, or GeneratePress One.', 'utility-for-generatepress' ) ); ?></p>
+				</div>
+				<div class="utilfoge-modal__footer">
+					<button type="button" class="components-button is-secondary" id="uf-foundry-modal-cancel"><?php esc_html_e( 'Cancel', 'utility-for-generatepress' ); ?></button>
+					<a href="#" class="components-button is-primary" id="uf-foundry-modal-confirm"><?php esc_html_e( 'Enable Foundry', 'utility-for-generatepress' ); ?></a>
+				</div>
+			</div>
+		</div>
+
 		<script>
 		(function() {
 			var flashMessages = document.querySelectorAll('.utilfoge-module-message__show');
@@ -433,6 +487,28 @@ class UTILFOGE_Settings {
 					url.searchParams.delete('module_id');
 					window.history.replaceState({}, '', url);
 				}, 3000);
+			}
+
+			var activateBtn = document.getElementById('uf-foundry-activate-btn');
+			var modal = document.getElementById('uf-foundry-enable-modal');
+			var confirmLink = document.getElementById('uf-foundry-modal-confirm');
+			var cancelBtn = document.getElementById('uf-foundry-modal-cancel');
+			var closeBtn = document.getElementById('uf-foundry-modal-close');
+			if (activateBtn && modal && confirmLink) {
+				function closeModal() { modal.hidden = true; }
+				activateBtn.addEventListener('click', function(e) {
+					e.preventDefault();
+					confirmLink.setAttribute('href', activateBtn.getAttribute('data-toggle-url') || activateBtn.getAttribute('href'));
+					modal.hidden = false;
+				});
+				if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+				if (closeBtn) closeBtn.addEventListener('click', closeModal);
+				modal.addEventListener('click', function(e) {
+					if (e.target === modal) closeModal();
+				});
+				document.addEventListener('keydown', function(e) {
+					if (e.key === 'Escape' && !modal.hidden) closeModal();
+				});
 			}
 		})();
 		</script>
