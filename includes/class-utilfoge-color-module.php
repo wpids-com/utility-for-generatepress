@@ -169,13 +169,14 @@ class UTILFOGE_Color_Module {
 	// ─────────────────────────────────────────
 
 	public function register_customizer( $wp_customize ) {
-		// Section: Color Management (below Dark Mode, priority 20)
+		// Section: Chroma (Color Management)
 		$wp_customize->add_section(
 			'utilfoge_color_management',
 			array(
-				'title'    => 'Color Management',
-				'panel'    => 'utilfoge_utility_panel',
-				'priority' => 10,
+				'title'       => __( 'Chroma', 'utility-for-generatepress' ),
+				'description' => __( 'Color Management, Shades & Harmonies', 'utility-for-generatepress' ),
+				'panel'       => 'utilfoge_utility_panel',
+				'priority'    => 10,
 			)
 		);
 

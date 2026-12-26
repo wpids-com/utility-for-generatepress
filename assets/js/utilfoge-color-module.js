@@ -82,7 +82,7 @@
 
     function buildMappingRow(detectedSlug, hex) {
         // Build dropdown options: existing GP slugs + "Create New"
-        var options = '<option value="__new__">— Create New Variable —</option>';
+        var options = '<option value="__new__">+ Create New Variable</option>';
         $.each(gpColors, function (_, c) {
             var selected = (c.slug === detectedSlug) ? 'selected' : '';
             options += '<option value="' + escHtml(c.slug) + '" ' + selected + '>'

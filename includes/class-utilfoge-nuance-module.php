@@ -339,7 +339,10 @@ class UTILFOGE_Nuance_Module {
 		?>
 		<div class="utilfoge-dashboard-header">
 			<div class="utilfoge-dashboard-header__title">
-				<h1><?php esc_html_e( 'Style Book & Nuance (Auto-Fallback)', 'utility-for-generatepress' ); ?></h1>
+				<h1>
+					<?php echo UTILFOGE_Core::get_brand_icon_svg(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static trusted SVG. ?>
+					<?php esc_html_e( 'Nuance', 'utility-for-generatepress' ); ?>
+				</h1>
 			</div>
 			<div class="utilfoge-dashboard-header__nav">
 				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-nuance&tab=stylebook' ) ); ?>" class="<?php echo 'stylebook' === $tab ? 'utilfoge-active' : ''; ?>"><?php esc_html_e( 'Style Book', 'utility-for-generatepress' ); ?></a>
@@ -381,12 +384,12 @@ class UTILFOGE_Nuance_Module {
 										<td><input type="text" name="color_keys[]" value="<?php echo esc_attr( $var ); ?>" class="regular-text" style="font-family:monospace;" /></td>
 										<td><input type="text" name="color_vals[]" value="<?php echo esc_attr( $val ); ?>" class="regular-text uf-color-text" style="font-family:monospace;" /></td>
 										<td><input type="color" value="<?php echo esc_attr( preg_match( '/^#[0-9a-fA-F]{6}$/', $val ) ? $val : '#2563eb' ); ?>" oninput="this.closest('tr').querySelector('.uf-color-text').value=this.value;" /></td>
-										<td><button type="button" class="button button-small" onclick="this.closest('tr').remove();"><?php esc_html_e( 'Remove', 'utility-for-generatepress' ); ?></button></td>
+										<td><button type="button" class="components-button is-secondary" onclick="this.closest('tr').remove();"><?php esc_html_e( 'Remove', 'utility-for-generatepress' ); ?></button></td>
 									</tr>
 								<?php endforeach; ?>
 							</tbody>
 						</table>
-						<p><button type="button" class="button" onclick="ufAddRow('uf-colors-table','color_keys[]','color_vals[]','--brand-new','#2563eb',true)"><?php esc_html_e( '+ Add Color Token', 'utility-for-generatepress' ); ?></button></p>
+						<p><button type="button" class="components-button is-secondary" onclick="ufAddRow('uf-colors-table','color_keys[]','color_vals[]','--brand-new','#2563eb',true)"><?php esc_html_e( '+ Add Color Token', 'utility-for-generatepress' ); ?></button></p>
 
 						<h2 style="margin-top:24px;"><?php esc_html_e( 'Typography Tokens (Fluid clamp() & Font Families)', 'utility-for-generatepress' ); ?></h2>
 						<table class="widefat striped" id="uf-typo-table" style="margin-bottom:16px;">
@@ -396,12 +399,12 @@ class UTILFOGE_Nuance_Module {
 									<tr>
 										<td><input type="text" name="typo_keys[]" value="<?php echo esc_attr( $var ); ?>" class="regular-text" style="font-family:monospace;" /></td>
 										<td><input type="text" name="typo_vals[]" value="<?php echo esc_attr( $val ); ?>" class="large-text" style="font-family:monospace;" /></td>
-										<td><button type="button" class="button button-small" onclick="this.closest('tr').remove();"><?php esc_html_e( 'Remove', 'utility-for-generatepress' ); ?></button></td>
+										<td><button type="button" class="components-button is-secondary" onclick="this.closest('tr').remove();"><?php esc_html_e( 'Remove', 'utility-for-generatepress' ); ?></button></td>
 									</tr>
 								<?php endforeach; ?>
 							</tbody>
 						</table>
-						<p><button type="button" class="button" onclick="ufAddRow('uf-typo-table','typo_keys[]','typo_vals[]','--fs-h4','clamp(1.125rem, 1rem + 0.5vw, 1.375rem)',false)"><?php esc_html_e( '+ Add Typography Token', 'utility-for-generatepress' ); ?></button></p>
+						<p><button type="button" class="components-button is-secondary" onclick="ufAddRow('uf-typo-table','typo_keys[]','typo_vals[]','--fs-h4','clamp(1.125rem, 1rem + 0.5vw, 1.375rem)',false)"><?php esc_html_e( '+ Add Typography Token', 'utility-for-generatepress' ); ?></button></p>
 
 						<h2 style="margin-top:24px;"><?php esc_html_e( 'Spacing & Radius Tokens', 'utility-for-generatepress' ); ?></h2>
 						<table class="widefat striped" id="uf-spacing-table" style="margin-bottom:16px;">
@@ -411,12 +414,12 @@ class UTILFOGE_Nuance_Module {
 									<tr>
 										<td><input type="text" name="spacing_keys[]" value="<?php echo esc_attr( $var ); ?>" class="regular-text" style="font-family:monospace;" /></td>
 										<td><input type="text" name="spacing_vals[]" value="<?php echo esc_attr( $val ); ?>" class="large-text" style="font-family:monospace;" /></td>
-										<td><button type="button" class="button button-small" onclick="this.closest('tr').remove();"><?php esc_html_e( 'Remove', 'utility-for-generatepress' ); ?></button></td>
+										<td><button type="button" class="components-button is-secondary" onclick="this.closest('tr').remove();"><?php esc_html_e( 'Remove', 'utility-for-generatepress' ); ?></button></td>
 									</tr>
 								<?php endforeach; ?>
 							</tbody>
 						</table>
-						<p><button type="button" class="button" onclick="ufAddRow('uf-spacing-table','spacing_keys[]','spacing_vals[]','--radius-lg','16px',false)"><?php esc_html_e( '+ Add Spacing Token', 'utility-for-generatepress' ); ?></button></p>
+						<p><button type="button" class="components-button is-secondary" onclick="ufAddRow('uf-spacing-table','spacing_keys[]','spacing_vals[]','--radius-lg','16px',false)"><?php esc_html_e( '+ Add Spacing Token', 'utility-for-generatepress' ); ?></button></p>
 
 						<div class="utilfoge-form-footer">
 							<button type="submit" class="components-button is-primary"><?php esc_html_e( 'Save Design Tokens', 'utility-for-generatepress' ); ?></button>
@@ -438,12 +441,12 @@ class UTILFOGE_Nuance_Module {
 									<tr>
 										<td><input type="text" name="gs_selectors[]" value="<?php echo esc_attr( $selector ); ?>" style="width:100%;font-family:monospace;" /></td>
 										<td><input type="text" name="gs_rules[]" value="<?php echo esc_attr( $rules ); ?>" style="width:100%;font-family:monospace;" /></td>
-										<td><button type="button" class="button button-small" onclick="this.closest('tr').remove();"><?php esc_html_e( 'Remove', 'utility-for-generatepress' ); ?></button></td>
+										<td><button type="button" class="components-button is-secondary" onclick="this.closest('tr').remove();"><?php esc_html_e( 'Remove', 'utility-for-generatepress' ); ?></button></td>
 									</tr>
 								<?php endforeach; ?>
 							</tbody>
 						</table>
-						<p><button type="button" class="button" onclick="ufAddRow('uf-gs-table','gs_selectors[]','gs_rules[]','.wpids-badge','display:inline-block;padding:0.25rem 0.75rem;border-radius:999px;background:var(--base-2);',false)"><?php esc_html_e( '+ Add Global Class', 'utility-for-generatepress' ); ?></button></p>
+						<p><button type="button" class="components-button is-secondary" onclick="ufAddRow('uf-gs-table','gs_selectors[]','gs_rules[]','.wpids-badge','display:inline-block;padding:0.25rem 0.75rem;border-radius:999px;background:var(--base-2);',false)"><?php esc_html_e( '+ Add Global Class', 'utility-for-generatepress' ); ?></button></p>
 
 						<div class="utilfoge-form-footer">
 							<button type="submit" class="components-button is-primary"><?php esc_html_e( 'Save Global Styles', 'utility-for-generatepress' ); ?></button>
@@ -500,7 +503,7 @@ class UTILFOGE_Nuance_Module {
 			tr.innerHTML = '<td><input type="text" name="' + keyName + '" placeholder="' + keyPh + '" style="width:100%;font-family:monospace;" /></td>'
 				+ '<td><input type="text" name="' + valName + '" placeholder="' + valPh + '" class="' + valClass + '" style="width:100%;font-family:monospace;" /></td>'
 				+ colorCol
-				+ '<td><button type="button" class="button button-small" onclick="this.closest(\'tr\').remove();">Remove</button></td>';
+				+ '<td><button type="button" class="components-button is-secondary" onclick="this.closest(\'tr\').remove();">Remove</button></td>';
 			tbody.appendChild(tr);
 		}
 		</script>

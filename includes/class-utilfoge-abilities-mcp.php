@@ -392,7 +392,7 @@ class UTILFOGE_Abilities_MCP {
 					return array(
 						'staged_for_approval' => true,
 						'pending_approval_id' => $pending_id,
-						'message'             => 'Saved as draft and queued in WP Admin -> Utility -> WPIDS Bridge & MCP for publish approval.',
+						'message'             => 'Saved as draft and queued in WP Admin -> Appearance -> Relay for publish approval.',
 						'draft_result'        => is_wp_error( $draft_res ) ? null : $draft_res,
 					);
 				}
@@ -485,7 +485,7 @@ class UTILFOGE_Abilities_MCP {
 		unset( $item );
 
 		update_option( self::APPROVALS_OPTION, $items, false );
-		wp_safe_redirect( admin_url( 'themes.php?page=utilfoge-utility#utilfoge-bridge-panel' ) );
+		wp_safe_redirect( admin_url( 'themes.php?page=utilfoge-relay' ) );
 		exit;
 	}
 }

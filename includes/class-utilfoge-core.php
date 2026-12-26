@@ -39,6 +39,45 @@ class UTILFOGE_Core {
 	}
 
 	/**
+	 * Return the clean inline Utilfoge brand SVG icon.
+	 * Uses `currentColor` by default so it inherits surrounding header/menu text color.
+	 *
+	 * @param string $fill Fill color ('currentColor' or hex/named color).
+	 * @param string $class Optional CSS class.
+	 * @return string SVG markup.
+	 */
+	public static function get_brand_icon_svg( $fill = 'currentColor', $class = 'utilfoge-brand-icon' ) {
+		$safe_fill  = esc_attr( $fill );
+		$safe_class = esc_attr( $class );
+		return '<svg class="' . $safe_class . '" aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 3334 3334" xmlns="http://www.w3.org/2000/svg" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2;">'
+			. '<g fill="' . $safe_fill . '">'
+			. '<path d="M2021.839,1345.509c-48.783,48.783 -127.994,48.783 -176.777,-0c-48.783,-48.783 -48.783,-127.994 -0,-176.777l446.639,-446.639c48.783,-48.783 127.994,-48.783 176.777,-0c48.783,48.783 48.783,127.994 0,176.777l-446.639,446.639Z"/>'
+			. '<path d="M905.242,2462.105c-48.783,48.783 -127.994,48.783 -176.777,-0c-48.783,-48.783 -48.783,-127.994 0,-176.777l446.639,-446.639c48.783,-48.783 127.994,-48.783 176.777,0c48.783,48.783 48.783,127.994 -0,176.777l-446.639,446.639Z"/>'
+			. '<path d="M1463.54,3020.404c-48.783,48.783 -127.994,48.783 -176.777,-0c-48.783,-48.783 -48.783,-127.994 0,-176.777l669.958,-669.958c48.783,-48.783 127.994,-48.783 176.777,-0c48.783,48.783 48.783,127.994 -0,176.777l-669.958,669.958Z"/>'
+			. '<path d="M2580.137,1903.807c-48.783,48.783 -127.994,48.783 -176.777,0c-48.783,-48.783 -48.783,-127.994 -0,-176.777l446.639,-446.639c48.783,-48.783 127.994,-48.783 176.777,0c48.783,48.783 48.783,127.994 -0,176.777l-446.639,446.639Z"/>'
+			. '<path d="M1956.722,1727.031c48.783,-48.783 127.994,-48.783 176.777,0c48.783,48.783 48.783,127.994 -0,176.777c-79.548,79.548 -69.074,199.013 -1.589,268.248c90.784,82.468 202.507,70.558 271.451,1.614c48.783,-48.783 127.994,-48.783 176.777,0c48.783,48.783 48.783,127.994 0,176.777c-157.444,157.444 -413.294,194.652 -621.713,1.703l-1.703,-1.703c-159.161,-159.161 -185.265,-438.15 0,-623.415Z"/>'
+			. '<path d="M1743.648,174.041c48.783,-48.783 127.994,-48.783 176.777,0c48.783,48.783 48.783,127.994 -0,176.777l-669.958,669.958c-48.783,48.783 -127.994,48.783 -176.777,0c-48.783,-48.783 -48.783,-127.994 -0,-176.777l669.958,-669.958Z"/>'
+			. '<path d="M180.413,1467.414c-48.783,-48.783 -48.783,-127.994 0,-176.777c48.783,-48.783 127.994,-48.783 176.777,0l446.639,446.639c48.783,48.783 48.783,127.994 -0,176.777c-48.783,48.783 -127.994,48.783 -176.777,-0l-446.639,-446.639Z"/>'
+			. '<path d="M627.051,1290.637c48.783,-48.783 127.994,-48.783 176.777,-0c48.783,48.783 48.783,127.994 0,176.777l-446.639,446.639c-48.783,48.783 -127.994,48.783 -176.777,0c-48.783,-48.783 -48.783,-127.994 -0,-176.777l446.639,-446.639Z"/>'
+			. '<path d="M803.828,1020.775c-48.783,48.783 -127.994,48.783 -176.777,0c-48.783,-48.783 -48.783,-127.994 -0,-176.777c185.265,-185.265 464.254,-159.161 625.118,1.703l1.636,1.767c191.314,206.652 154.105,462.502 -3.338,619.946c-48.783,48.783 -127.994,48.783 -176.777,0c-48.783,-48.783 -48.783,-127.994 -0,-176.777c68.953,-68.953 80.857,-180.696 -1.674,-271.515c-69.165,-67.42 -188.636,-77.898 -268.188,1.653Z"/>'
+			. '<path d="M1454.253,1624.658c-48.783,-48.783 -48.783,-127.994 -0,-176.777c48.783,-48.783 127.994,-48.783 176.777,0l111.66,111.66c48.783,48.783 48.783,127.994 -0,176.777c-48.783,48.783 -127.994,48.783 -176.777,-0l-111.66,-111.66Z"/>'
+			. '</g>'
+			. '</svg>';
+	}
+
+	/**
+	 * Return a monochrome base64 SVG data URI for WP Admin top-level menu icon.
+	 * WordPress automatically tints `fill="black"` SVG icons to match default menu states.
+	 *
+	 * @return string
+	 */
+	public static function get_menu_icon_data_uri() {
+		$svg = self::get_brand_icon_svg( 'black', '' );
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Required by WP add_menu_page() SVG icon spec.
+		return 'data:image/svg+xml;base64,' . base64_encode( $svg );
+	}
+
+	/**
 	 * Run the plugin logic.
 	 */
 	public function run() {
@@ -53,7 +92,7 @@ class UTILFOGE_Core {
 			$color_module->init();
 		}
 
-		// 2. Gradient Palette (independent — theme.json native + utility classes)
+		// 2. Gradient Palette (independent: theme.json native + utility classes)
 		$is_gradient_palette = isset( $options['enable_gradient_palette'] ) ? $options['enable_gradient_palette'] : true;
 		if ( $is_gradient_palette ) {
 			$gradient_module = new UTILFOGE_Gradient_Module();
@@ -108,7 +147,7 @@ class UTILFOGE_Core {
 		$content_model = new UTILFOGE_Content_Model();
 		$content_model->init();
 
-		// 8. Connectivity & AI — Relay Bridge & Relay MCP (independent of enable_foundry)
+		// 8. Connectivity & AI: Relay Bridge & Relay MCP (independent of Foundry and of each other)
 		$is_bridge = isset( $options['enable_wpids_bridge'] ) ? (bool) $options['enable_wpids_bridge'] : true;
 		if ( $is_bridge ) {
 			$bridge = new UTILFOGE_Bridge();
@@ -116,7 +155,7 @@ class UTILFOGE_Core {
 		}
 
 		$is_mcp = isset( $options['enable_mcp_server'] ) ? (bool) $options['enable_mcp_server'] : true;
-		if ( $is_bridge && $is_mcp ) {
+		if ( $is_mcp ) {
 			$mcp = new UTILFOGE_Abilities_MCP();
 			$mcp->init();
 		}
@@ -140,8 +179,13 @@ class UTILFOGE_Core {
 	public function enqueue_admin_assets( $hook = '' ) {
 		$is_customizer = is_customize_preview() || did_action( 'customize_controls_enqueue_scripts' ) || ( function_exists( 'is_customize_preview' ) && is_customize_preview() );
 
-		// Only load on our settings page or inside Customizer panel to prevent breaking other GP dashboards
-		if ( 'appearance_page_utilfoge-utility' !== $hook && ! $is_customizer ) {
+		$our_hooks = array(
+			'appearance_page_utilfoge-utility',
+			'appearance_page_utilfoge-relay',
+		);
+
+		// Only load on our settings pages or inside Customizer panel to prevent breaking other GP dashboards
+		if ( ! in_array( $hook, $our_hooks, true ) && ! $is_customizer ) {
 			return;
 		}
 
@@ -154,14 +198,14 @@ class UTILFOGE_Core {
 	}
 
 	/**
-	 * Always register the Utility Panel in Customizer.
+	 * Always register the Utilfoge Panel in Customizer.
 	 * This ensures the panel appears regardless of which modules are active.
 	 */
 	public function register_customizer_panel( $wp_customize ) {
 		$wp_customize->add_panel(
 			'utilfoge_utility_panel',
 			array(
-				'title'    => __( 'Utility', 'utility-for-generatepress' ),
+				'title'    => __( 'Utilfoge', 'utility-for-generatepress' ),
 				'priority' => 30,
 			)
 		);

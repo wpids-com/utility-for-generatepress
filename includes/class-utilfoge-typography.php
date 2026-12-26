@@ -142,9 +142,10 @@ class UTILFOGE_Typography {
 		$wp_customize->add_section(
 			'utilfoge_typography_section',
 			array(
-				'title'    => 'Fluid Typography',
-				'panel'    => 'utilfoge_utility_panel',
-				'priority' => 30,
+				'title'       => __( 'Cadence', 'utility-for-generatepress' ),
+				'description' => __( 'Fluid Typography (clamp())', 'utility-for-generatepress' ),
+				'panel'       => 'utilfoge_utility_panel',
+				'priority'    => 30,
 			)
 		);
 

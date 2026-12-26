@@ -750,7 +750,10 @@ class UTILFOGE_Content_Model {
 		?>
 		<div class="utilfoge-dashboard-header">
 			<div class="utilfoge-dashboard-header__title">
-				<h1><?php esc_html_e( 'Archetype — CPTs & Taxonomies', 'utility-for-generatepress' ); ?></h1>
+				<h1>
+					<?php echo UTILFOGE_Core::get_brand_icon_svg(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static trusted SVG. ?>
+					<?php esc_html_e( 'Archetype', 'utility-for-generatepress' ); ?>
+				</h1>
 			</div>
 			<div class="utilfoge-dashboard-header__nav">
 				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-archetype' ) ); ?>" class="utilfoge-active"><?php esc_html_e( 'Archetype', 'utility-for-generatepress' ); ?></a>
@@ -796,7 +799,10 @@ class UTILFOGE_Content_Model {
 		?>
 		<div class="utilfoge-dashboard-header">
 			<div class="utilfoge-dashboard-header__title">
-				<h1><?php esc_html_e( 'Facet — Lightweight Custom Fields & Field Bridge', 'utility-for-generatepress' ); ?></h1>
+				<h1>
+					<?php echo UTILFOGE_Core::get_brand_icon_svg(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static trusted SVG. ?>
+					<?php esc_html_e( 'Facet', 'utility-for-generatepress' ); ?>
+				</h1>
 			</div>
 			<div class="utilfoge-dashboard-header__nav">
 				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-facet&tab=facet_groups' ) ); ?>" class="<?php echo 'facet_groups' === $tab ? 'utilfoge-active' : ''; ?>"><?php esc_html_e( 'Field Groups', 'utility-for-generatepress' ); ?></a>
@@ -847,7 +853,7 @@ class UTILFOGE_Content_Model {
 						<?php wp_nonce_field( 'utilfoge_save_content_model' ); ?>
 						<h2><?php esc_html_e( 'Facet Field Groups (10 Core Types JSON)', 'utility-for-generatepress' ); ?></h2>
 						<p class="description" style="margin-bottom:12px;">
-							<?php esc_html_e( 'Supported types: text, textarea, number, url, email, image, select, toggle, color, group (simple sub-fields). For complex repeaters or relations, use ACF/SCF or Meta Box — Relay reads/writes them automatically via Field Bridge.', 'utility-for-generatepress' ); ?>
+							<?php esc_html_e( 'Supported types: text, textarea, number, url, email, image, select, toggle, color, group (simple sub-fields). For complex repeaters or relations, use ACF/SCF or Meta Box. Relay reads/writes them automatically via Field Bridge.', 'utility-for-generatepress' ); ?>
 						</p>
 						<textarea name="facet_groups_json" rows="16"><?php echo esc_textarea( (string) wp_json_encode( $groups, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) ); ?></textarea>
 						<div class="utilfoge-form-footer"><button type="submit" class="components-button is-primary"><?php esc_html_e( 'Save Facet Field Groups', 'utility-for-generatepress' ); ?></button></div>

@@ -148,9 +148,10 @@ class UTILFOGE_Gradient_Module {
 		$wp_customize->add_section(
 			'utilfoge_gradient_variables',
 			array(
-				'title'    => __( 'Gradient Palette', 'utility-for-generatepress' ),
-				'panel'    => 'utilfoge_utility_panel',
-				'priority' => 20,
+				'title'       => __( 'Luster', 'utility-for-generatepress' ),
+				'description' => __( 'Gradient Palette & Native Presets', 'utility-for-generatepress' ),
+				'panel'       => 'utilfoge_utility_panel',
+				'priority'    => 20,
 			)
 		);
 

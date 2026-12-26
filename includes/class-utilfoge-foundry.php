@@ -6,7 +6,7 @@
  * grouping its 6 sub-modules:
  * - Nuance    (Global Styles & Design Tokens)
  * - Lexicon   (GenerateBlocks Developer Experience: Custom Attributes, Class Autocomplete, CSS Mode Sync)
- * - Inlay     (Block / HTML / CSS / JS Hooks & Display Conditions — zero eval())
+ * - Inlay     (Block / HTML / CSS / JS Hooks & Display Conditions, zero eval())
  * - Archetype (Config-as-Code CPTs & Taxonomies)
  * - Facet     (Lightweight Typed Custom Fields + Field Bridge)
  * - Settings  (Pro-First Auto-Yield vs Foundry Override + Combined Config JSON)
@@ -93,23 +93,23 @@ class UTILFOGE_Foundry {
 	}
 
 	/**
-	 * Register Foundry top-level menu and all 6 sub-menus.
+	 * Register Foundry top-level menu and all 6 unique sub-menus (no duplicate "Foundry" child).
 	 */
 	public function register_admin_menu() {
 		add_menu_page(
-			__( 'Foundry — Utilfoge Framework', 'utility-for-generatepress' ),
+			__( 'Foundry', 'utility-for-generatepress' ),
 			__( 'Foundry', 'utility-for-generatepress' ),
 			'manage_options',
 			self::MENU_SLUG,
 			array( $this, 'render_settings_page' ),
-			'dashicons-hammer',
+			UTILFOGE_Core::get_menu_icon_data_uri(),
 			58
 		);
 
 		// 1. Nuance
 		add_submenu_page(
 			self::MENU_SLUG,
-			__( 'Nuance — Global Styles & Design Tokens', 'utility-for-generatepress' ),
+			__( 'Nuance', 'utility-for-generatepress' ),
 			__( 'Nuance', 'utility-for-generatepress' ),
 			'manage_options',
 			'utilfoge-nuance',
@@ -119,18 +119,18 @@ class UTILFOGE_Foundry {
 		// 2. Lexicon
 		add_submenu_page(
 			self::MENU_SLUG,
-			__( 'Lexicon — GenerateBlocks DX', 'utility-for-generatepress' ),
+			__( 'Lexicon', 'utility-for-generatepress' ),
 			__( 'Lexicon', 'utility-for-generatepress' ),
 			'manage_options',
 			'utilfoge-lexicon',
 			array( $this, 'render_lexicon_submenu' )
 		);
 
-		// 3. Inlay (CPT edit list — shown whenever Inlay is active)
+		// 3. Inlay (CPT edit list when active)
 		if ( UTILFOGE_Hook_Module::should_activate() ) {
 			add_submenu_page(
 				self::MENU_SLUG,
-				__( 'Inlay — Hooks & Display Conditions', 'utility-for-generatepress' ),
+				__( 'Inlay', 'utility-for-generatepress' ),
 				__( 'Inlay', 'utility-for-generatepress' ),
 				'edit_pages',
 				'edit.php?post_type=' . UTILFOGE_Hook_Module::POST_TYPE
@@ -138,7 +138,7 @@ class UTILFOGE_Foundry {
 		} else {
 			add_submenu_page(
 				self::MENU_SLUG,
-				__( 'Inlay — Yielded to GP Premium', 'utility-for-generatepress' ),
+				__( 'Inlay', 'utility-for-generatepress' ),
 				__( 'Inlay', 'utility-for-generatepress' ),
 				'manage_options',
 				'utilfoge-inlay-status',
@@ -146,35 +146,48 @@ class UTILFOGE_Foundry {
 			);
 		}
 
-		// 4. Archetype (CPTs & Taxonomies)
+		// 4. Archetype
 		add_submenu_page(
 			self::MENU_SLUG,
-			__( 'Archetype — CPTs & Taxonomies', 'utility-for-generatepress' ),
+			__( 'Archetype', 'utility-for-generatepress' ),
 			__( 'Archetype', 'utility-for-generatepress' ),
 			'manage_options',
 			'utilfoge-archetype',
 			array( $this, 'render_archetype_submenu' )
 		);
 
-		// 5. Facet (Typed Custom Fields, Option Pages & Field Bridge)
+		// 5. Facet
 		add_submenu_page(
 			self::MENU_SLUG,
-			__( 'Facet — Custom Fields & Bridge', 'utility-for-generatepress' ),
+			__( 'Facet', 'utility-for-generatepress' ),
 			__( 'Facet', 'utility-for-generatepress' ),
 			'manage_options',
 			'utilfoge-facet',
 			array( $this, 'render_facet_submenu' )
 		);
 
-		// 6. Settings (rename the auto-generated top-level submenu entry)
+		// 6. Settings
 		add_submenu_page(
 			self::MENU_SLUG,
-			__( 'Foundry Settings', 'utility-for-generatepress' ),
+			__( 'Settings', 'utility-for-generatepress' ),
 			__( 'Settings', 'utility-for-generatepress' ),
 			'manage_options',
 			self::MENU_SLUG,
 			array( $this, 'render_settings_page' )
 		);
+
+		// Remove the auto-generated duplicate "Foundry" submenu entry so only Settings points here.
+		global $submenu;
+		if ( isset( $submenu[ self::MENU_SLUG ] ) && is_array( $submenu[ self::MENU_SLUG ] ) ) {
+			$cleaned = array();
+			foreach ( $submenu[ self::MENU_SLUG ] as $item ) {
+				if ( isset( $item[0], $item[2] ) && 'Foundry' === $item[0] && self::MENU_SLUG === $item[2] ) {
+					continue;
+				}
+				$cleaned[] = $item;
+			}
+			$submenu[ self::MENU_SLUG ] = $cleaned; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Removing our own duplicate submenu row.
+		}
 	}
 
 	/**
@@ -339,14 +352,17 @@ class UTILFOGE_Foundry {
 		?>
 		<div class="utilfoge-dashboard-header">
 			<div class="utilfoge-dashboard-header__title">
-				<h1><?php esc_html_e( 'Foundry — Class-First Framework Settings', 'utility-for-generatepress' ); ?></h1>
+				<h1>
+					<?php echo UTILFOGE_Core::get_brand_icon_svg(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static trusted SVG. ?>
+					<?php esc_html_e( 'Settings', 'utility-for-generatepress' ); ?>
+				</h1>
 			</div>
 			<div class="utilfoge-dashboard-header__nav">
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-foundry' ) ); ?>" class="utilfoge-active"><?php esc_html_e( 'Settings', 'utility-for-generatepress' ); ?></a>
 				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-nuance' ) ); ?>"><?php esc_html_e( 'Nuance', 'utility-for-generatepress' ); ?></a>
 				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-lexicon' ) ); ?>"><?php esc_html_e( 'Lexicon', 'utility-for-generatepress' ); ?></a>
 				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-archetype' ) ); ?>"><?php esc_html_e( 'Archetype', 'utility-for-generatepress' ); ?></a>
 				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-facet' ) ); ?>"><?php esc_html_e( 'Facet', 'utility-for-generatepress' ); ?></a>
+				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-foundry' ) ); ?>" class="utilfoge-active"><?php esc_html_e( 'Settings', 'utility-for-generatepress' ); ?></a>
 				<a href="<?php echo esc_url( admin_url( 'themes.php?page=utilfoge-utility' ) ); ?>"><?php esc_html_e( '← Utilities', 'utility-for-generatepress' ); ?></a>
 			</div>
 		</div>
@@ -361,97 +377,112 @@ class UTILFOGE_Foundry {
 					<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'Invalid JSON bundle. Nothing was changed.', 'utility-for-generatepress' ); ?></p></div>
 				<?php endif; ?>
 
-				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="utilfoge-advanced-section">
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="utilfoge-card">
 					<input type="hidden" name="action" value="utilfoge_save_foundry_settings" />
 					<?php wp_nonce_field( 'utilfoge_save_foundry_settings' ); ?>
-					<h2><?php esc_html_e( 'Runtime Compatibility Mode', 'utility-for-generatepress' ); ?></h2>
-					<p class="description" style="margin-bottom:16px;">
-						<?php esc_html_e( 'Choose how Foundry interacts with GP Premium and GenerateBlocks Pro. Relay Bridge & Relay MCP remain independent of Foundry.', 'utility-for-generatepress' ); ?>
-					</p>
+					<div class="utilfoge-card__header">
+						<div>
+							<h2><?php esc_html_e( 'Runtime Compatibility Mode', 'utility-for-generatepress' ); ?></h2>
+							<p><?php esc_html_e( 'Choose how Foundry interacts with GP Premium and GenerateBlocks Pro. Relay Bridge and Relay MCP remain independent of Foundry.', 'utility-for-generatepress' ); ?></p>
+						</div>
+					</div>
+					<div class="utilfoge-card__body">
+						<fieldset style="display:grid;gap:12px;">
+							<label class="utilfoge-radio-card <?php echo 'pro_first' === $mode ? 'is-selected' : ''; ?>">
+								<input type="radio" name="foundry_mode" value="pro_first" <?php checked( $mode, 'pro_first' ); ?> style="margin-top:3px;" />
+								<span>
+									<strong><?php esc_html_e( 'Pro-First (Auto-Yield) (Recommended)', 'utility-for-generatepress' ); ?></strong><br/>
+									<span class="description"><?php esc_html_e( 'Automatically yields Inlay when GP Premium is active and yields Nuance when GenerateBlocks Pro is active. Lexicon, Archetype, and Facet stay active.', 'utility-for-generatepress' ); ?></span>
+								</span>
+							</label>
 
-					<fieldset style="display:grid;gap:12px;">
-						<label style="display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid <?php echo 'pro_first' === $mode ? '#2271b1' : '#dcdcde'; ?>;border-radius:6px;background:<?php echo 'pro_first' === $mode ? '#f0f6fc' : '#fff'; ?>;">
-							<input type="radio" name="foundry_mode" value="pro_first" <?php checked( $mode, 'pro_first' ); ?> style="margin-top:3px;" />
-							<span>
-								<strong><?php esc_html_e( 'Pro-First (Auto-Yield) — Recommended', 'utility-for-generatepress' ); ?></strong><br/>
-								<span class="description"><?php esc_html_e( 'Automatically yields Inlay when GP Premium is active and yields Nuance when GenerateBlocks Pro is active. Lexicon, Archetype, and Facet stay active.', 'utility-for-generatepress' ); ?></span>
-							</span>
-						</label>
+							<label class="utilfoge-radio-card <?php echo 'override' === $mode ? 'is-selected' : ''; ?>">
+								<input type="radio" name="foundry_mode" value="override" <?php checked( $mode, 'override' ); ?> style="margin-top:3px;" />
+								<span>
+									<strong><?php esc_html_e( 'Foundry Override', 'utility-for-generatepress' ); ?></strong><br/>
+									<span class="description"><?php esc_html_e( 'Keeps both Nuance and Inlay active even if GP Premium or GenerateBlocks Pro are installed. Useful for unified Config-as-Code migrations and staging audits.', 'utility-for-generatepress' ); ?></span>
+								</span>
+							</label>
+						</fieldset>
 
-						<label style="display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid <?php echo 'override' === $mode ? '#2271b1' : '#dcdcde'; ?>;border-radius:6px;background:<?php echo 'override' === $mode ? '#f0f6fc' : '#fff'; ?>;">
-							<input type="radio" name="foundry_mode" value="override" <?php checked( $mode, 'override' ); ?> style="margin-top:3px;" />
-							<span>
-								<strong><?php esc_html_e( 'Foundry Override', 'utility-for-generatepress' ); ?></strong><br/>
-								<span class="description"><?php esc_html_e( 'Keeps both Nuance and Inlay active even if GP Premium or GenerateBlocks Pro are installed. Useful for unified Config-as-Code migrations and staging audits.', 'utility-for-generatepress' ); ?></span>
-							</span>
-						</label>
-					</fieldset>
-
-					<div class="utilfoge-form-footer">
-						<button type="submit" class="components-button is-primary"><?php esc_html_e( 'Save Foundry Mode', 'utility-for-generatepress' ); ?></button>
+						<div class="utilfoge-form-footer">
+							<button type="submit" class="components-button is-primary"><?php esc_html_e( 'Save Foundry Mode', 'utility-for-generatepress' ); ?></button>
+						</div>
 					</div>
 				</form>
 
-				<div class="utilfoge-advanced-section">
-					<h2><?php esc_html_e( 'Sub-Module Runtime Status', 'utility-for-generatepress' ); ?></h2>
-					<table class="widefat striped">
-						<thead>
-							<tr>
-								<th><?php esc_html_e( 'Module', 'utility-for-generatepress' ); ?></th>
-								<th><?php esc_html_e( 'Role', 'utility-for-generatepress' ); ?></th>
-								<th><?php esc_html_e( 'Status', 'utility-for-generatepress' ); ?></th>
-							</tr>
-						</thead>
-						<tbody>
-							<tr>
-								<td><strong>Nuance</strong></td>
-								<td><?php esc_html_e( 'Global Styles & Design Tokens', 'utility-for-generatepress' ); ?></td>
-								<td><?php echo UTILFOGE_Nuance_Module::should_activate() ? '<span style="color:#047857;font-weight:600;">Active</span>' : '<span style="color:#92400e;font-weight:600;">Yielded (GB Pro active)</span>'; ?></td>
-							</tr>
-							<tr>
-								<td><strong>Lexicon</strong></td>
-								<td><?php esc_html_e( 'GenerateBlocks Custom Attributes, Class Autocomplete & CSS Mode Sync', 'utility-for-generatepress' ); ?></td>
-								<td><span style="color:#047857;font-weight:600;"><?php esc_html_e( 'Active (Free & Pro)', 'utility-for-generatepress' ); ?></span></td>
-							</tr>
-							<tr>
-								<td><strong>Inlay</strong></td>
-								<td><?php esc_html_e( 'Block / HTML / CSS / JS Hooks & Display Conditions (No eval())', 'utility-for-generatepress' ); ?></td>
-								<td><?php echo UTILFOGE_Hook_Module::should_activate() ? '<span style="color:#047857;font-weight:600;">Active</span>' : '<span style="color:#92400e;font-weight:600;">Yielded (GP Premium active)</span>'; ?></td>
-							</tr>
-							<tr>
-								<td><strong>Archetype</strong></td>
-								<td><?php esc_html_e( 'Config-as-Code CPTs & Taxonomies', 'utility-for-generatepress' ); ?></td>
-								<td><span style="color:#047857;font-weight:600;"><?php esc_html_e( 'Active', 'utility-for-generatepress' ); ?></span></td>
-							</tr>
-							<tr>
-								<td><strong>Facet</strong></td>
-								<td><?php esc_html_e( '10-Type Lightweight Custom Fields & ACF/SCF/Meta Box Field Bridge', 'utility-for-generatepress' ); ?></td>
-								<td><span style="color:#047857;font-weight:600;"><?php esc_html_e( 'Active', 'utility-for-generatepress' ); ?></span></td>
-							</tr>
-						</tbody>
-					</table>
-					<p class="description" style="margin-top:10px;">
-						<?php
-						printf(
-							/* translators: 1: GP status, 2: GB Pro status */
-							esc_html__( 'Detected environment — GP Premium: %1$s | GenerateBlocks Pro: %2$s', 'utility-for-generatepress' ),
-							$has_gp_pro ? esc_html( GP_PREMIUM_VERSION ) : 'inactive',
-							$has_gb_pro ? esc_html( GENERATEBLOCKS_PRO_VERSION ) : 'inactive'
-						);
-						?>
-					</p>
+				<div class="utilfoge-card">
+					<div class="utilfoge-card__header">
+						<div>
+							<h2><?php esc_html_e( 'Sub-Module Runtime Status', 'utility-for-generatepress' ); ?></h2>
+							<p>
+								<?php
+								printf(
+									/* translators: 1: GP status, 2: GB Pro status */
+									esc_html__( 'Detected environment: GP Premium %1$s | GenerateBlocks Pro %2$s', 'utility-for-generatepress' ),
+									$has_gp_pro ? esc_html( GP_PREMIUM_VERSION ) : 'inactive',
+									$has_gb_pro ? esc_html( GENERATEBLOCKS_PRO_VERSION ) : 'inactive'
+								);
+								?>
+							</p>
+						</div>
+					</div>
+					<div class="utilfoge-card__body">
+						<div class="utilfoge-table-wrap">
+							<table class="widefat striped">
+								<thead>
+									<tr>
+										<th><?php esc_html_e( 'Module', 'utility-for-generatepress' ); ?></th>
+										<th><?php esc_html_e( 'Role', 'utility-for-generatepress' ); ?></th>
+										<th><?php esc_html_e( 'Status', 'utility-for-generatepress' ); ?></th>
+									</tr>
+								</thead>
+								<tbody>
+									<tr>
+										<td><strong>Nuance</strong></td>
+										<td><?php esc_html_e( 'Global Styles & Design Tokens', 'utility-for-generatepress' ); ?></td>
+										<td><?php echo UTILFOGE_Nuance_Module::should_activate() ? '<span class="utilfoge-status-active">Active</span>' : '<span class="utilfoge-status-yielded">Yielded (GB Pro active)</span>'; ?></td>
+									</tr>
+									<tr>
+										<td><strong>Lexicon</strong></td>
+										<td><?php esc_html_e( 'GenerateBlocks Custom Attributes, Class Autocomplete & CSS Mode Sync', 'utility-for-generatepress' ); ?></td>
+										<td><span class="utilfoge-status-active"><?php esc_html_e( 'Active (Free & Pro)', 'utility-for-generatepress' ); ?></span></td>
+									</tr>
+									<tr>
+										<td><strong>Inlay</strong></td>
+										<td><?php esc_html_e( 'Block / HTML / CSS / JS Hooks & Display Rules', 'utility-for-generatepress' ); ?></td>
+										<td><?php echo UTILFOGE_Hook_Module::should_activate() ? '<span class="utilfoge-status-active">Active</span>' : '<span class="utilfoge-status-yielded">Yielded (GP Premium active)</span>'; ?></td>
+									</tr>
+									<tr>
+										<td><strong>Archetype</strong></td>
+										<td><?php esc_html_e( 'Config-as-Code CPTs & Taxonomies', 'utility-for-generatepress' ); ?></td>
+										<td><span class="utilfoge-status-active"><?php esc_html_e( 'Active', 'utility-for-generatepress' ); ?></span></td>
+									</tr>
+									<tr>
+										<td><strong>Facet</strong></td>
+										<td><?php esc_html_e( '10-Type Lightweight Custom Fields & ACF/SCF/Meta Box Field Bridge', 'utility-for-generatepress' ); ?></td>
+										<td><span class="utilfoge-status-active"><?php esc_html_e( 'Active', 'utility-for-generatepress' ); ?></span></td>
+									</tr>
+								</tbody>
+							</table>
+						</div>
+					</div>
 				</div>
 
-				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="utilfoge-advanced-section">
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="utilfoge-card">
 					<input type="hidden" name="action" value="utilfoge_import_foundry_bundle" />
 					<?php wp_nonce_field( 'utilfoge_import_foundry_bundle' ); ?>
-					<h2><?php esc_html_e( 'Combined Config-as-Code JSON (Export / Import)', 'utility-for-generatepress' ); ?></h2>
-					<p class="description" style="margin-bottom:12px;">
-						<?php esc_html_e( 'Version-control your entire Foundry setup (Nuance, Lexicon, Archetype, Facet groups, Option Pages, and Site Profile) in one JSON bundle.', 'utility-for-generatepress' ); ?>
-					</p>
-					<textarea name="foundry_bundle_json" rows="16"><?php echo esc_textarea( (string) wp_json_encode( $bundle, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) ); ?></textarea>
-					<div class="utilfoge-form-footer">
-						<button type="submit" class="components-button is-primary"><?php esc_html_e( 'Import Foundry JSON Bundle', 'utility-for-generatepress' ); ?></button>
+					<div class="utilfoge-card__header">
+						<div>
+							<h2><?php esc_html_e( 'Combined Config-as-Code JSON (Export / Import)', 'utility-for-generatepress' ); ?></h2>
+							<p><?php esc_html_e( 'Version-control your entire Foundry setup (Nuance, Lexicon, Archetype, Facet groups, Option Pages, and Site Profile) in one JSON bundle.', 'utility-for-generatepress' ); ?></p>
+						</div>
+					</div>
+					<div class="utilfoge-card__body">
+						<textarea name="foundry_bundle_json" rows="16" class="utilfoge-snippet-area"><?php echo esc_textarea( (string) wp_json_encode( $bundle, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) ); ?></textarea>
+						<div class="utilfoge-form-footer">
+							<button type="submit" class="components-button is-primary"><?php esc_html_e( 'Import Foundry JSON Bundle', 'utility-for-generatepress' ); ?></button>
+						</div>
 					</div>
 				</form>
 			</div>

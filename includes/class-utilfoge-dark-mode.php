@@ -494,9 +494,10 @@ class UTILFOGE_Dark_Mode {
 		$wp_customize->add_section(
 			'utilfoge_dark_mode_section',
 			array(
-				'title'    => 'Dark Mode',
-				'panel'    => 'utilfoge_utility_panel',
-				'priority' => 40,
+				'title'       => __( 'Dusk', 'utility-for-generatepress' ),
+				'description' => __( 'Native Dark / Light Mode', 'utility-for-generatepress' ),
+				'panel'       => 'utilfoge_utility_panel',
+				'priority'    => 40,
 			)
 		);
 
