@@ -493,21 +493,21 @@ class UTILFOGE_Hook_Module {
 			'utilfoge-admin-common',
 			UTILFOGE_PLUGIN_URL . 'assets/css/utilfoge-admin-common.css',
 			array(),
-			UTILFOGE_VERSION
+			UTILFOGE_Core::asset_version( 'assets/css/utilfoge-admin-common.css' )
 		);
 
 		wp_enqueue_style(
 			'utilfoge-inlay-admin',
 			UTILFOGE_PLUGIN_URL . 'assets/css/utilfoge-inlay-admin.css',
 			array( 'utilfoge-admin-common' ),
-			UTILFOGE_VERSION
+			UTILFOGE_Core::asset_version( 'assets/css/utilfoge-inlay-admin.css' )
 		);
 
 		wp_enqueue_script(
 			'utilfoge-inlay-admin',
 			UTILFOGE_PLUGIN_URL . 'assets/js/utilfoge-inlay-admin.js',
 			array( 'jquery' ),
-			UTILFOGE_VERSION,
+			UTILFOGE_Core::asset_version( 'assets/js/utilfoge-inlay-admin.js' ),
 			true
 		);
 

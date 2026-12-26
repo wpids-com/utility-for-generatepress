@@ -753,14 +753,14 @@ class UTILFOGE_Nuance_Module {
 			'utilfoge-nuance-workbench',
 			UTILFOGE_PLUGIN_URL . 'assets/css/utilfoge-nuance-workbench.css',
 			array( 'utilfoge-admin-common' ),
-			UTILFOGE_VERSION
+			UTILFOGE_Core::asset_version( 'assets/css/utilfoge-nuance-workbench.css' )
 		);
 
 		wp_enqueue_script(
 			'utilfoge-nuance-workbench',
 			UTILFOGE_PLUGIN_URL . 'assets/js/utilfoge-nuance-workbench.js',
 			array(),
-			UTILFOGE_VERSION,
+			UTILFOGE_Core::asset_version( 'assets/js/utilfoge-nuance-workbench.js' ),
 			true
 		);
 

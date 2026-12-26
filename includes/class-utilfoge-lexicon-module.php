@@ -666,14 +666,14 @@ class UTILFOGE_Lexicon_Module {
 			'utilfoge-lexicon-editor',
 			UTILFOGE_PLUGIN_URL . 'assets/css/utilfoge-lexicon-editor.css',
 			array(),
-			UTILFOGE_VERSION
+			UTILFOGE_Core::asset_version( 'assets/css/utilfoge-lexicon-editor.css' )
 		);
 
 		wp_enqueue_script(
 			'utilfoge-lexicon-editor',
 			UTILFOGE_PLUGIN_URL . 'assets/js/utilfoge-lexicon-editor.js',
 			array( 'wp-hooks', 'wp-element', 'wp-compose', 'wp-components', 'wp-block-editor', 'wp-blocks', 'wp-data', 'wp-api-fetch', 'wp-i18n', 'wp-plugins' ),
-			UTILFOGE_VERSION,
+			UTILFOGE_Core::asset_version( 'assets/js/utilfoge-lexicon-editor.js' ),
 			true
 		);
 

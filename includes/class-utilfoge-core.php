@@ -173,6 +173,18 @@ class UTILFOGE_Core {
 	}
 
 	/**
+	 * Build a cache-busting asset version string using filemtime() so Cloudflare/browser
+	 * caches automatically invalidate on every deploy without bumping UTILFOGE_VERSION.
+	 *
+	 * @param string $rel_path Relative path inside plugin directory (e.g. 'assets/js/foo.js').
+	 * @return string
+	 */
+	public static function asset_version( $rel_path ) {
+		$abs = UTILFOGE_PLUGIN_DIR . ltrim( (string) $rel_path, '/' );
+		return file_exists( $abs ) ? UTILFOGE_VERSION . '.' . filemtime( $abs ) : UTILFOGE_VERSION;
+	}
+
+	/**
 	 * Enqueue Admin & Customizer Assets.
 	 */
 	public function enqueue_admin_assets( $hook = '' ) {
@@ -192,7 +204,7 @@ class UTILFOGE_Core {
 			'utilfoge-admin-common',
 			UTILFOGE_PLUGIN_URL . 'assets/css/utilfoge-admin-common.css',
 			array(),
-			UTILFOGE_VERSION
+			self::asset_version( 'assets/css/utilfoge-admin-common.css' )
 		);
 	}
 
@@ -227,7 +239,7 @@ class UTILFOGE_Core {
 			'utilfoge-utility-frontend',
 			UTILFOGE_PLUGIN_URL . 'assets/css/utilfoge-frontend.css',
 			array(),
-			UTILFOGE_VERSION,
+			self::asset_version( 'assets/css/utilfoge-frontend.css' ),
 			'all'
 		);
 
@@ -235,7 +247,7 @@ class UTILFOGE_Core {
 			'utilfoge-utility-frontend-js',
 			UTILFOGE_PLUGIN_URL . 'assets/js/utilfoge-frontend.js',
 			array(),
-			UTILFOGE_VERSION,
+			self::asset_version( 'assets/js/utilfoge-frontend.js' ),
 			true // in footer
 		);
 	}
@@ -248,7 +260,7 @@ class UTILFOGE_Core {
 			'utilfoge-utility-editor',
 			UTILFOGE_PLUGIN_URL . 'assets/css/utilfoge-editor.css',
 			array(),
-			UTILFOGE_VERSION,
+			self::asset_version( 'assets/css/utilfoge-editor.css' ),
 			'all'
 		);
 

@@ -156,7 +156,7 @@ class UTILFOGE_Foundry {
 			'utilfoge-admin-common',
 			UTILFOGE_PLUGIN_URL . 'assets/css/utilfoge-admin-common.css',
 			array(),
-			UTILFOGE_VERSION
+			UTILFOGE_Core::asset_version( 'assets/css/utilfoge-admin-common.css' )
 		);
 	}
 
