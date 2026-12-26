@@ -1,4 +1,6 @@
 ( function ( wp ) {
+	'use strict';
+
 	if ( ! wp || ! wp.hooks || ! wp.compose || ! wp.element || ! wp.blockEditor || ! wp.components ) {
 		return;
 	}
@@ -10,8 +12,6 @@
 	var initialTokens = config.tokens && typeof config.tokens === 'object'
 		? config.tokens
 		: { colors: {}, typography: {}, spacing: {} };
-	var componentsList = Array.isArray( config.components ) ? config.components : [];
-	var themeTemplates = Array.isArray( config.themeTemplates ) ? config.themeTemplates : [];
 
 	var addFilter = wp.hooks.addFilter;
 	var createHigherOrderComponent = wp.compose.createHigherOrderComponent;
@@ -19,14 +19,17 @@
 	var Fragment = wp.element.Fragment;
 	var useState = wp.element.useState;
 	var useEffect = wp.element.useEffect;
+	var useMemo = wp.element.useMemo;
 	var useRef = wp.element.useRef;
+	var useCallback = wp.element.useCallback;
 	var InspectorAdvancedControls = wp.blockEditor.InspectorAdvancedControls;
 	var TextControl = wp.components.TextControl;
-	var TextareaControl = wp.components.TextareaControl;
 	var Button = wp.components.Button;
-	var PanelBody = wp.components.PanelBody;
 
-	// Lightweight pub/sub store so sidebar edits immediately update pill autocomplete & editor canvas iframe.
+	var SIDEBAR_PLUGIN_NAME = 'utilfoge-lexicon-sidebar';
+	var SIDEBAR_FULL_ID = SIDEBAR_PLUGIN_NAME + '/' + SIDEBAR_PLUGIN_NAME;
+
+	// Central reactive store shared by GB v2 block filters, Global Styles bar, and Lexicon sidebar.
 	var listeners = [];
 	var storeState = {
 		classes: initialClasses.slice(),
@@ -36,6 +39,10 @@
 			spacing: Object.assign( {}, initialTokens.spacing || {} ),
 		},
 		css: config.combinedCss || '',
+		activeTab: 'styles', // 'styles' | 'tokens'
+		localInspectorMode: 'visual', // 'visual' | 'css'
+		editingSelector: '', // Non-empty selector opens GlobalStyleBuilderView in Lexicon
+		pendingBuilderOpts: null, // Optional { atRule, nestedRule } passed from "Go to style source"
 	};
 
 	function subscribe( fn ) {
@@ -49,7 +56,57 @@
 		listeners.forEach( function ( fn ) { fn( storeState ); } );
 	}
 
-	// Inject live CSS directly into WP 6.7+/7.2 editor-canvas iframe head (and outer document fallback).
+	function getGbStylesBuilder() {
+		return ( window.gb && window.gb.stylesBuilder ) ? window.gb.stylesBuilder : null;
+	}
+
+	function getGbBlockStyles() {
+		return ( window.gb && window.gb.blockStyles ) ? window.gb.blockStyles : null;
+	}
+
+	// Build combined live CSS (:root tokens + all Global Styles) right in the browser for <16ms canvas updates.
+	function compileBrowserLiveCss( overrideSelector, overrideCss ) {
+		var lines = [];
+		[ 'colors', 'typography', 'spacing' ].forEach( function ( group ) {
+			var map = storeState.tokens[ group ] || {};
+			Object.keys( map ).forEach( function ( k ) {
+				var cleanKey = k.indexOf( '--' ) === 0 ? k : '--' + k;
+				if ( map[ k ] ) {
+					lines.push( '  ' + cleanKey + ': ' + map[ k ] + ';' );
+				}
+			} );
+		} );
+
+		var out = lines.length ? ':root {\n' + lines.join( '\n' ) + '\n}\n' : '';
+		var seen = {};
+
+		storeState.classes.forEach( function ( item ) {
+			if ( ! item || ! item.selector ) return;
+			var sel = item.selector;
+			var rawCss = ( overrideSelector && sel === overrideSelector && typeof overrideCss === 'string' )
+				? overrideCss
+				: ( item.css || '' );
+			seen[ sel ] = true;
+			var trimmed = String( rawCss || '' ).trim();
+			if ( ! trimmed ) return;
+			if ( trimmed.indexOf( '{' ) !== -1 ) {
+				out += trimmed + '\n';
+			} else {
+				out += sel + ' { ' + trimmed + ' }\n';
+			}
+		} );
+
+		if ( overrideSelector && ! seen[ overrideSelector ] && overrideCss ) {
+			var extra = String( overrideCss ).trim();
+			if ( extra ) {
+				out += ( extra.indexOf( '{' ) !== -1 ? extra : ( overrideSelector + ' { ' + extra + ' }' ) ) + '\n';
+			}
+		}
+
+		return out;
+	}
+
+	// Inject live CSS into WP 6.7+/7.2 editor-canvas iframe head (and clear static initial tags so property deletions reflect immediately).
 	function injectLiveCss( cssText ) {
 		var styleId = 'utilfoge-lexicon-live';
 		var iframe = document.querySelector( 'iframe[name="editor-canvas"]' );
@@ -58,6 +115,14 @@
 			targetDocs.push( iframe.contentDocument );
 		}
 		targetDocs.forEach( function ( doc ) {
+			// Neutralize static PHP inline style tags once live stylesheet takes ownership.
+			[ 'utilfoge-lexicon-canvas-inline-css', 'utilfoge-nuance-canvas-inline-css' ].forEach( function ( oldId ) {
+				var oldTag = doc.getElementById( oldId );
+				if ( oldTag && oldTag.textContent ) {
+					oldTag.textContent = '';
+				}
+			} );
+
 			var tag = doc.getElementById( styleId );
 			if ( ! tag ) {
 				tag = doc.createElement( 'style' );
@@ -69,15 +134,22 @@
 	}
 
 	function ensureIframeObserver() {
+		storeState.css = compileBrowserLiveCss();
 		injectLiveCss( storeState.css );
+		var attempts = 0;
 		var timer = setInterval( function () {
+			attempts++;
 			var iframe = document.querySelector( 'iframe[name="editor-canvas"]' );
 			if ( iframe && iframe.contentDocument && iframe.contentDocument.head ) {
 				injectLiveCss( storeState.css );
+				if ( attempts > 6 ) {
+					clearInterval( timer );
+				}
+			}
+			if ( attempts > 25 ) {
 				clearInterval( timer );
 			}
-		}, 600 );
-		setTimeout( function () { clearInterval( timer ); }, 12000 );
+		}, 500 );
 	}
 
 	if ( document.readyState === 'loading' ) {
@@ -104,78 +176,1191 @@
 		} ).then( function ( r ) { return r.json(); } );
 	}
 
+	// Hydrate GenerateBlocks v2 nested `styles` (`data`) object from existing CSS rules whenever `entry.data` is empty.
+	function hydrateEntryData( entry ) {
+		if ( ! entry ) {
+			return {};
+		}
+		if ( entry.data && typeof entry.data === 'object' && ! Array.isArray( entry.data ) && Object.keys( entry.data ).length > 0 ) {
+			return JSON.parse( JSON.stringify( entry.data ) );
+		}
+		var rawCss = String( entry.css || '' ).trim();
+		if ( ! rawCss ) {
+			return {};
+		}
+		var sb = getGbStylesBuilder();
+		if ( sb && typeof sb.cssToStyles === 'function' ) {
+			try {
+				var fullRule = rawCss.indexOf( '{' ) !== -1
+					? rawCss
+					: ( ( entry.selector || ( '.' + entry.name ) ) + ' { ' + rawCss + ' }' );
+				var parsed = sb.cssToStyles( fullRule );
+				if ( parsed && typeof parsed === 'object' && Object.keys( parsed ).length > 0 ) {
+					return parsed;
+				}
+			} catch ( err ) {
+				// Fallback below.
+			}
+		}
+		if ( sb && typeof sb.parseCssToStyles === 'function' ) {
+			try {
+				return sb.parseCssToStyles( rawCss ) || {};
+			} catch ( err2 ) {
+				return {};
+			}
+		}
+		return {};
+	}
+
+	// Seed virtual `gblocks_styles` entity records in @wordpress/core-data so GB v2's StylesBuilder
+	// natively renders purple Global inheritance dots and "Go to style source" popovers on local blocks.
+	var entitiesRegistered = false;
+	function syncGbStyleEntities() {
+		if ( ! wp.data || ! wp.data.dispatch ) {
+			return;
+		}
+		var coreDispatch = wp.data.dispatch( 'core' );
+		if ( ! coreDispatch ) {
+			return;
+		}
+		try {
+			if ( ! entitiesRegistered && typeof coreDispatch.addEntities === 'function' ) {
+				entitiesRegistered = true;
+				coreDispatch.addEntities( [
+					{
+						name: 'gblocks_styles',
+						kind: 'postType',
+						baseURL: '/utilfoge/v1/lexicon/gb-styles-entities',
+						key: 'id',
+					},
+				] );
+			}
+			if ( typeof coreDispatch.receiveEntityRecords === 'function' ) {
+				var records = storeState.classes.map( function ( entry, idx ) {
+					return {
+						id: idx + 1,
+						gb_style_selector: entry.selector || ( '.' + entry.name ),
+						gb_style_data: hydrateEntryData( entry ),
+						gb_style_css: entry.css || '',
+						gb_style_targets: Array.isArray( entry.targets ) ? entry.targets : [],
+					};
+				} );
+				coreDispatch.receiveEntityRecords(
+					'postType',
+					'gblocks_styles',
+					records,
+					{ context: 'view', per_page: -1 },
+					true
+				);
+			}
+		} catch ( err ) {
+			// Safe no-op if core store is not ready yet.
+		}
+	}
+
+	setTimeout( syncGbStyleEntities, 150 );
+
 	function isTargetBlock( name ) {
 		return typeof name === 'string' && name.indexOf( 'generateblocks/' ) === 0;
 	}
 
+	function sanitizeClassToken( raw ) {
+		return String( raw || '' )
+			.trim()
+			.replace( /^\.+/, '' )
+			.replace( /[^a-zA-Z0-9_-]/g, '' );
+	}
+
 	function parseClasses( str ) {
-		return ( str || '' )
+		return String( str || '' )
 			.split( /\s+/ )
 			.map( function ( c ) { return c.trim(); } )
 			.filter( Boolean );
 	}
 
-	function findEntry( clsName ) {
+	function findEntryByName( clsName ) {
+		var clean = String( clsName || '' ).replace( /^\.+/, '' );
 		for ( var i = 0; i < storeState.classes.length; i++ ) {
-			if ( storeState.classes[ i ].name === clsName ) {
+			if ( storeState.classes[ i ].name === clean ) {
 				return storeState.classes[ i ];
 			}
 		}
 		return null;
 	}
 
-	function sourceBadge( src ) {
-		if ( src === 'gb_pro' || src === 'css_mode' ) return 'GS';
-		if ( src === 'nuance' ) return 'Nuance';
-		return 'Lexicon';
+	function findEntryBySelector( sel ) {
+		var cleanSel = String( sel || '' ).trim();
+		for ( var i = 0; i < storeState.classes.length; i++ ) {
+			if ( storeState.classes[ i ].selector === cleanSel ) {
+				return storeState.classes[ i ];
+			}
+		}
+		var asClass = cleanSel.replace( /^\.+/, '' );
+		return findEntryByName( asClass );
 	}
 
-	function hasInlineOverrides( attrs ) {
-		if ( ! attrs ) return false;
-		if ( attrs.styles && typeof attrs.styles === 'object' && Object.keys( attrs.styles ).length > 0 ) {
-			return true;
-		}
-		return false;
+	function isClassSelectorEntry( entry ) {
+		return !!( entry && typeof entry.selector === 'string' && /^\.[a-zA-Z_-][a-zA-Z0-9_-]*$/.test( entry.selector.trim() ) );
 	}
 
-	// Flatten inline GenerateBlocks v2 `attributes.styles` object into CSS declarations (one-way Extract).
-	function extractInlineStylesToCss( attrs ) {
-		if ( ! attrs || ! attrs.styles || typeof attrs.styles !== 'object' ) {
-			return '';
+	function openGeneralSidebarSafe( sidebarName ) {
+		if ( ! wp.data || ! wp.data.dispatch ) return;
+		var editPostDispatch = wp.data.dispatch( 'core/edit-post' );
+		if ( editPostDispatch && typeof editPostDispatch.openGeneralSidebar === 'function' ) {
+			editPostDispatch.openGeneralSidebar( sidebarName );
+			return;
 		}
+		var interfaceDispatch = wp.data.dispatch( 'core/interface' );
+		if ( interfaceDispatch && typeof interfaceDispatch.enableComplementaryArea === 'function' ) {
+			interfaceDispatch.enableComplementaryArea( 'core', sidebarName );
+		}
+	}
+
+	function openGlobalStyleInLexicon( selectorOrName, opts ) {
+		var entry = findEntryBySelector( selectorOrName ) || findEntryByName( selectorOrName );
+		var targetSel = entry ? entry.selector : ( String( selectorOrName || '' ).indexOf( '.' ) === 0 ? selectorOrName : '.' + sanitizeClassToken( selectorOrName ) );
+		if ( ! targetSel || targetSel === '.' ) {
+			return;
+		}
+		storeState.activeTab = 'styles';
+		storeState.editingSelector = targetSel;
+		storeState.pendingBuilderOpts = opts || null;
+		openGeneralSidebarSafe( SIDEBAR_FULL_ID );
+		notify();
+	}
+
+	function returnToBlockStylesInspector() {
+		storeState.editingSelector = '';
+		storeState.pendingBuilderOpts = null;
+		openGeneralSidebarSafe( 'edit-post/block' );
+		var bs = getGbBlockStyles();
+		if ( bs && typeof bs.openBlockStylesTab === 'function' ) {
+			bs.openBlockStylesTab( 'styles' );
+		}
+		notify();
+	}
+
+	// =========================================================================
+	// 1. GLOBAL STYLE NAVIGATION HOOKS & 2-WAY UTILFOGE CSS MODE ENGINE
+	//    (No GenerateBlocks Pro feature-gate unlocks; 100% WordPress.org safe)
+	// =========================================================================
+	// Wire native "Go to style source" from purple Global indicator dots on GB v2 controls.
+	addFilter(
+		'generateblocks.useBlockStyles.setGlobalStyle',
+		'utilfoge-lexicon/set-global-style',
+		function () {
+			var fn = function ( selector, opts ) {
+				openGlobalStyleInLexicon( selector, opts );
+				return Promise.resolve();
+			};
+			fn.handlesGlobalStyleSearch = false;
+			return fn;
+		}
+	);
+
+	addFilter(
+		'generateblocks.useBlockStyles.cancelEditGlobalStyle',
+		'utilfoge-lexicon/cancel-edit-global-style',
+		function () {
+			return function () {
+				returnToBlockStylesInspector();
+				return Promise.resolve();
+			};
+		}
+	);
+
+	function toKebabProp( prop ) {
+		var str = String( prop || '' );
+		if ( str.indexOf( '--' ) === 0 ) {
+			return str;
+		}
+		return str.replace( /([a-z0-9]|(?=[A-Z]))([A-Z])/g, '$1-$2' ).toLowerCase();
+	}
+
+	function formatDeclLines( declMap, indent ) {
+		if ( ! declMap || typeof declMap !== 'object' || Array.isArray( declMap ) ) {
+			return [];
+		}
+		var sb = getGbStylesBuilder();
 		var lines = [];
-		Object.keys( attrs.styles ).forEach( function ( prop ) {
-			var val = attrs.styles[ prop ];
-			if ( typeof val === 'string' || typeof val === 'number' ) {
-				var kebab = prop.replace( /([a-z0-9])([A-Z])/g, '$1-$2' ).toLowerCase();
-				lines.push( kebab + ': ' + val + ';' );
+		Object.keys( declMap ).sort().forEach( function ( key ) {
+			if ( key === 'settings' ) {
+				return;
 			}
+			var val = declMap[ key ];
+			if ( val === '' || val === null || typeof val === 'undefined' ) {
+				return;
+			}
+			if ( Array.isArray( val ) ) {
+				if ( sb && typeof sb.stylesToCss === 'function' ) {
+					var tmp = {};
+					tmp[ key ] = val;
+					var built = String( sb.stylesToCss( tmp ) || '' ).trim();
+					if ( built ) {
+						built = built.replace( /;+\s*$/, '' );
+						lines.push( indent + built + ';' );
+					}
+				}
+				return;
+			}
+			if ( typeof val === 'object' ) {
+				return;
+			}
+			lines.push( indent + toKebabProp( key ) + ': ' + val + ';' );
 		} );
-		return lines.join( '\n' );
+		return lines;
 	}
 
-	function appendCssDecl( existing, prop, val ) {
-		var cleanVal = ( val || '' ).trim();
-		if ( ! cleanVal ) return existing || '';
-		var lines = ( existing || '' )
-			.split( /\r?\n/ )
-			.map( function ( l ) { return l.trim(); } )
-			.filter( Boolean );
-		var prefix = prop.toLowerCase() + ':';
-		var replaced = false;
-		lines = lines.map( function ( l ) {
-			if ( l.toLowerCase().indexOf( prefix ) === 0 ) {
-				replaced = true;
-				return prop + ': ' + cleanVal + ';';
-			}
-			return l;
-		} );
-		if ( ! replaced ) {
-			lines.push( prop + ': ' + cleanVal + ';' );
+	function mergeRuleProps( target, incoming ) {
+		var out = Object.assign( {}, target || {} );
+		if ( ! incoming || typeof incoming !== 'object' || Array.isArray( incoming ) ) {
+			return out;
 		}
-		return lines.join( '\n' );
+		Object.keys( incoming ).forEach( function ( k ) {
+			var nextVal = incoming[ k ];
+			var curVal = out[ k ];
+			var nextPlain = nextVal && typeof nextVal === 'object' && ! Array.isArray( nextVal );
+			var curPlain = curVal && typeof curVal === 'object' && ! Array.isArray( curVal );
+			if ( nextPlain && curPlain ) {
+				out[ k ] = Object.assign( {}, curVal, nextVal );
+			} else if ( nextPlain ) {
+				out[ k ] = Object.assign( {}, nextVal );
+			} else {
+				out[ k ] = nextVal;
+			}
+		} );
+		return out;
 	}
 
+	function normalizeNestedSel( nk ) {
+		var trimmed = String( nk || '' ).trim();
+		if ( ! trimmed || trimmed === '&' ) {
+			return '&';
+		}
+		return trimmed.indexOf( '&' ) === 0 ? trimmed : ( '& ' + trimmed );
+	}
+
+	function formatStylesForCssMode( allStyles ) {
+		if ( ! allStyles || typeof allStyles !== 'object' || Array.isArray( allStyles ) ) {
+			return '& {\n  \n}';
+		}
+
+		// Mirror GenerateBlocks v2's Wr() tree grouping so nested selectors and at-rules round-trip cleanly.
+		var propertyRules = {};
+		var nestedRules = {};
+		var atRules = {};
+
+		Object.keys( allStyles ).forEach( function ( key ) {
+			var val = allStyles[ key ];
+			if ( val === null || typeof val === 'undefined' || val === '' ) {
+				return;
+			}
+			if ( key.indexOf( '@' ) === 0 && typeof val === 'object' && ! Array.isArray( val ) ) {
+				atRules[ key ] = mergeRuleProps( atRules[ key ], val );
+			} else if ( typeof val === 'object' && ! Array.isArray( val ) ) {
+				Object.keys( val ).forEach( function ( subKey ) {
+					var subVal = val[ subKey ];
+					if ( subVal === null || typeof subVal === 'undefined' || subVal === '' ) {
+						return;
+					}
+					if ( subKey.indexOf( '@' ) === 0 && typeof subVal === 'object' && ! Array.isArray( subVal ) ) {
+						var curAt = atRules[ subKey ] || {};
+						var patch = {};
+						patch[ key ] = subVal;
+						atRules[ subKey ] = mergeRuleProps( curAt, patch );
+					} else {
+						nestedRules[ key ] = nestedRules[ key ] || {};
+						nestedRules[ key ][ subKey ] = subVal;
+					}
+				} );
+			} else {
+				propertyRules[ key ] = val;
+			}
+		} );
+
+		var blocks = [];
+
+		var baseLines = formatDeclLines( propertyRules, '  ' );
+		if ( baseLines.length > 0 ) {
+			blocks.push( '& {\n' + baseLines.join( '\n' ) + '\n}' );
+		}
+
+		Object.keys( nestedRules ).sort().forEach( function ( nk ) {
+			var nLines = formatDeclLines( nestedRules[ nk ], '  ' );
+			if ( nLines.length > 0 ) {
+				blocks.push( normalizeNestedSel( nk ) + ' {\n' + nLines.join( '\n' ) + '\n}' );
+			}
+		} );
+
+		Object.keys( atRules ).sort().forEach( function ( ak ) {
+			var atObj = atRules[ ak ] || {};
+			var innerBlocks = [];
+			var atBaseProps = {};
+			var atNested = {};
+
+			Object.keys( atObj ).forEach( function ( subKey ) {
+				var subVal = atObj[ subKey ];
+				if ( subVal && typeof subVal === 'object' && ! Array.isArray( subVal ) ) {
+					atNested[ subKey ] = subVal;
+				} else {
+					atBaseProps[ subKey ] = subVal;
+				}
+			} );
+
+			var atBaseLines = formatDeclLines( atBaseProps, '    ' );
+			if ( atBaseLines.length > 0 ) {
+				innerBlocks.push( '  & {\n' + atBaseLines.join( '\n' ) + '\n  }' );
+			}
+
+			Object.keys( atNested ).sort().forEach( function ( nk ) {
+				var nestedLines = formatDeclLines( atNested[ nk ], '    ' );
+				if ( nestedLines.length > 0 ) {
+					innerBlocks.push( '  ' + normalizeNestedSel( nk ) + ' {\n' + nestedLines.join( '\n' ) + '\n  }' );
+				}
+			} );
+
+			if ( innerBlocks.length > 0 ) {
+				blocks.push( ak + ' {\n' + innerBlocks.join( '\n' ) + '\n}' );
+			}
+		} );
+
+		return blocks.length > 0 ? blocks.join( '\n\n' ) : '& {\n  \n}';
+	}
+
+	function toCamelProp( prop ) {
+		var clean = String( prop || '' ).trim();
+		if ( clean.indexOf( '--' ) === 0 ) {
+			return clean;
+		}
+		return clean.replace( /-([a-z])/g, function ( _, ch ) {
+			return ch.toUpperCase();
+		} );
+	}
+
+	function parseSimpleDecls( declBody ) {
+		var out = {};
+		String( declBody || '' ).split( ';' ).forEach( function ( seg ) {
+			var idx = seg.indexOf( ':' );
+			if ( idx === -1 ) {
+				return;
+			}
+			var k = toCamelProp( seg.slice( 0, idx ).trim() );
+			var v = seg.slice( idx + 1 ).trim();
+			if ( k && v ) {
+				out[ k ] = v;
+			}
+		} );
+		return out;
+	}
+
+	function parseCssModeToStyles( rawText ) {
+		var src = String( rawText || '' );
+		var noComments = src.replace( /\/\*[\s\S]*?\*\//g, '' ).trim();
+
+		if ( ! noComments || /^&\s*\{\s*\}$/.test( noComments ) ) {
+			return { ok: true, styles: {} };
+		}
+
+		// Verify balanced braces before attempting to sync.
+		var depth = 0;
+		for ( var i = 0; i < noComments.length; i++ ) {
+			var ch = noComments.charAt( i );
+			if ( ch === '{' ) {
+				depth++;
+			} else if ( ch === '}' ) {
+				depth--;
+				if ( depth < 0 ) {
+					return { ok: false, error: 'Unclosed { } block' };
+				}
+			}
+		}
+		if ( depth !== 0 ) {
+			return { ok: false, error: 'Unclosed { } block' };
+		}
+
+		var hasBraces = noComments.indexOf( '{' ) !== -1;
+		var normalized = hasBraces ? noComments : ( '& {\n' + noComments + '\n}' );
+
+		// Guard incomplete mid-typing declarations inside innermost { ... } blocks.
+		var bodyMatches = normalized.match( /\{[^{}]*\}/g ) || [];
+		for ( var b = 0; b < bodyMatches.length; b++ ) {
+			var inner = bodyMatches[ b ].slice( 1, -1 );
+			var parts = inner.split( ';' );
+			for ( var p = 0; p < parts.length; p++ ) {
+				var seg = parts[ p ].trim();
+				if ( ! seg ) {
+					continue;
+				}
+				if ( ! /^[a-zA-Z_-][a-zA-Z0-9_-]*\s*:\s*.+$/s.test( seg ) ) {
+					return { ok: false, error: 'Complete property: value to sync' };
+				}
+			}
+		}
+
+		var sb = getGbStylesBuilder();
+		var parsed = null;
+		if ( sb && typeof sb.cssToStyles === 'function' ) {
+			try {
+				parsed = sb.cssToStyles( normalized );
+			} catch ( err ) {
+				return { ok: false, error: 'Invalid CSS syntax' };
+			}
+		} else if ( ! hasBraces ) {
+			parsed = parseSimpleDecls( noComments );
+		} else {
+			// Minimal nested/at-rule fallback when cssToStyles is unavailable.
+			parsed = {};
+			var topRe = /([^{}]+)\{([^{}]*)\}/g;
+			var m;
+			while ( ( m = topRe.exec( normalized ) ) !== null ) {
+				var sel = m[ 1 ].trim();
+				var decls = parseSimpleDecls( m[ 2 ] );
+				if ( Object.keys( decls ).length === 0 ) {
+					continue;
+				}
+				if ( sel === '&' ) {
+					Object.assign( parsed, decls );
+				} else {
+					parsed[ sel ] = Object.assign( {}, parsed[ sel ] || {}, decls );
+				}
+			}
+		}
+
+		if ( ! parsed || typeof parsed !== 'object' || Array.isArray( parsed ) ) {
+			return { ok: false, error: 'Invalid CSS syntax' };
+		}
+
+		var cleaned = ( sb && typeof sb.cleanStylesObject === 'function' )
+			? sb.cleanStylesObject( parsed )
+			: parsed;
+
+		return { ok: true, styles: cleaned || {} };
+	}
+
+	function ModeSwitch( props ) {
+		var value = props.value === 'css' ? 'css' : 'visual';
+		var onChange = props.onChange;
+		return el(
+			'div',
+			{ className: 'uf-mode-switch', role: 'group', 'aria-label': 'Style editor mode' },
+			el(
+				'button',
+				{
+					type: 'button',
+					className: value === 'visual' ? 'is-active' : '',
+					'aria-pressed': value === 'visual',
+					onClick: function () {
+						if ( onChange ) onChange( 'visual' );
+					},
+				},
+				'Visual'
+			),
+			el(
+				'button',
+				{
+					type: 'button',
+					className: value === 'css' ? 'is-active' : '',
+					'aria-pressed': value === 'css',
+					onClick: function () {
+						if ( onChange ) onChange( 'css' );
+					},
+				},
+				'CSS'
+			)
+		);
+	}
+
+	function UtilfogeCssEditor( props ) {
+		var selectorLabel = props.selectorLabel || '&';
+		var allStyles = props.allStyles || {};
+		var onApplyStyles = props.onApplyStyles;
+		var externalSyncKey = props.externalSyncKey || '';
+
+		var _text = useState( function () { return formatStylesForCssMode( allStyles ); } );
+		var text = _text[ 0 ];
+		var setText = _text[ 1 ];
+
+		var _status = useState( { ok: true, msg: 'Synced' } );
+		var status = _status[ 0 ];
+		var setStatus = _status[ 1 ];
+
+		var _tokGroup = useState( 'all' );
+		var tokGroup = _tokGroup[ 0 ];
+		var setTokGroup = _tokGroup[ 1 ];
+
+		var isFocusedRef = useRef( false );
+		var textareaRef = useRef( null );
+		var serializedStyles = JSON.stringify( allStyles || {} );
+
+		useEffect( function () {
+			if ( ! isFocusedRef.current ) {
+				setText( formatStylesForCssMode( allStyles ) );
+				setStatus( { ok: true, msg: 'Synced' } );
+			}
+		}, [ serializedStyles, externalSyncKey ] );
+
+		function handleChange( nextText ) {
+			setText( nextText );
+			var res = parseCssModeToStyles( nextText );
+			if ( res.ok ) {
+				setStatus( { ok: true, msg: 'Synced' } );
+				if ( typeof onApplyStyles === 'function' ) {
+					onApplyStyles( res.styles );
+				}
+			} else {
+				setStatus( { ok: false, msg: res.error } );
+			}
+		}
+
+		function handleKeyDown( e ) {
+			if ( e.key === 'Tab' ) {
+				e.preventDefault();
+				var target = e.target;
+				var start = typeof target.selectionStart === 'number' ? target.selectionStart : text.length;
+				var end = typeof target.selectionEnd === 'number' ? target.selectionEnd : start;
+				var nextVal = text.slice( 0, start ) + '  ' + text.slice( end );
+				handleChange( nextVal );
+				if ( typeof window.requestAnimationFrame === 'function' ) {
+					window.requestAnimationFrame( function () {
+						if ( textareaRef.current && typeof textareaRef.current.setSelectionRange === 'function' ) {
+							textareaRef.current.setSelectionRange( start + 2, start + 2 );
+						}
+					} );
+				}
+			}
+		}
+
+		function insertTokenAtCursor( tokenKey ) {
+			var cleanVar = tokenKey.indexOf( '--' ) === 0 ? tokenKey : '--' + tokenKey;
+			var snippet = 'var(' + cleanVar + ')';
+			var ta = textareaRef.current;
+			var start = ( ta && typeof ta.selectionStart === 'number' ) ? ta.selectionStart : text.length;
+			var end = ( ta && typeof ta.selectionEnd === 'number' ) ? ta.selectionEnd : start;
+			var nextVal = text.slice( 0, start ) + snippet + text.slice( end );
+			handleChange( nextVal );
+			if ( ta && typeof ta.focus === 'function' ) {
+				ta.focus();
+				if ( typeof window.requestAnimationFrame === 'function' ) {
+					window.requestAnimationFrame( function () {
+						if ( textareaRef.current && typeof textareaRef.current.setSelectionRange === 'function' ) {
+							textareaRef.current.setSelectionRange( start + snippet.length, start + snippet.length );
+						}
+					} );
+				}
+			}
+		}
+
+		var tokenKeys = [];
+		[ 'colors', 'spacing', 'typography' ].forEach( function ( grp ) {
+			if ( tokGroup !== 'all' && tokGroup !== grp ) {
+				return;
+			}
+			var map = storeState.tokens[ grp ] || {};
+			Object.keys( map ).forEach( function ( k ) {
+				tokenKeys.push( { key: k, group: grp, val: map[ k ] } );
+			} );
+		} );
+
+		return el(
+			'div',
+			{ className: 'uf-css-editor', 'data-utilfoge-css-editor': selectorLabel },
+			el(
+				'div',
+				{ className: 'uf-css-editor__head' },
+				el( 'code', { className: 'uf-css-editor__selector', title: selectorLabel }, selectorLabel ),
+				el(
+					'div',
+					{ className: 'uf-css-editor__actions' },
+					el(
+						'span',
+						{ className: 'uf-css-status ' + ( status.ok ? 'is-ok' : 'is-pending' ) },
+						status.msg
+					),
+					el(
+						'button',
+						{
+							type: 'button',
+							className: 'uf-css-format-btn',
+							onClick: function () {
+								setText( formatStylesForCssMode( allStyles ) );
+								setStatus( { ok: true, msg: 'Synced' } );
+							},
+						},
+						'Format'
+					)
+				)
+			),
+			el( 'textarea', {
+				ref: textareaRef,
+				className: 'uf-css-editor__textarea',
+				spellCheck: false,
+				autoComplete: 'off',
+				autoCorrect: 'off',
+				autoCapitalize: 'off',
+				value: text,
+				placeholder: '& {\n  padding: 1.5rem;\n}',
+				onFocus: function () { isFocusedRef.current = true; },
+				onBlur: function () { isFocusedRef.current = false; },
+				onKeyDown: handleKeyDown,
+				onChange: function ( e ) { handleChange( e.target.value ); },
+			} ),
+			tokenKeys.length > 0 && el(
+				'div',
+				{ className: 'uf-css-tokens' },
+				el(
+					'div',
+					{ className: 'uf-css-tokens__bar' },
+					el( 'span', { className: 'uf-css-tokens__label' }, 'Tokens' ),
+					el(
+						'div',
+						{ className: 'uf-css-tokens__filters' },
+						[
+							{ id: 'all', lbl: 'All' },
+							{ id: 'colors', lbl: 'Colors' },
+							{ id: 'spacing', lbl: 'Spacing' },
+							{ id: 'typography', lbl: 'Type' },
+						].map( function ( g ) {
+							return el(
+								'button',
+								{
+									type: 'button',
+									key: g.id,
+									className: tokGroup === g.id ? 'is-active' : '',
+									onClick: function () { setTokGroup( g.id ); },
+								},
+								g.lbl
+							);
+						} )
+					)
+				),
+				el(
+					'div',
+					{ className: 'uf-css-token-chips' },
+					tokenKeys.slice( 0, 24 ).map( function ( item ) {
+						return el(
+							'button',
+							{
+								type: 'button',
+								key: item.group + ':' + item.key,
+								className: 'uf-css-token-chip',
+								title: item.key + ': ' + item.val,
+								onMouseDown: function ( ev ) { ev.preventDefault(); },
+								onClick: function () { insertTokenAtCursor( item.key ); },
+							},
+							item.group === 'colors' && el( 'span', {
+								className: 'uf-css-token-dot',
+								style: { background: item.val },
+							} ),
+							item.key
+						);
+					} )
+				)
+			),
+			el(
+				'p',
+				{ className: 'uf-css-editor__help' },
+				'Use & for the current selector (for example &:hover, & a, or @media (max-width: 767px) { & { ... } }).'
+			)
+		);
+	}
+
+	// =========================================================================
+	// 2. INJECT LEXICON DESIGN TOKENS INTO GENERATEBLOCKS V2 PICKERS
+	// =========================================================================
+	addFilter(
+		'generateblocks.components.colorPalettes',
+		'utilfoge-lexicon/color-palettes',
+		function ( palettes ) {
+			var colorsMap = storeState.tokens.colors || {};
+			var keys = Object.keys( colorsMap );
+			if ( ! keys.length ) {
+				return palettes;
+			}
+			var lexiconColors = keys.map( function ( k ) {
+				var cleanVar = k.indexOf( '--' ) === 0 ? k : '--' + k;
+				var shortName = cleanVar.replace( /^--/, '' );
+				return {
+					name: shortName,
+					slug: 'utilfoge-' + shortName,
+					color: 'var(' + cleanVar + ')',
+				};
+			} );
+
+			var base = Array.isArray( palettes ) ? palettes.slice() : [];
+			// Normalize flat array into grouped palette format if needed.
+			if ( base.length > 0 && ! Array.isArray( base[ 0 ].colors ) ) {
+				base = [
+					{
+						name: 'Theme',
+						slug: 'theme',
+						colors: base,
+					},
+				];
+			}
+			return [
+				{
+					name: 'Lexicon Tokens',
+					slug: 'utilfoge-lexicon-tokens',
+					colors: lexiconColors,
+				},
+			].concat( base );
+		}
+	);
+
+	addFilter(
+		'generateblocks.control.props',
+		'utilfoge-lexicon/variable-presets',
+		function ( componentProps, ctx ) {
+			if ( ! ctx || ! ctx.capabilities || ! ctx.capabilities.variablePresets || ! componentProps ) {
+				return componentProps;
+			}
+			var cssProp = String( ctx.cssProp || '' );
+			var isTypo = /font|lineHeight|letterSpacing|wordSpacing/i.test( cssProp );
+			var existing = Array.isArray( componentProps.presets ) ? componentProps.presets.slice() : [];
+			var seen = {};
+			existing.forEach( function ( p ) {
+				if ( p && p.name ) seen[ p.name ] = true;
+			} );
+
+			var added = [];
+			var primaryGroup = isTypo ? 'typography' : 'spacing';
+			var secondaryGroup = isTypo ? 'spacing' : 'typography';
+
+			[ primaryGroup, secondaryGroup ].forEach( function ( grp ) {
+				var map = storeState.tokens[ grp ] || {};
+				var grpLabel = grp === 'typography' ? 'Lexicon Typography' : 'Lexicon Spacing';
+				Object.keys( map ).forEach( function ( k ) {
+					var cleanVar = k.indexOf( '--' ) === 0 ? k : '--' + k;
+					if ( seen[ cleanVar ] ) return;
+					if ( grp === 'typography' && cleanVar.indexOf( 'font-' ) !== -1 && cssProp !== 'fontFamily' ) {
+						return;
+					}
+					seen[ cleanVar ] = true;
+					added.push( {
+						name: cleanVar,
+						label: cleanVar.replace( /^--/, '' ),
+						value: String( map[ k ] || '' ),
+						group: grpLabel,
+					} );
+				} );
+			} );
+
+			if ( ! added.length ) {
+				return componentProps;
+			}
+
+			return Object.assign( {}, componentProps, {
+				presets: existing.concat( added ),
+				presetToggleLabel: componentProps.presetToggleLabel || 'Design tokens',
+			} );
+		}
+	);
+
+	// =========================================================================
+	// 3. BLOCK-LEVEL GLOBAL STYLES BAR (TOP OF GENERATEBLOCKS V2 INSPECTOR)
+	// =========================================================================
+	function compileStylesObjectToCss( selector, stylesData ) {
+		var sb = getGbStylesBuilder();
+		if ( sb && typeof sb.getCss === 'function' ) {
+			return sb.getCss( selector, stylesData || {}, 'frontend' ).catch( function () {
+				return fallbackSerializeStyles( selector, stylesData );
+			} );
+		}
+		return Promise.resolve( fallbackSerializeStyles( selector, stylesData ) );
+	}
+
+	function fallbackSerializeStyles( selector, stylesData ) {
+		var sb = getGbStylesBuilder();
+		if ( sb && typeof sb.stylesToCss === 'function' ) {
+			var body = sb.stylesToCss( stylesData || {} );
+			return body ? ( selector + ' {\n' + body + '\n}' ) : '';
+		}
+		return '';
+	}
+
+	function createAndAttachGlobalStyle( rawClassName, blockAttrs, setAttributes, copyLocalStyles ) {
+		var cleanName = sanitizeClassToken( rawClassName );
+		if ( ! cleanName ) {
+			return Promise.resolve( null );
+		}
+		var selector = '.' + cleanName;
+		var existing = findEntryByName( cleanName );
+		if ( existing ) {
+			attachGlobalClassToBlock( cleanName, blockAttrs, setAttributes );
+			openGlobalStyleInLexicon( existing.selector );
+			return Promise.resolve( existing );
+		}
+
+		var initialData = ( copyLocalStyles && blockAttrs && blockAttrs.styles && typeof blockAttrs.styles === 'object' )
+			? JSON.parse( JSON.stringify( blockAttrs.styles ) )
+			: {};
+
+		return compileStylesObjectToCss( selector, initialData ).then( function ( compiledCss ) {
+			return apiPost( config.saveStyleUrl, {
+				action: 'upsert',
+				selector: selector,
+				name: cleanName,
+				label: cleanName,
+				category: 'General',
+				data: initialData,
+				css: compiledCss || '',
+				description: '',
+			} ).then( function ( res ) {
+				if ( res && res.success ) {
+					storeState.classes = res.classes || storeState.classes;
+					storeState.css = compileBrowserLiveCss();
+					injectLiveCss( storeState.css );
+					syncGbStyleEntities();
+
+					// Attach to block globalClasses (and clear local styles if moved so zero duplicate CSS exists).
+					var nextGc = Array.isArray( blockAttrs.globalClasses ) ? blockAttrs.globalClasses.slice() : [];
+					if ( nextGc.indexOf( cleanName ) === -1 ) {
+						nextGc.push( cleanName );
+					}
+					var cleanCustom = parseClasses( blockAttrs.className ).filter( function ( c ) { return c !== cleanName; } );
+					var patch = {
+						globalClasses: nextGc,
+						className: cleanCustom.join( ' ' ),
+					};
+					if ( copyLocalStyles ) {
+						patch.styles = {};
+						patch.css = '';
+					}
+					setAttributes( patch );
+
+					openGlobalStyleInLexicon( selector );
+					return findEntryByName( cleanName );
+				}
+				return null;
+			} );
+		} );
+	}
+
+	function attachGlobalClassToBlock( clsName, blockAttrs, setAttributes ) {
+		var clean = sanitizeClassToken( clsName );
+		if ( ! clean ) return;
+		if ( Array.isArray( blockAttrs.globalClasses ) ) {
+			var nextGc = blockAttrs.globalClasses.slice();
+			if ( nextGc.indexOf( clean ) === -1 ) {
+				nextGc.push( clean );
+			}
+			// Strip from className so globalClasses + className never duplicate on save!
+			var nextCustom = parseClasses( blockAttrs.className ).filter( function ( c ) { return c !== clean; } );
+			setAttributes( {
+				globalClasses: nextGc,
+				className: nextCustom.join( ' ' ),
+			} );
+		} else {
+			var cur = parseClasses( blockAttrs.className );
+			if ( cur.indexOf( clean ) === -1 ) {
+				cur.push( clean );
+				setAttributes( { className: cur.join( ' ' ) } );
+			}
+		}
+	}
+
+	function detachClassFromBlock( clsName, blockAttrs, setAttributes ) {
+		var patch = {};
+		if ( Array.isArray( blockAttrs.globalClasses ) && blockAttrs.globalClasses.indexOf( clsName ) !== -1 ) {
+			patch.globalClasses = blockAttrs.globalClasses.filter( function ( c ) { return c !== clsName; } );
+		}
+		var custom = parseClasses( blockAttrs.className );
+		if ( custom.indexOf( clsName ) !== -1 ) {
+			patch.className = custom.filter( function ( c ) { return c !== clsName; } ).join( ' ' );
+		}
+		if ( Object.keys( patch ).length > 0 ) {
+			setAttributes( patch );
+		}
+	}
+
+	function BlockGlobalStylesBar( props ) {
+		var attrs = props.attributes || {};
+		var setAttributes = props.setAttributes;
+		var globalClasses = Array.isArray( attrs.globalClasses ) ? attrs.globalClasses : [];
+		var hasLocalStyles = !!( attrs.styles && typeof attrs.styles === 'object' && Object.keys( attrs.styles ).length > 0 );
+
+		var _query = useState( '' );
+		var query = _query[ 0 ];
+		var setQuery = _query[ 1 ];
+
+		var _open = useState( false );
+		var isOpen = _open[ 0 ];
+		var setOpen = _open[ 1 ];
+
+		var _busy = useState( false );
+		var isBusy = _busy[ 0 ];
+		var setBusy = _busy[ 1 ];
+
+		var _tick = useState( 0 );
+		var setTick = _tick[ 1 ];
+
+		useEffect( function () {
+			return subscribe( function () {
+				setTick( function ( t ) { return t + 1; } );
+			} );
+		}, [] );
+
+		var classEntries = storeState.classes.filter( isClassSelectorEntry );
+		var cleanQuery = sanitizeClassToken( query );
+		var exactMatch = cleanQuery ? findEntryByName( cleanQuery ) : null;
+
+		var suggestions = classEntries.filter( function ( item ) {
+			if ( globalClasses.indexOf( item.name ) !== -1 ) {
+				return false;
+			}
+			if ( ! query.trim() ) {
+				return true;
+			}
+			var q = query.trim().toLowerCase();
+			return (
+				( item.name && item.name.toLowerCase().indexOf( q ) !== -1 ) ||
+				( item.selector && item.selector.toLowerCase().indexOf( q ) !== -1 ) ||
+				( item.label && item.label.toLowerCase().indexOf( q ) !== -1 )
+			);
+		} ).slice( 0, 12 );
+
+		function handleCreate( copyLocal ) {
+			if ( ! cleanQuery || isBusy ) return;
+			setBusy( true );
+			createAndAttachGlobalStyle( cleanQuery, attrs, setAttributes, copyLocal ).finally( function () {
+				setBusy( false );
+				setQuery( '' );
+				setOpen( false );
+			} );
+		}
+
+		var inspectorMode = props.inspectorMode === 'css' ? 'css' : 'visual';
+		var onChangeMode = props.onChangeMode;
+
+		return el(
+			'div',
+			{ className: 'uf-gb-global-bar' },
+			el(
+				'div',
+				{ className: 'uf-gb-global-bar__head' },
+				el( 'span', { className: 'uf-gb-global-bar__title' }, 'Global Styles' ),
+				el( ModeSwitch, {
+					value: inspectorMode,
+					onChange: onChangeMode,
+				} )
+			),
+			el(
+				'div',
+				{ className: 'uf-gb-global-bar__subhead' },
+				el(
+					'button',
+					{
+						type: 'button',
+						className: 'uf-gb-global-bar__link',
+						onClick: function () {
+							storeState.activeTab = 'styles';
+							storeState.editingSelector = '';
+							openGeneralSidebarSafe( SIDEBAR_FULL_ID );
+							notify();
+						},
+					},
+					'Open Lexicon'
+				)
+			),
+			el(
+				'div',
+				{
+					className: 'uf-gb-global-bar__box',
+					onClick: function () { setOpen( true ); },
+				},
+				globalClasses.map( function ( cls ) {
+					return el(
+						'span',
+						{ key: cls, className: 'uf-gb-global-pill' },
+						el(
+							'button',
+							{
+								type: 'button',
+								className: 'uf-gb-global-pill__edit',
+								title: 'Edit .' + cls + ' in GenerateBlocks StylesBuilder',
+								onClick: function ( ev ) {
+									ev.stopPropagation();
+									var entry = findEntryByName( cls );
+									if ( entry ) {
+										openGlobalStyleInLexicon( entry.selector );
+									} else {
+										createAndAttachGlobalStyle( cls, attrs, setAttributes, false );
+									}
+								},
+							},
+							'.' + cls
+						),
+						el(
+							'button',
+							{
+								type: 'button',
+								className: 'uf-gb-global-pill__rm',
+								'aria-label': 'Detach .' + cls,
+								onClick: function ( ev ) {
+									ev.stopPropagation();
+									detachClassFromBlock( cls, attrs, setAttributes );
+								},
+							},
+							'×'
+						)
+					);
+				} ),
+				el( 'input', {
+					type: 'text',
+					className: 'uf-gb-global-bar__input',
+					value: query,
+					disabled: isBusy,
+					placeholder: globalClasses.length ? 'Add or create style...' : 'Choose or create global class...',
+					onFocus: function () { setOpen( true ); },
+					onBlur: function () { setTimeout( function () { setOpen( false ); }, 180 ); },
+					onChange: function ( e ) { setQuery( e.target.value ); setOpen( true ); },
+					onKeyDown: function ( e ) {
+						if ( e.key === 'Enter' && cleanQuery ) {
+							e.preventDefault();
+							if ( exactMatch ) {
+								attachGlobalClassToBlock( exactMatch.name, attrs, setAttributes );
+								setQuery( '' );
+								setOpen( false );
+							} else {
+								handleCreate( false );
+							}
+						} else if ( e.key === 'Backspace' && ! query && globalClasses.length > 0 ) {
+							detachClassFromBlock( globalClasses[ globalClasses.length - 1 ], attrs, setAttributes );
+						} else if ( e.key === 'Escape' ) {
+							setOpen( false );
+						}
+					},
+				} )
+			),
+			isOpen && ( suggestions.length > 0 || ( cleanQuery && ! exactMatch ) ) && el(
+				'div',
+				{ className: 'uf-gb-global-bar__menu' },
+				cleanQuery && ! exactMatch && el(
+					Fragment,
+					null,
+					el(
+						'button',
+						{
+							type: 'button',
+							className: 'uf-gb-global-bar__create',
+							onMouseDown: function ( ev ) {
+								ev.preventDefault();
+								handleCreate( false );
+							},
+						},
+						el( 'span', null, '+ Create ' ),
+						el( 'code', null, '.' + cleanQuery ),
+						el( 'span', { className: 'uf-gb-global-bar__hint' }, 'Blank style' )
+					),
+					hasLocalStyles && el(
+						'button',
+						{
+							type: 'button',
+							className: 'uf-gb-global-bar__create is-promote',
+							onMouseDown: function ( ev ) {
+								ev.preventDefault();
+								handleCreate( true );
+							},
+						},
+						el( 'span', null, '+ Create ' ),
+						el( 'code', null, '.' + cleanQuery ),
+						el( 'span', { className: 'uf-gb-global-bar__hint' }, 'Move local styles' )
+					)
+				),
+				suggestions.map( function ( item ) {
+					return el(
+						'button',
+						{
+							type: 'button',
+							key: item.name,
+							className: 'uf-gb-global-bar__opt',
+							onMouseDown: function ( ev ) {
+								ev.preventDefault();
+								attachGlobalClassToBlock( item.name, attrs, setAttributes );
+								setQuery( '' );
+								setOpen( false );
+							},
+						},
+						el( 'code', null, item.selector || ( '.' + item.name ) ),
+						el( 'span', { className: 'uf-gb-global-bar__cat' }, item.category || 'General' )
+					);
+				} )
+			)
+		);
+	}
+
+	function BlockInspectorWrapper( props ) {
+		var _tick = useState( 0 );
+		var setTick = _tick[ 1 ];
+
+		useEffect( function () {
+			return subscribe( function () {
+				setTick( function ( t ) { return t + 1; } );
+			} );
+		}, [] );
+
+		var attrs = props.attributes || {};
+		var bs = getGbBlockStyles();
+		var mode = storeState.localInspectorMode === 'css' ? 'css' : 'visual';
+		var localSelector = ( bs && typeof bs.getSelector === 'function' && bs.getSelector( props.blockName, attrs.uniqueId ) )
+			|| ( '.gb-block-' + ( attrs.uniqueId || 'local' ) );
+
+		function handleModeChange( nextMode ) {
+			var prevMode = storeState.localInspectorMode;
+			storeState.localInspectorMode = nextMode === 'css' ? 'css' : 'visual';
+			notify();
+			if ( prevMode === 'css' && storeState.localInspectorMode === 'visual' && bs && typeof bs.openBlockStylesTab === 'function' ) {
+				bs.openBlockStylesTab( 'styles' );
+			}
+		}
+
+		return el(
+			Fragment,
+			null,
+			el( BlockGlobalStylesBar, {
+				attributes: attrs,
+				setAttributes: props.setAttributes,
+				clientId: props.clientId,
+				blockName: props.blockName,
+				inspectorMode: mode,
+				onChangeMode: handleModeChange,
+			} ),
+			mode === 'css'
+				? el( UtilfogeCssEditor, {
+					selectorLabel: localSelector,
+					allStyles: attrs.styles || {},
+					externalSyncKey: props.clientId,
+					onApplyStyles: function ( nextStyles ) {
+						props.setAttributes( { styles: nextStyles } );
+					},
+				} )
+				: props.defaultControls
+		);
+	}
+
+	addFilter(
+		'generateblocks.editor.inspectorControls',
+		'utilfoge-lexicon/global-styles-inspector-bar',
+		function ( replacement, ctx ) {
+			if ( typeof replacement !== 'undefined' ) {
+				return replacement;
+			}
+			if ( ! ctx || ctx.area !== 'default' || ! ctx.attributes || ! Array.isArray( ctx.attributes.globalClasses ) ) {
+				return replacement;
+			}
+			return el( BlockInspectorWrapper, {
+				attributes: ctx.attributes,
+				setAttributes: ctx.setAttributes,
+				clientId: ctx.clientId,
+				blockName: ctx.name,
+				defaultControls: ctx.defaultControls,
+			} );
+		}
+	);
+
+	// =========================================================================
+	// 4. ADVANCED PANEL: UNIFIED ADDITIONAL CSS CLASS(ES) PILLS & CUSTOM ATTRS
+	// =========================================================================
 	if ( enableAttrs ) {
 		addFilter(
 			'blocks.registerBlockType',
@@ -204,7 +1389,6 @@
 			return;
 		}
 
-		// 1. Reliably hide the native plain-text Additional CSS Class(es) control in WP 6.7-7.2 / GB v2.
 		var candidates = [];
 		panel.querySelectorAll( 'label' ).forEach( function ( lbl ) {
 			if ( fieldEl.contains( lbl ) ) return;
@@ -229,7 +1413,6 @@
 			if ( ! wrapper || wrapper === panel || wrapper.contains( fieldEl ) ) {
 				return;
 			}
-			// Walk up to the highest single-field wrapper inside panel without swallowing HTML ID / ARIA Label.
 			while (
 				wrapper.parentElement &&
 				wrapper.parentElement !== panel &&
@@ -241,7 +1424,6 @@
 			wrapper.classList.add( 'utilfoge-lexicon-hide-native' );
 		} );
 
-		// 2. React-safe visual ordering: float Pill UI to top of Advanced (right below panel title, above HTML ID).
 		var htmlIdLabel = null;
 		panel.querySelectorAll( 'label' ).forEach( function ( lbl ) {
 			var txt = ( lbl.textContent || '' ).trim().toLowerCase();
@@ -252,7 +1434,6 @@
 
 		var container = panel;
 		if ( htmlIdLabel ) {
-			// Find lowest common ancestor of htmlIdLabel and fieldEl inside panel.
 			var p = fieldEl.parentElement;
 			while ( p && p !== panel ) {
 				if ( p.contains( htmlIdLabel ) ) {
@@ -289,7 +1470,6 @@
 		}
 	}
 
-	// Higher-order component: Single unified Pill + Autocomplete at top of Advanced + clean Custom Attributes.
 	var withLexiconAdvanced = createHigherOrderComponent( function ( BlockEdit ) {
 		return function ( props ) {
 			if ( ! isTargetBlock( props.name ) ) {
@@ -316,11 +1496,21 @@
 			}, [] );
 
 			var attrs = props.attributes || {};
-			var currentClasses = parseClasses( attrs.className );
-			var customAttrs = Array.isArray( attrs.utilfogeCustomAttrs ) ? attrs.utilfogeCustomAttrs : [];
-			var inlineWarn = hasInlineOverrides( attrs );
+			var supportsGlobalArr = Array.isArray( attrs.globalClasses );
+			var globalCls = supportsGlobalArr ? attrs.globalClasses : [];
+			var customCls = parseClasses( attrs.className ).filter( function ( c ) {
+				return globalCls.indexOf( c ) === -1;
+			} );
+			var allPills = globalCls.map( function ( c ) {
+				return { name: c, isGlobal: true };
+			} ).concat(
+				customCls.map( function ( c ) {
+					return { name: c, isGlobal: !!findEntryByName( c ) };
+				} )
+			);
 
-			// Observe DOM changes in the inspector so expanding Advanced immediately hides native input & orders Pill UI first.
+			var customAttrs = Array.isArray( attrs.utilfogeCustomAttrs ) ? attrs.utilfogeCustomAttrs : [];
+
 			useEffect( function () {
 				if ( ! enableAutocomplete ) {
 					return;
@@ -343,51 +1533,30 @@
 				};
 			}, [ props.clientId, props.isSelected ] );
 
-			function setClasses( nextArr, toggledName, added ) {
-				var unique = [];
-				nextArr.forEach( function ( c ) {
-					var clean = ( c || '' ).trim().replace( /^\.+/, '' );
-					if ( clean && unique.indexOf( clean ) === -1 ) {
-						unique.push( clean );
-					}
-				} );
-
-				var update = { className: unique.join( ' ' ) };
-
-				if ( toggledName && Array.isArray( attrs.globalClasses ) ) {
-					var entry = findEntry( toggledName );
-					if ( entry && ( entry.source === 'gb_pro' || entry.source === 'css_mode' ) ) {
-						var gc = attrs.globalClasses.slice();
-						var idx = gc.indexOf( toggledName );
-						if ( added && idx === -1 ) {
-							gc.push( toggledName );
-						} else if ( ! added && idx !== -1 ) {
-							gc.splice( idx, 1 );
-						}
-						update.globalClasses = gc;
+			function addClassToken( rawName ) {
+				var clean = sanitizeClassToken( rawName );
+				if ( ! clean ) return;
+				var entry = findEntryByName( clean );
+				if ( entry && supportsGlobalArr ) {
+					attachGlobalClassToBlock( clean, attrs, props.setAttributes );
+				} else {
+					if ( globalCls.indexOf( clean ) === -1 && customCls.indexOf( clean ) === -1 ) {
+						props.setAttributes( { className: customCls.concat( [ clean ] ).join( ' ' ) } );
 					}
 				}
-
-				props.setAttributes( update );
-			}
-
-			function addClass( clsName ) {
-				var clean = ( clsName || '' ).trim().replace( /^\.+/, '' );
-				if ( ! clean ) return;
-				setClasses( currentClasses.concat( [ clean ] ), clean, true );
 				setQuery( '' );
 			}
 
-			function removeClass( clsName ) {
-				setClasses( currentClasses.filter( function ( c ) { return c !== clsName; } ), clsName, false );
+			function removeClassToken( clsName ) {
+				detachClassFromBlock( clsName, attrs, props.setAttributes );
 			}
 
 			function handleKeyDown( e ) {
 				if ( ( e.key === 'Enter' || e.key === ',' || e.key === ' ' ) && query.trim() ) {
 					e.preventDefault();
-					addClass( query.replace( /,$/, '' ) );
-				} else if ( e.key === 'Backspace' && ! query && currentClasses.length > 0 ) {
-					removeClass( currentClasses[ currentClasses.length - 1 ] );
+					addClassToken( query.replace( /,$/, '' ) );
+				} else if ( e.key === 'Backspace' && ! query && allPills.length > 0 ) {
+					removeClassToken( allPills[ allPills.length - 1 ].name );
 				}
 			}
 
@@ -413,13 +1582,11 @@
 				} );
 			}
 
+			var appliedNames = allPills.map( function ( p ) { return p.name; } );
 			var suggestions = storeState.classes.filter( function ( item ) {
-				if ( currentClasses.indexOf( item.name ) !== -1 ) {
-					return false;
-				}
-				if ( ! query ) {
-					return true;
-				}
+				if ( ! isClassSelectorEntry( item ) ) return false;
+				if ( appliedNames.indexOf( item.name ) !== -1 ) return false;
+				if ( ! query ) return true;
 				var q = query.toLowerCase();
 				return (
 					( item.name && item.name.toLowerCase().indexOf( q ) !== -1 ) ||
@@ -445,26 +1612,35 @@
 								className: 'utilfoge-lexicon-pillbox',
 								onClick: function () { setOpen( true ); },
 							},
-							currentClasses.map( function ( cls ) {
-								var entry = findEntry( cls );
-								var warn = inlineWarn && !!entry;
+							allPills.map( function ( pill ) {
 								return el(
 									'span',
 									{
-										key: cls,
-										className: 'utilfoge-lexicon-pill' + ( warn ? ' is-warn' : '' ),
-										title: warn ? 'Inline block styles detected; they may override .' + cls : cls,
+										key: pill.name,
+										className: 'utilfoge-lexicon-pill' + ( pill.isGlobal ? ' is-global' : '' ),
+										title: pill.isGlobal ? 'Click to edit .' + pill.name + ' in Lexicon' : pill.name,
 									},
-									el( 'span', null, cls ),
-									warn && el( 'span', { className: 'utilfoge-pill-warn-dot' }, '!' ),
+									el(
+										'span',
+										{
+											style: pill.isGlobal ? { cursor: 'pointer' } : undefined,
+											onClick: pill.isGlobal
+												? function ( ev ) {
+													ev.stopPropagation();
+													openGlobalStyleInLexicon( '.' + pill.name );
+												}
+												: undefined,
+										},
+										pill.name
+									),
 									el(
 										'button',
 										{
 											type: 'button',
-											'aria-label': 'Remove ' + cls,
+											'aria-label': 'Remove ' + pill.name,
 											onClick: function ( ev ) {
 												ev.stopPropagation();
-												removeClass( cls );
+												removeClassToken( pill.name );
 											},
 										},
 										'×'
@@ -475,17 +1651,12 @@
 								type: 'text',
 								className: 'utilfoge-lexicon-input',
 								value: query,
-								placeholder: currentClasses.length ? 'Add class...' : 'Search or type class...',
+								placeholder: allPills.length ? 'Add class...' : 'Search or type class...',
 								onFocus: function () { setOpen( true ); },
 								onBlur: function () { setTimeout( function () { setOpen( false ); }, 160 ); },
 								onChange: function ( e ) { setQuery( e.target.value ); setOpen( true ); },
 								onKeyDown: handleKeyDown,
 							} )
-						),
-						inlineWarn && currentClasses.some( function ( c ) { return !!findEntry( c ); } ) && el(
-							'p',
-							{ className: 'utilfoge-override-note' },
-							'Inline block styles are set and may override your global class. Use Lexicon > Extract to move them into one source of truth.'
 						),
 						isOpen && suggestions.length > 0 && el(
 							'div',
@@ -499,11 +1670,11 @@
 										className: 'utilfoge-lexicon-option',
 										onMouseDown: function ( ev ) {
 											ev.preventDefault();
-											addClass( item.name );
+											addClassToken( item.name );
 										},
 									},
 									el( 'code', null, item.selector || ( '.' + item.name ) ),
-									el( 'span', { className: 'utilfoge-lexicon-badge' }, sourceBadge( item.source ) )
+									el( 'span', { className: 'utilfoge-lexicon-badge' }, item.category || 'Global' )
 								);
 							} )
 						)
@@ -559,7 +1730,1240 @@
 
 	addFilter( 'editor.BlockEdit', 'utilfoge-lexicon/inspector-controls', withLexiconAdvanced );
 
-	// Dual-Tab WP Editor PluginSidebar: [Nuance] | [Lexicon]
+	// =========================================================================
+	// 5. LEXICON PLUGINSIDEBAR: [Global Styles] | [Design Tokens]
+	//    Global Styles Editor mounts genuine GenerateBlocks v2 <StylesBuilder>!
+	// =========================================================================
+	function deepMergeStyles( target, patch ) {
+		var out = Object.assign( {}, target || {} );
+		if ( ! patch || typeof patch !== 'object' ) {
+			return out;
+		}
+		Object.keys( patch ).forEach( function ( key ) {
+			var nextVal = patch[ key ];
+			if ( nextVal && typeof nextVal === 'object' && ! Array.isArray( nextVal ) ) {
+				var curVal = ( out[ key ] && typeof out[ key ] === 'object' && ! Array.isArray( out[ key ] ) )
+					? out[ key ]
+					: {};
+				out[ key ] = deepMergeStyles( curVal, nextVal );
+			} else {
+				out[ key ] = nextVal;
+			}
+		} );
+		return out;
+	}
+
+	var DEFAULT_SELECTOR_SHORTCUTS = {
+		default: {
+			items: [
+				{ label: 'Hover', value: '&:hover' },
+				{ label: 'Hover & Focus', value: '&:is(:hover, :focus)' },
+				{ label: 'Links', value: 'a' },
+				{ label: 'Hovered links', value: 'a:hover' },
+			],
+		},
+		interactions: {
+			label: 'Interactions',
+			items: [
+				{ label: 'Hover', value: '&:hover' },
+				{ label: 'Focus', value: '&:focus' },
+				{ label: 'Hover & Focus', value: '&:is(:hover, :focus)' },
+			],
+		},
+		links: {
+			label: 'Links',
+			items: [
+				{ label: 'Links', value: 'a' },
+				{ label: 'Hovered links', value: 'a:hover' },
+				{ label: 'Hovered & focused links', value: 'a:is(:hover, :focus)' },
+				{ label: 'Visited links', value: 'a:visited' },
+			],
+		},
+		pseudoElements: {
+			label: 'Pseudo Elements',
+			items: [
+				{ label: 'Before', value: '&:before' },
+				{ label: 'After', value: '&:after' },
+			],
+		},
+	};
+
+	function GlobalStyleBuilderView( props ) {
+		var entry = props.entry;
+		var onBackToList = props.onBackToList;
+		var onDeleted = props.onDeleted;
+		var flash = props.flash;
+
+		var sb = getGbStylesBuilder();
+		var bs = getGbBlockStyles();
+
+		var _allStyles = useState( function () { return hydrateEntryData( entry ); } );
+		var allStyles = _allStyles[ 0 ];
+		var setAllStyles = _allStyles[ 1 ];
+
+		var _atRule = useState( function () {
+			return ( storeState.pendingBuilderOpts && storeState.pendingBuilderOpts.atRule ) || '';
+		} );
+		var atRule = _atRule[ 0 ];
+		var setAtRule = _atRule[ 1 ];
+
+		var _nestedRule = useState( function () {
+			return ( storeState.pendingBuilderOpts && storeState.pendingBuilderOpts.nestedRule ) || '';
+		} );
+		var nestedRule = _nestedRule[ 0 ];
+		var setNestedRule = _nestedRule[ 1 ];
+
+		var _metaOpen = useState( false );
+		var metaOpen = _metaOpen[ 0 ];
+		var setMetaOpen = _metaOpen[ 1 ];
+
+		var _label = useState( entry.label || entry.name || entry.selector );
+		var label = _label[ 0 ];
+		var setLabel = _label[ 1 ];
+
+		var _category = useState( entry.category || 'General' );
+		var category = _category[ 0 ];
+		var setCategory = _category[ 1 ];
+
+		var hasStylesBuilder = !!( sb && sb.StylesBuilder );
+		var _builderMode = useState( hasStylesBuilder ? 'visual' : 'css' );
+		var builderMode = _builderMode[ 0 ];
+		var setBuilderMode = _builderMode[ 1 ];
+
+		var _saveState = useState( 'saved' ); // 'saved' | 'saving' | 'dirty'
+		var saveState = _saveState[ 0 ];
+		var setSaveState = _saveState[ 1 ];
+
+		var saveTimerRef = useRef( null );
+		var latestPayloadRef = useRef( null );
+
+		// Re-initialize when switching directly from one Global Style to another.
+		useEffect( function () {
+			setAllStyles( hydrateEntryData( entry ) );
+			setLabel( entry.label || entry.name || entry.selector );
+			setCategory( entry.category || 'General' );
+			setAtRule( ( storeState.pendingBuilderOpts && storeState.pendingBuilderOpts.atRule ) || '' );
+			setNestedRule( ( storeState.pendingBuilderOpts && storeState.pendingBuilderOpts.nestedRule ) || '' );
+			storeState.pendingBuilderOpts = null;
+			setSaveState( 'saved' );
+		}, [ entry.selector ] );
+
+		function persistPayloadNow( payload ) {
+			if ( ! payload ) return Promise.resolve();
+			setSaveState( 'saving' );
+			return apiPost( config.saveStyleUrl, payload ).then( function ( res ) {
+				if ( res && res.success ) {
+					storeState.classes = res.classes || storeState.classes;
+					storeState.css = compileBrowserLiveCss();
+					injectLiveCss( storeState.css );
+					syncGbStyleEntities();
+					latestPayloadRef.current = null;
+					setSaveState( 'saved' );
+					notify();
+				}
+			} );
+		}
+
+		// Flush any debounced save on unmount so no keystroke is ever lost.
+		useEffect( function () {
+			return function () {
+				if ( saveTimerRef.current ) {
+					clearTimeout( saveTimerRef.current );
+					saveTimerRef.current = null;
+				}
+				if ( latestPayloadRef.current ) {
+					apiPost( config.saveStyleUrl, latestPayloadRef.current ).then( function ( res ) {
+						if ( res && res.success ) {
+							storeState.classes = res.classes || storeState.classes;
+							storeState.css = compileBrowserLiveCss();
+							injectLiveCss( storeState.css );
+							syncGbStyleEntities();
+							notify();
+						}
+					} );
+					latestPayloadRef.current = null;
+				}
+			};
+		}, [] );
+
+		function commitNextStyles( nextData, nextMeta ) {
+			var cleanData = ( sb && typeof sb.cleanStylesObject === 'function' )
+				? sb.cleanStylesObject( nextData || {} )
+				: ( nextData || {} );
+
+			setAllStyles( cleanData );
+			setSaveState( 'saving' );
+
+			var curLabel = ( nextMeta && typeof nextMeta.label === 'string' ) ? nextMeta.label : label;
+			var curCat = ( nextMeta && typeof nextMeta.category === 'string' ) ? nextMeta.category : category;
+
+			compileStylesObjectToCss( entry.selector, cleanData ).then( function ( compiledCss ) {
+				// Update in-memory entry + editor-canvas CSS immediately!
+				storeState.classes = storeState.classes.map( function ( c ) {
+					if ( c.selector !== entry.selector ) return c;
+					return Object.assign( {}, c, {
+						label: curLabel,
+						category: curCat,
+						data: cleanData,
+						css: compiledCss,
+					} );
+				} );
+				storeState.css = compileBrowserLiveCss( entry.selector, compiledCss );
+				injectLiveCss( storeState.css );
+				syncGbStyleEntities();
+
+				var payload = {
+					action: 'upsert',
+					selector: entry.selector,
+					name: entry.name || sanitizeClassToken( entry.selector ),
+					label: curLabel,
+					category: curCat,
+					data: cleanData,
+					css: compiledCss,
+					targets: entry.targets || [],
+					description: entry.description || '',
+				};
+				latestPayloadRef.current = payload;
+
+				if ( saveTimerRef.current ) {
+					clearTimeout( saveTimerRef.current );
+				}
+				saveTimerRef.current = setTimeout( function () {
+					saveTimerRef.current = null;
+					persistPayloadNow( payload );
+				}, 450 );
+			} );
+		}
+
+		function handleStyleChange( propOrObj, val ) {
+			var patch = ( propOrObj && typeof propOrObj === 'object' )
+				? propOrObj
+				: ( function () {
+					var o = {};
+					o[ propOrObj ] = ( val === null || typeof val === 'undefined' ) ? '' : val;
+					return o;
+				} )();
+
+			var scopedPatch = ( bs && typeof bs.buildChangedStylesObject === 'function' )
+				? bs.buildChangedStylesObject( patch, atRule, nestedRule )
+				: ( atRule && nestedRule
+					? ( function () { var a = {}; a[ nestedRule ] = {}; a[ nestedRule ][ atRule ] = patch; return a; } )()
+					: ( atRule
+						? ( function () { var b = {}; b[ atRule ] = patch; return b; } )()
+						: ( nestedRule
+							? ( function () { var c = {}; c[ nestedRule ] = patch; return c; } )()
+							: patch ) ) );
+
+			var merged = deepMergeStyles( allStyles, scopedPatch );
+			commitNextStyles( merged );
+		}
+
+		function handleDeleteStyle( key, nested ) {
+			if ( sb && typeof sb.deleteStylesObjectKey === 'function' ) {
+				commitNextStyles( sb.deleteStylesObjectKey( allStyles, key, nested ) );
+			}
+		}
+
+		function handleUpdateKey( oldKey, newKey, nested ) {
+			if ( sb && typeof sb.updateStylesObjectKey === 'function' ) {
+				commitNextStyles( sb.updateStylesObjectKey( allStyles, oldKey, newKey, nested ) );
+			}
+		}
+
+		function handleAtRuleChange( nextAt ) {
+			setAtRule( nextAt );
+			if ( sb && typeof sb.getPreviewWidth === 'function' && bs && typeof bs.getPreviewDevice === 'function' && wp.data ) {
+				var w = sb.getPreviewWidth( nextAt );
+				var dev = bs.getPreviewDevice( w );
+				var editorDispatch = wp.data.dispatch( 'core/editor' );
+				if ( dev && editorDispatch && typeof editorDispatch.setDeviceType === 'function' ) {
+					editorDispatch.setDeviceType( dev );
+				}
+			}
+		}
+
+		function handleDeleteEntry() {
+			if ( ! window.confirm( 'Delete Global Style ' + entry.selector + '?' ) ) {
+				return;
+			}
+			if ( saveTimerRef.current ) {
+				clearTimeout( saveTimerRef.current );
+				saveTimerRef.current = null;
+			}
+			latestPayloadRef.current = null;
+			apiPost( config.saveStyleUrl, {
+				action: 'delete',
+				name: entry.name,
+				selector: entry.selector,
+			} ).then( function ( res ) {
+				if ( res && res.success ) {
+					storeState.classes = res.classes || [];
+					storeState.css = compileBrowserLiveCss();
+					injectLiveCss( storeState.css );
+					syncGbStyleEntities();
+					flash( 'Deleted ' + entry.selector );
+					onDeleted();
+				}
+			} );
+		}
+
+		var hasSelectedBlock = !!( wp.data && wp.data.select( 'core/block-editor' ) && wp.data.select( 'core/block-editor' ).getSelectedBlockClientId() );
+
+		var currentScopedStyles = useMemo( function () {
+			if ( sb && typeof sb.getStylesObject === 'function' ) {
+				return sb.getStylesObject( allStyles, atRule, nestedRule );
+			}
+			return allStyles || {};
+		}, [ allStyles, atRule, nestedRule, sb ] );
+
+		return el(
+			'div',
+			{ className: 'uf-lex-builder-wrap' },
+			el(
+				'div',
+				{ className: 'uf-lex-builder-nav' },
+				el(
+					'div',
+					{ className: 'uf-lex-builder-nav__left' },
+					el(
+						'button',
+						{
+							type: 'button',
+							className: 'uf-lex-nav-btn',
+							onClick: function () {
+								if ( saveTimerRef.current && latestPayloadRef.current ) {
+									clearTimeout( saveTimerRef.current );
+									saveTimerRef.current = null;
+									persistPayloadNow( latestPayloadRef.current );
+								}
+								onBackToList();
+							},
+						},
+						'← Styles'
+					),
+					hasSelectedBlock && el(
+						'button',
+						{
+							type: 'button',
+							className: 'uf-lex-nav-btn is-subtle',
+							title: 'Return to selected block inspector',
+							onClick: returnToBlockStylesInspector,
+						},
+						'← Block'
+					)
+				),
+				el(
+					'div',
+					{ className: 'uf-lex-builder-nav__right' },
+					el( ModeSwitch, {
+						value: hasStylesBuilder ? builderMode : 'css',
+						onChange: function ( nextMode ) {
+							if ( ! hasStylesBuilder && nextMode === 'visual' ) {
+								flash( 'Visual builder requires GenerateBlocks v2.' );
+								return;
+							}
+							setBuilderMode( nextMode );
+						},
+					} ),
+					el(
+						'span',
+						{ className: 'uf-lex-save-badge' + ( saveState === 'saving' ? ' is-saving' : '' ) },
+						saveState === 'saving' ? 'Saving...' : 'Saved'
+					),
+					el(
+						'button',
+						{
+							type: 'button',
+							className: 'uf-lex-icon-btn' + ( metaOpen ? ' is-active' : '' ),
+							title: 'Style settings & delete',
+							onClick: function () { setMetaOpen( ! metaOpen ); },
+						},
+						'⋯'
+					)
+				)
+			),
+			metaOpen && el(
+				'div',
+				{ className: 'uf-lex-meta-drawer' },
+				el(
+					'div',
+					{ className: 'uf-lex-meta-grid' },
+					el(
+						'div',
+						null,
+						el( 'label', null, 'Label' ),
+						el( 'input', {
+							type: 'text',
+							value: label,
+							onChange: function ( e ) {
+								setLabel( e.target.value );
+								commitNextStyles( allStyles, { label: e.target.value, category: category } );
+							},
+						} )
+					),
+					el(
+						'div',
+						null,
+						el( 'label', null, 'Category' ),
+						el( 'input', {
+							type: 'text',
+							value: category,
+							onChange: function ( e ) {
+								setCategory( e.target.value );
+								commitNextStyles( allStyles, { label: label, category: e.target.value } );
+							},
+						} )
+					)
+				),
+				el(
+					'div',
+					{ className: 'uf-lex-meta-foot' },
+					isClassSelectorEntry( entry ) && hasSelectedBlock && el(
+						'button',
+						{
+							type: 'button',
+							className: 'uf-tok-copy-btn',
+							onClick: function () {
+								var blk = wp.data.select( 'core/block-editor' ).getSelectedBlock();
+								if ( blk ) {
+									attachGlobalClassToBlock( entry.name, blk.attributes || {}, function ( patch ) {
+										wp.data.dispatch( 'core/block-editor' ).updateBlockAttributes( blk.clientId, patch );
+									} );
+									flash( 'Attached ' + entry.selector + ' to block' );
+								}
+							},
+						},
+						'+ Attach to selected block'
+					),
+					el(
+						'button',
+						{
+							type: 'button',
+							className: 'uf-tok-del-link',
+							onClick: handleDeleteEntry,
+						},
+						'Delete style'
+					)
+				)
+			),
+			( builderMode === 'visual' && hasStylesBuilder ) ? el(
+				sb.StylesBuilder,
+				{
+					currentSelector: entry.selector,
+					styles: currentScopedStyles,
+					allStyles: allStyles,
+					nestedRule: nestedRule,
+					atRule: atRule,
+					onStyleChange: handleStyleChange,
+					onNestedRuleChange: setNestedRule,
+					onAtRuleChange: handleAtRuleChange,
+					onDeleteStyle: handleDeleteStyle,
+					onUpdateKey: handleUpdateKey,
+					onAllStylesChange: commitNextStyles,
+					selectorShortcuts: DEFAULT_SELECTOR_SHORTCUTS,
+					visibleSelectors: [ { label: 'Links', value: 'a' } ],
+					setLocalTab: bs && bs.openBlockStylesTab ? bs.openBlockStylesTab : function () {},
+					cancelEditStyle: returnToBlockStylesInspector,
+					scope: 'global',
+					allowCustomAdvancedSelector: false,
+					allowCustomAtRule: false,
+					allowDevTools: false,
+					appliedGlobalStyles: [],
+				}
+			) : el(
+				UtilfogeCssEditor,
+				{
+					selectorLabel: entry.selector,
+					allStyles: allStyles,
+					externalSyncKey: entry.selector + ':' + builderMode,
+					onApplyStyles: function ( nextStyles ) {
+						commitNextStyles( nextStyles );
+					},
+				}
+			)
+		);
+	}
+
+	function GlobalStylesListView( props ) {
+		var onSelectStyle = props.onSelectStyle;
+		var flash = props.flash;
+
+		var _search = useState( '' );
+		var search = _search[ 0 ];
+		var setSearch = _search[ 1 ];
+
+		var _cat = useState( '' );
+		var category = _cat[ 0 ];
+		var setCategory = _cat[ 1 ];
+
+		var _creating = useState( false );
+		var isCreating = _creating[ 0 ];
+		var setCreating = _creating[ 1 ];
+
+		var _newName = useState( '' );
+		var newName = _newName[ 0 ];
+		var setNewName = _newName[ 1 ];
+
+		var _newCat = useState( 'General' );
+		var newCat = _newCat[ 0 ];
+		var setNewCat = _newCat[ 1 ];
+
+		var _copyLocal = useState( false );
+		var copyLocal = _copyLocal[ 0 ];
+		var setCopyLocal = _copyLocal[ 1 ];
+
+		var selectedBlock = ( wp.data && wp.data.select( 'core/block-editor' ) )
+			? wp.data.select( 'core/block-editor' ).getSelectedBlock()
+			: null;
+		var selectedHasLocal = !!( selectedBlock && selectedBlock.attributes && selectedBlock.attributes.styles && Object.keys( selectedBlock.attributes.styles ).length > 0 );
+		var selectedIsGb = !!( selectedBlock && isTargetBlock( selectedBlock.name ) );
+
+		var categories = useMemo( function () {
+			var map = {};
+			storeState.classes.forEach( function ( c ) {
+				if ( c.category ) map[ c.category ] = true;
+			} );
+			return Object.keys( map ).sort();
+		}, [ storeState.classes ] );
+
+		var filtered = storeState.classes.filter( function ( c ) {
+			if ( category && c.category !== category ) return false;
+			if ( search.trim() ) {
+				var q = search.trim().toLowerCase();
+				return (
+					( c.selector && c.selector.toLowerCase().indexOf( q ) !== -1 ) ||
+					( c.label && c.label.toLowerCase().indexOf( q ) !== -1 )
+				);
+			}
+			return true;
+		} );
+
+		function handleCreateSubmit() {
+			var clean = sanitizeClassToken( newName );
+			if ( ! clean ) {
+				flash( 'Enter a valid class name.' );
+				return;
+			}
+			var selector = '.' + clean;
+			var existing = findEntryByName( clean );
+			if ( existing ) {
+				setCreating( false );
+				setNewName( '' );
+				onSelectStyle( existing.selector );
+				return;
+			}
+
+			var initialData = ( copyLocal && selectedHasLocal )
+				? JSON.parse( JSON.stringify( selectedBlock.attributes.styles ) )
+				: {};
+
+			compileStylesObjectToCss( selector, initialData ).then( function ( compiledCss ) {
+				apiPost( config.saveStyleUrl, {
+					action: 'upsert',
+					selector: selector,
+					name: clean,
+					label: clean,
+					category: newCat || 'General',
+					data: initialData,
+					css: compiledCss || '',
+				} ).then( function ( res ) {
+					if ( res && res.success ) {
+						storeState.classes = res.classes || storeState.classes;
+						storeState.css = compileBrowserLiveCss();
+						injectLiveCss( storeState.css );
+						syncGbStyleEntities();
+
+						if ( selectedIsGb && selectedBlock ) {
+							attachGlobalClassToBlock( clean, selectedBlock.attributes || {}, function ( patch ) {
+								if ( copyLocal && selectedHasLocal ) {
+									patch.styles = {};
+									patch.css = '';
+								}
+								wp.data.dispatch( 'core/block-editor' ).updateBlockAttributes( selectedBlock.clientId, patch );
+							} );
+						}
+
+						setCreating( false );
+						setNewName( '' );
+						setCopyLocal( false );
+						notify();
+						onSelectStyle( selector );
+					}
+				} );
+			} );
+		}
+
+		return el(
+			'div',
+			{ className: 'uf-lex-pane' },
+			el(
+				'div',
+				{ className: 'uf-lex-search-row' },
+				el( 'input', {
+					type: 'text',
+					placeholder: 'Search styles...',
+					value: search,
+					onChange: function ( e ) { setSearch( e.target.value ); },
+				} ),
+				el(
+					'select',
+					{
+						value: category,
+						onChange: function ( e ) { setCategory( e.target.value ); },
+					},
+					el( 'option', { value: '' }, 'All' ),
+					categories.map( function ( cat ) {
+						return el( 'option', { key: cat, value: cat }, cat );
+					} )
+				)
+			),
+			el(
+				'div',
+				{ className: 'uf-lex-cta-row' },
+				el(
+					'button',
+					{
+						type: 'button',
+						className: 'uf-lex-pill-primary',
+						onClick: function () { setCreating( ! isCreating ); },
+					},
+					'New Global Style'
+				),
+				el(
+					'span',
+					{ className: 'uf-lex-count-label' },
+					filtered.length + ( filtered.length === 1 ? ' style' : ' styles' )
+				)
+			),
+			isCreating && el(
+				'div',
+				{ className: 'uf-tok-item is-open', style: { marginBottom: '12px' } },
+				el(
+					'div',
+					{ className: 'uf-tok-drawer', style: { borderTop: 0 } },
+					el(
+						'div',
+						null,
+						el( 'label', null, 'Class Name' ),
+						el( 'input', {
+							type: 'text',
+							placeholder: '.hero-card',
+							value: newName,
+							autoFocus: true,
+							onChange: function ( e ) { setNewName( e.target.value ); },
+							onKeyDown: function ( e ) {
+								if ( e.key === 'Enter' ) {
+									e.preventDefault();
+									handleCreateSubmit();
+								}
+							},
+						} )
+					),
+					el(
+						'div',
+						null,
+						el( 'label', null, 'Category' ),
+						el( 'input', {
+							type: 'text',
+							placeholder: 'General',
+							value: newCat,
+							onChange: function ( e ) { setNewCat( e.target.value ); },
+						} )
+					),
+					selectedIsGb && selectedHasLocal && el(
+						'label',
+						{ className: 'uf-lex-check-row' },
+						el( 'input', {
+							type: 'checkbox',
+							checked: copyLocal,
+							onChange: function ( e ) { setCopyLocal( e.target.checked ); },
+						} ),
+						el( 'span', null, 'Move selected block local styles into class' )
+					),
+					el(
+						'div',
+						{ className: 'uf-tok-drawer__foot' },
+						el(
+							'button',
+							{
+								type: 'button',
+								className: 'components-button is-primary is-small',
+								onClick: handleCreateSubmit,
+							},
+							'Create & Edit'
+						),
+						el(
+							'button',
+							{
+								type: 'button',
+								className: 'uf-tok-copy-btn',
+								onClick: function () { setCreating( false ); },
+							},
+							'Cancel'
+						)
+					)
+				)
+			),
+			el(
+				'div',
+				{ className: 'uf-lex-style-list' },
+				filtered.length === 0
+					? el( 'p', { className: 'uf-lex-empty' }, 'No matching Global Styles.' )
+					: filtered.map( function ( item ) {
+						var isClass = isClassSelectorEntry( item );
+						var isApplied = !!(
+							isClass &&
+							selectedBlock &&
+							selectedBlock.attributes &&
+							(
+								( Array.isArray( selectedBlock.attributes.globalClasses ) && selectedBlock.attributes.globalClasses.indexOf( item.name ) !== -1 ) ||
+								parseClasses( selectedBlock.attributes.className ).indexOf( item.name ) !== -1
+							)
+						);
+
+						return el(
+							'div',
+							{ key: item.selector, className: 'uf-lex-style-row' + ( isApplied ? ' is-applied' : '' ) },
+							el(
+								'button',
+								{
+									type: 'button',
+									className: 'uf-lex-style-row__main',
+									title: 'Edit ' + item.selector + ' with GenerateBlocks StylesBuilder',
+									onClick: function () { onSelectStyle( item.selector ); },
+								},
+								el( 'span', { className: 'uf-lex-dot-icon' }, isClass ? '.' : 'T' ),
+								el( 'span', { className: 'uf-lex-style-row__name' }, item.selector )
+							),
+							el(
+								'div',
+								{ className: 'uf-lex-style-row__actions' },
+								isClass && selectedIsGb && el(
+									'button',
+									{
+										type: 'button',
+										className: 'uf-lex-apply-chip' + ( isApplied ? ' is-on' : '' ),
+										title: isApplied ? 'Detach from selected block' : 'Attach to selected block',
+										onClick: function () {
+											if ( isApplied ) {
+												detachClassFromBlock( item.name, selectedBlock.attributes || {}, function ( patch ) {
+													wp.data.dispatch( 'core/block-editor' ).updateBlockAttributes( selectedBlock.clientId, patch );
+												} );
+												flash( 'Detached ' + item.selector );
+											} else {
+												attachGlobalClassToBlock( item.name, selectedBlock.attributes || {}, function ( patch ) {
+													wp.data.dispatch( 'core/block-editor' ).updateBlockAttributes( selectedBlock.clientId, patch );
+												} );
+												flash( 'Attached ' + item.selector );
+											}
+										},
+									},
+									isApplied ? 'On block' : '+ Apply'
+								),
+								el( 'span', { className: 'uf-lex-cat-tag' }, item.category || 'General' )
+							)
+						);
+					} )
+			)
+		);
+	}
+
+	function parseNumericUnit( val ) {
+		var m = String( val || '' ).trim().match( /^(-?\d+(?:\.\d+)?)(px|rem|em|%|vw|vh|ch)$/ );
+		return m ? { num: m[ 1 ], unit: m[ 2 ] } : null;
+	}
+
+	function DesignTokensView( props ) {
+		var flash = props.flash;
+
+		var _filter = useState( 'all' ); // 'all' | 'colors' | 'values'
+		var tokenFilter = _filter[ 0 ];
+		var setTokenFilter = _filter[ 1 ];
+
+		var _searchOpen = useState( false );
+		var searchOpen = _searchOpen[ 0 ];
+		var setSearchOpen = _searchOpen[ 1 ];
+
+		var _search = useState( '' );
+		var tokenSearch = _search[ 0 ];
+		var setTokenSearch = _search[ 1 ];
+
+		var _rawMode = useState( false );
+		var rawMode = _rawMode[ 0 ];
+		var setRawMode = _rawMode[ 1 ];
+
+		var _expanded = useState( '' );
+		var expandedUid = _expanded[ 0 ];
+		var setExpandedUid = _expanded[ 1 ];
+
+		var _collapsed = useState( {} );
+		var collapsedGroups = _collapsed[ 0 ];
+		var setCollapsedGroups = _collapsed[ 1 ];
+
+		var _adding = useState( false );
+		var addingToken = _adding[ 0 ];
+		var setAddingToken = _adding[ 1 ];
+
+		var _newGroup = useState( 'colors' );
+		var newGroup = _newGroup[ 0 ];
+		var setNewGroup = _newGroup[ 1 ];
+
+		var _newName = useState( '' );
+		var newName = _newName[ 0 ];
+		var setNewName = _newName[ 1 ];
+
+		var _newVal = useState( '' );
+		var newVal = _newVal[ 0 ];
+		var setNewVal = _newVal[ 1 ];
+
+		var _saveState = useState( 'saved' );
+		var saveState = _saveState[ 0 ];
+		var setSaveState = _saveState[ 1 ];
+
+		var saveTimerRef = useRef( null );
+
+		var groups = [
+			{ id: 'colors', label: 'Colors', isColor: true },
+			{ id: 'typography', label: 'Typography', isColor: false },
+			{ id: 'spacing', label: 'Spacing & Radius', isColor: false },
+		];
+
+		var visibleGroups = groups.filter( function ( g ) {
+			if ( tokenFilter === 'colors' ) return g.isColor;
+			if ( tokenFilter === 'values' ) return ! g.isColor;
+			return true;
+		} );
+
+		var allCollapsed = visibleGroups.length > 0 && visibleGroups.every( function ( g ) {
+			return !!collapsedGroups[ g.id ];
+		} );
+
+		var scheduleTokenSave = useCallback( function () {
+			storeState.css = compileBrowserLiveCss();
+			injectLiveCss( storeState.css );
+			setSaveState( 'saving' );
+			notify();
+
+			if ( saveTimerRef.current ) {
+				clearTimeout( saveTimerRef.current );
+			}
+			saveTimerRef.current = setTimeout( function () {
+				saveTimerRef.current = null;
+				apiPost( config.saveTokensUrl, {
+					colors: storeState.tokens.colors,
+					typography: storeState.tokens.typography,
+					spacing: storeState.tokens.spacing,
+				} ).then( function ( res ) {
+					if ( res && res.success ) {
+						setSaveState( 'saved' );
+						notify();
+					}
+				} );
+			}, 450 );
+		}, [] );
+
+		function updateTokenValue( groupId, key, val ) {
+			storeState.tokens[ groupId ] = Object.assign( {}, storeState.tokens[ groupId ] );
+			storeState.tokens[ groupId ][ key ] = val;
+			scheduleTokenSave();
+		}
+
+		function renameTokenKey( groupId, origKey, rawNext ) {
+			var trimmed = String( rawNext || '' ).trim();
+			if ( ! trimmed ) return;
+			var nextKey = trimmed.indexOf( '--' ) === 0 ? trimmed : '--' + trimmed.replace( /[^a-zA-Z0-9_-]/g, '-' ).toLowerCase();
+			if ( nextKey === origKey ) return;
+			var nextMap = {};
+			Object.keys( storeState.tokens[ groupId ] || {} ).forEach( function ( k ) {
+				nextMap[ k === origKey ? nextKey : k ] = storeState.tokens[ groupId ][ k ];
+			} );
+			storeState.tokens[ groupId ] = nextMap;
+			setExpandedUid( groupId + ':' + nextKey );
+			scheduleTokenSave();
+		}
+
+		function deleteToken( groupId, key ) {
+			var nextMap = Object.assign( {}, storeState.tokens[ groupId ] );
+			delete nextMap[ key ];
+			storeState.tokens[ groupId ] = nextMap;
+			setExpandedUid( '' );
+			scheduleTokenSave();
+		}
+
+		function handleAddConfirm() {
+			var rawN = newName.trim();
+			var rawV = newVal.trim();
+			if ( ! rawN || ! rawV ) {
+				flash( 'Enter both token name and value.' );
+				return;
+			}
+			var key = rawN.indexOf( '--' ) === 0 ? rawN : '--' + rawN.replace( /[^a-zA-Z0-9_-]/g, '-' ).toLowerCase();
+			storeState.tokens[ newGroup ] = Object.assign( {}, storeState.tokens[ newGroup ] );
+			storeState.tokens[ newGroup ][ key ] = rawV;
+			setAddingToken( false );
+			setNewName( '' );
+			setNewVal( '' );
+			setExpandedUid( newGroup + ':' + key );
+			var nextCol = Object.assign( {}, collapsedGroups );
+			nextCol[ newGroup ] = false;
+			setCollapsedGroups( nextCol );
+			scheduleTokenSave();
+		}
+
+		var rootPreview = useMemo( function () {
+			var lines = [];
+			groups.forEach( function ( g ) {
+				var map = storeState.tokens[ g.id ] || {};
+				Object.keys( map ).forEach( function ( k ) {
+					var clean = k.indexOf( '--' ) === 0 ? k : '--' + k;
+					lines.push( '  ' + clean + ': ' + map[ k ] + ';' );
+				} );
+			} );
+			return ':root {\n' + lines.join( '\n' ) + '\n}';
+		}, [ storeState.css ] );
+
+		var q = tokenSearch.trim().toLowerCase();
+
+		return el(
+			'div',
+			{ className: 'uf-lex-pane' },
+			el(
+				'div',
+				{ className: 'uf-tok-toolbar' },
+				el(
+					'div',
+					{ className: 'uf-tok-toolbar__icons' },
+					el(
+						'button',
+						{
+							type: 'button',
+							className: 'uf-tok-icon-btn',
+							title: allCollapsed ? 'Expand all' : 'Collapse all',
+							onClick: function () {
+								var next = Object.assign( {}, collapsedGroups );
+								visibleGroups.forEach( function ( g ) {
+									next[ g.id ] = ! allCollapsed;
+								} );
+								setCollapsedGroups( next );
+							},
+						},
+						el(
+							'svg',
+							{ width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2 },
+							el( 'polyline', { points: allCollapsed ? '6 9 12 15 18 9' : '18 15 12 9 6 15' } )
+						)
+					),
+					el(
+						'button',
+						{
+							type: 'button',
+							className: 'uf-tok-icon-btn' + ( searchOpen ? ' is-active' : '' ),
+							title: 'Search tokens',
+							onClick: function () {
+								var next = ! searchOpen;
+								setSearchOpen( next );
+								if ( ! next ) setTokenSearch( '' );
+							},
+						},
+						el(
+							'svg',
+							{ width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2 },
+							el( 'circle', { cx: 11, cy: 11, r: 8 } ),
+							el( 'line', { x1: 21, y1: 21, x2: 16.65, y2: 16.65 } )
+						)
+					),
+					el(
+						'button',
+						{
+							type: 'button',
+							className: 'uf-tok-icon-btn' + ( rawMode ? ' is-active' : '' ),
+							title: 'Toggle CSS :root preview',
+							onClick: function () { setRawMode( ! rawMode ); },
+						},
+						el( 'span', { style: { fontFamily: 'monospace', fontSize: '12px', fontWeight: 700 } }, '{}' )
+					)
+				),
+				el(
+					'div',
+					{ className: 'uf-tok-filter-pills' },
+					[ 'all', 'colors', 'values' ].map( function ( mode ) {
+						var lbl = mode.charAt( 0 ).toUpperCase() + mode.slice( 1 );
+						return el(
+							'button',
+							{
+								type: 'button',
+								key: mode,
+								className: tokenFilter === mode ? 'is-active' : '',
+								onClick: function () {
+									setTokenFilter( mode );
+									setRawMode( false );
+								},
+							},
+							lbl
+						);
+					} )
+				)
+			),
+			searchOpen && el(
+				'div',
+				{ className: 'uf-tok-search-box' },
+				el( 'input', {
+					type: 'text',
+					placeholder: 'Filter tokens...',
+					value: tokenSearch,
+					autoFocus: true,
+					onChange: function ( e ) { setTokenSearch( e.target.value ); },
+				} )
+			),
+			el(
+				'div',
+				{ className: 'uf-lex-cta-row' },
+				el(
+					'button',
+					{
+						type: 'button',
+						className: 'uf-lex-pill-primary',
+						onClick: function () {
+							setRawMode( false );
+							setAddingToken( ! addingToken );
+						},
+					},
+					'New token'
+				),
+				el(
+					'span',
+					{ className: 'uf-lex-save-badge' + ( saveState === 'saving' ? ' is-saving' : '' ) },
+					saveState === 'saving' ? 'Saving...' : 'Saved'
+				)
+			),
+			addingToken && el(
+				'div',
+				{ className: 'uf-tok-item is-open', style: { marginBottom: '12px' } },
+				el(
+					'div',
+					{ className: 'uf-tok-drawer', style: { borderTop: 0 } },
+					el(
+						'div',
+						null,
+						el( 'label', null, 'Group' ),
+						el(
+							'select',
+							{
+								value: newGroup,
+								onChange: function ( e ) { setNewGroup( e.target.value ); },
+							},
+							el( 'option', { value: 'colors' }, 'Colors' ),
+							el( 'option', { value: 'typography' }, 'Typography' ),
+							el( 'option', { value: 'spacing' }, 'Spacing & Radius' )
+						)
+					),
+					el(
+						'div',
+						null,
+						el( 'label', null, 'Token Name' ),
+						el( 'input', {
+							type: 'text',
+							placeholder: '--brand-primary',
+							value: newName,
+							onChange: function ( e ) { setNewName( e.target.value ); },
+						} )
+					),
+					el(
+						'div',
+						null,
+						el( 'label', null, 'Value' ),
+						el( 'input', {
+							type: 'text',
+							placeholder: '#3858e9 or 1.5rem',
+							value: newVal,
+							onChange: function ( e ) { setNewVal( e.target.value ); },
+						} )
+					),
+					el(
+						'div',
+						{ className: 'uf-tok-drawer__foot' },
+						el(
+							'button',
+							{
+								type: 'button',
+								className: 'components-button is-primary is-small',
+								onClick: handleAddConfirm,
+							},
+							'Add Token'
+						),
+						el(
+							'button',
+							{
+								type: 'button',
+								className: 'uf-tok-copy-btn',
+								onClick: function () { setAddingToken( false ); },
+							},
+							'Cancel'
+						)
+					)
+				)
+			),
+			rawMode ? el(
+				'div',
+				{ className: 'uf-tok-raw-box' },
+				el( 'textarea', { readOnly: true, value: rootPreview } )
+			) : visibleGroups.map( function ( grp ) {
+				var map = storeState.tokens[ grp.id ] || {};
+				var keys = Object.keys( map ).filter( function ( k ) {
+					if ( ! q ) return true;
+					return k.toLowerCase().indexOf( q ) !== -1 || String( map[ k ] ).toLowerCase().indexOf( q ) !== -1;
+				} );
+				var isCollapsed = !!collapsedGroups[ grp.id ];
+
+				return el(
+					'div',
+					{ key: grp.id, className: 'uf-tok-group' + ( isCollapsed ? ' is-collapsed' : '' ) },
+					el(
+						'button',
+						{
+							type: 'button',
+							className: 'uf-tok-group__toggle',
+							onClick: function () {
+								var next = Object.assign( {}, collapsedGroups );
+								next[ grp.id ] = ! isCollapsed;
+								setCollapsedGroups( next );
+							},
+						},
+						el(
+							'span',
+							{ className: 'uf-tok-group__title' },
+							el(
+								'svg',
+								{ width: 12, height: 12, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.5 },
+								el( 'polyline', { points: '6 9 12 15 18 9' } )
+							),
+							grp.label
+						)
+					),
+					! isCollapsed && el(
+						'div',
+						{ className: 'uf-tok-list' },
+						keys.length === 0
+							? el( 'p', { className: 'uf-lex-empty' }, 'No tokens.' )
+							: keys.map( function ( k ) {
+								var val = map[ k ];
+								var uid = grp.id + ':' + k;
+								var isOpen = expandedUid === uid;
+								var displayName = k.replace( /^--/, '' );
+								var parsedUnit = ! grp.isColor ? parseNumericUnit( val ) : null;
+								var hexVal = /^#[0-9a-fA-F]{6}$/.test( val ) ? val : '#2563eb';
+
+								return el(
+									'div',
+									{ key: k, className: 'uf-tok-item' + ( isOpen ? ' is-open' : '' ) },
+									el(
+										'div',
+										{
+											className: 'uf-tok-row',
+											onClick: function () {
+												setExpandedUid( isOpen ? '' : uid );
+											},
+										},
+										el( 'span', { className: 'uf-tok-name' }, displayName ),
+										el(
+											'span',
+											{ className: 'uf-tok-right' },
+											grp.isColor ? el(
+												'span',
+												{
+													className: 'uf-tok-swatch-wrap',
+													style: { background: val },
+													title: val,
+													onClick: function ( ev ) { ev.stopPropagation(); },
+												},
+												el( 'input', {
+													type: 'color',
+													value: hexVal,
+													onChange: function ( e ) {
+														updateTokenValue( grp.id, k, e.target.value );
+													},
+												} )
+											) : parsedUnit ? el(
+												'span',
+												{
+													className: 'uf-tok-unit-pill',
+													onClick: function ( ev ) { ev.stopPropagation(); },
+												},
+												el( 'input', {
+													type: 'text',
+													value: parsedUnit.num,
+													onChange: function ( e ) {
+														var n = e.target.value.trim();
+														if ( n ) updateTokenValue( grp.id, k, n + parsedUnit.unit );
+													},
+												} ),
+												el( 'span', null, parsedUnit.unit )
+											) : el(
+												'span',
+												{ className: 'uf-tok-preview-text', title: val },
+												val
+											)
+										)
+									),
+									isOpen && el(
+										'div',
+										{ className: 'uf-tok-drawer' },
+										el(
+											'div',
+											null,
+											el( 'label', null, 'CSS Variable' ),
+											el( 'input', {
+												type: 'text',
+												defaultValue: k,
+												onBlur: function ( e ) { renameTokenKey( grp.id, k, e.target.value ); },
+											} )
+										),
+										el(
+											'div',
+											null,
+											el( 'label', null, 'Value' ),
+											el( 'input', {
+												type: 'text',
+												value: val,
+												onChange: function ( e ) { updateTokenValue( grp.id, k, e.target.value ); },
+											} )
+										),
+										el(
+											'div',
+											{ className: 'uf-tok-drawer__foot' },
+											el(
+												'button',
+												{
+													type: 'button',
+													className: 'uf-tok-copy-btn',
+													onClick: function () {
+														var cleanVar = k.indexOf( '--' ) === 0 ? k : '--' + k;
+														var refText = 'var(' + cleanVar + ')';
+														if ( navigator.clipboard ) navigator.clipboard.writeText( refText );
+														flash( 'Copied ' + refText );
+													},
+												},
+												'Copy var()'
+											),
+											el(
+												'button',
+												{
+													type: 'button',
+													className: 'uf-tok-del-link',
+													onClick: function () { deleteToken( grp.id, k ); },
+												},
+												'Delete'
+											)
+										)
+									)
+								);
+							} )
+					)
+				);
+			} )
+		);
+	}
+
 	var PluginSidebar = ( wp.editor && wp.editor.PluginSidebar ) || ( wp.editPost && wp.editPost.PluginSidebar );
 	if ( wp.plugins && wp.plugins.registerPlugin && PluginSidebar ) {
 		var brandIcon = el(
@@ -581,25 +2985,21 @@
 			)
 		);
 
-		function FoundrySidebarApp() {
-			var _tab = useState( 'nuance' );
-			var activeTab = _tab[ 0 ];
-			var setActiveTab = _tab[ 1 ];
-
-			var _editorMode = useState( 'visual' );
-			var editorMode = _editorMode[ 0 ];
-			var setEditorMode = _editorMode[ 1 ];
-
-			var _editing = useState( null );
-			var editing = _editing[ 0 ];
-			var setEditing = _editing[ 1 ];
-
+		function LexiconSidebarApp() {
 			var _notice = useState( '' );
 			var notice = _notice[ 0 ];
 			var setNotice = _notice[ 1 ];
 
 			var _tick = useState( 0 );
 			var setTick = _tick[ 1 ];
+
+			// Re-render when block selection changes too so "+ Apply" / "<- Block" stays accurate.
+			var selectedClientId = ( wp.data && wp.data.useSelect )
+				? wp.data.useSelect( function ( select ) {
+					var be = select( 'core/block-editor' );
+					return be && be.getSelectedBlockClientId ? be.getSelectedBlockClientId() : null;
+				}, [] )
+				: null;
 
 			useEffect( function () {
 				return subscribe( function () {
@@ -612,396 +3012,85 @@
 				setTimeout( function () { setNotice( '' ); }, 2200 );
 			}
 
-			function insertComponent( comp ) {
-				if ( ! wp.blocks || ! wp.blocks.parse || ! wp.data ) return;
-				var parsed = wp.blocks.parse( comp.blocks || '' );
-				if ( parsed && parsed.length ) {
-					wp.data.dispatch( 'core/block-editor' ).insertBlocks( parsed );
-					flash( 'Inserted ' + comp.label );
-				}
-			}
-
-			function applyClassToSelected( clsName ) {
-				if ( ! wp.data ) return;
-				var sel = wp.data.select( 'core/block-editor' ).getSelectedBlock();
-				if ( ! sel ) {
-					flash( 'Select a block first.' );
-					return;
-				}
-				var existing = parseClasses( sel.attributes && sel.attributes.className );
-				if ( existing.indexOf( clsName ) === -1 ) {
-					existing.push( clsName );
-					wp.data.dispatch( 'core/block-editor' ).updateBlockAttributes( sel.clientId, {
-						className: existing.join( ' ' ),
-					} );
-					flash( 'Applied .' + clsName );
-				}
-			}
-
-			function extractFromSelectedBlock() {
-				if ( ! wp.data || ! editing ) return;
-				var sel = wp.data.select( 'core/block-editor' ).getSelectedBlock();
-				if ( ! sel ) {
-					flash( 'Select a block first.' );
-					return;
-				}
-				var extracted = extractInlineStylesToCss( sel.attributes );
-				if ( ! extracted ) {
-					flash( 'No inline GB styles found on selected block.' );
-					return;
-				}
-				var mergedCss = editing.css ? ( editing.css + '\n' + extracted ) : extracted;
-				setEditing( Object.assign( {}, editing, { css: mergedCss } ) );
-				// Clear inline styles on the block so Lexicon stays the single source of truth.
-				wp.data.dispatch( 'core/block-editor' ).updateBlockAttributes( sel.clientId, { styles: {} } );
-				flash( 'Extracted inline styles (click Save Style).' );
-			}
-
-			function saveStyle() {
-				if ( ! editing || ! editing.selector ) {
-					flash( 'Selector is required.' );
-					return;
-				}
-				apiPost( config.saveStyleUrl, {
-					action: 'upsert',
-					selector: editing.selector,
-					name: editing.name || editing.selector.replace( /^\.+/, '' ),
-					label: editing.label || editing.selector,
-					category: editing.category || 'General',
-					css: editing.css || '',
-					description: editing.description || '',
-				} ).then( function ( res ) {
-					if ( res && res.success ) {
-						storeState.classes = res.classes || storeState.classes;
-						storeState.css = res.css || storeState.css;
-						injectLiveCss( storeState.css );
-						notify();
-						setEditing( null );
-						flash( 'Style saved & live-previewed!' );
-					} else {
-						flash( 'Could not save style.' );
-					}
-				} );
-			}
-
-			function saveColors() {
-				apiPost( config.saveTokensUrl, { colors: storeState.tokens.colors } ).then( function ( res ) {
-					if ( res && res.success ) {
-						storeState.css = res.css || storeState.css;
-						injectLiveCss( storeState.css );
-						notify();
-						flash( 'Tokens saved & updated!' );
-					}
-				} );
-			}
-
-			var colorKeys = Object.keys( storeState.tokens.colors );
-			var allTokenKeys = []
-				.concat( Object.keys( storeState.tokens.colors ) )
-				.concat( Object.keys( storeState.tokens.typography ) )
-				.concat( Object.keys( storeState.tokens.spacing ) );
+			var activeTab = storeState.activeTab || 'styles';
+			var editingEntry = storeState.editingSelector
+				? ( findEntryBySelector( storeState.editingSelector ) || {
+					selector: storeState.editingSelector,
+					name: sanitizeClassToken( storeState.editingSelector ),
+					label: sanitizeClassToken( storeState.editingSelector ),
+					category: 'General',
+					source: 'lexicon',
+					data: {},
+					css: '',
+				} )
+				: null;
 
 			return el(
 				PluginSidebar,
-				{ name: 'utilfoge-foundry-sidebar', title: 'Foundry', icon: brandIcon },
+				{
+					name: SIDEBAR_PLUGIN_NAME,
+					title: 'Lexicon',
+					icon: brandIcon,
+					className: 'utilfoge-lexicon-sidebar',
+				},
 				el(
 					'div',
-					{ className: 'utilfoge-sidebar-tabs' },
+					{ className: 'utilfoge-sidebar-tabs', 'data-selected-block': selectedClientId || '' },
 					el(
 						'button',
 						{
 							type: 'button',
-							className: 'utilfoge-sidebar-tab' + ( activeTab === 'nuance' ? ' is-active' : '' ),
-							onClick: function () { setActiveTab( 'nuance' ); },
+							className: 'utilfoge-sidebar-tab' + ( activeTab === 'styles' ? ' is-active' : '' ),
+							onClick: function () {
+								storeState.activeTab = 'styles';
+								notify();
+							},
 						},
-						'Nuance'
+						'Global Styles'
 					),
 					el(
 						'button',
 						{
 							type: 'button',
-							className: 'utilfoge-sidebar-tab' + ( activeTab === 'lexicon' ? ' is-active' : '' ),
-							onClick: function () { setActiveTab( 'lexicon' ); },
+							className: 'utilfoge-sidebar-tab' + ( activeTab === 'tokens' ? ' is-active' : '' ),
+							onClick: function () {
+								storeState.activeTab = 'tokens';
+								notify();
+							},
 						},
-						'Lexicon'
+						'Design Tokens'
 					)
 				),
 				notice && el( 'div', { className: 'utilfoge-sidebar-toast' }, notice ),
-
-				activeTab === 'nuance' && el(
-					Fragment,
-					null,
-					el(
-						PanelBody,
-						{ title: 'Style Guide Tokens', initialOpen: true },
-						colorKeys.length === 0
-							? el( 'p', { style: { fontSize: '12px', color: '#646970' } }, 'No color tokens defined.' )
-							: el(
-								'div',
-								{ className: 'utilfoge-sidebar-swatches' },
-								colorKeys.map( function ( k ) {
-									return el(
-										'button',
-										{
-											type: 'button',
-											key: k,
-											className: 'utilfoge-sidebar-swatch',
-											title: 'Copy var(' + k + ')',
-											onClick: function () {
-												if ( navigator.clipboard ) navigator.clipboard.writeText( 'var(' + k + ')' );
-												flash( 'Copied var(' + k + ')' );
-											},
-										},
-										el( 'div', { className: 'utilfoge-sidebar-swatch__color', style: { background: storeState.tokens.colors[ k ] } } ),
-										el( 'div', null, k.replace( /^--/, '' ) )
-									);
-								} )
-							)
-					),
-					el(
-						PanelBody,
-						{ title: 'Blocks Elements', initialOpen: true },
-						componentsList.length === 0
-							? el(
-								'div',
-								null,
-								el( 'p', { style: { fontSize: '12px', color: '#646970', marginTop: 0 } }, 'No unsynced Blocks Elements yet.' ),
-								el(
-									Button,
-									{ variant: 'primary', isSmall: true, href: config.addElementUrl, target: '_blank' },
-									'+ Add Blocks Elements'
-								)
-							)
-							: componentsList.map( function ( comp ) {
-								return el(
-									'div',
-									{ key: comp.slug, className: 'utilfoge-sidebar-item' },
-									el(
-										'div',
-										null,
-										el( 'strong', null, comp.label ),
-										el( 'span', { className: 'utilfoge-sidebar-meta' }, comp.category )
-									),
-									el(
-										Button,
-										{ variant: 'secondary', isSmall: true, onClick: function () { insertComponent( comp ); } },
-										'Insert'
-									)
-								);
-							} ),
-						el( 'p', { style: { marginTop: '10px', marginBottom: 0 } },
-							el( Button, { variant: 'link', isSmall: true, href: config.nuanceUrl, target: '_blank' }, 'Open Nuance Workbench' )
-						)
-					),
-					el(
-						PanelBody,
-						{ title: 'Theme Templates', initialOpen: false },
-						themeTemplates.map( function ( tpl ) {
-							return el(
-								'div',
-								{ key: tpl.slug, className: 'utilfoge-sidebar-item' },
-								el(
-									'div',
-									null,
-									el( 'strong', null, tpl.label ),
-									el( 'code', { style: { display: 'block', fontSize: '10px' } }, tpl.hook )
-								)
-							);
+				activeTab === 'tokens'
+					? el( DesignTokensView, { flash: flash } )
+					: ( editingEntry
+						? el( GlobalStyleBuilderView, {
+							key: editingEntry.selector,
+							entry: editingEntry,
+							flash: flash,
+							onBackToList: function () {
+								storeState.editingSelector = '';
+								notify();
+							},
+							onDeleted: function () {
+								storeState.editingSelector = '';
+								notify();
+							},
 						} )
-					)
-				),
-
-				activeTab === 'lexicon' && el(
-					Fragment,
-					null,
-					editing ? el(
-						PanelBody,
-						{ title: 'Edit: ' + ( editing.selector || 'New Class' ), initialOpen: true },
-						el( TextControl, {
-							label: 'Selector',
-							value: editing.selector,
-							placeholder: '.wpids-custom-card',
-							onChange: function ( v ) { setEditing( Object.assign( {}, editing, { selector: v } ) ); },
-						} ),
-						el(
-							'div',
-							{ className: 'utilfoge-sidebar-subtabs' },
-							el(
-								'button',
-								{
-									type: 'button',
-									className: editorMode === 'visual' ? 'is-active' : '',
-									onClick: function () { setEditorMode( 'visual' ); },
-								},
-								'Visual'
-							),
-							el(
-								'button',
-								{
-									type: 'button',
-									className: editorMode === 'css' ? 'is-active' : '',
-									onClick: function () { setEditorMode( 'css' ); },
-								},
-								'CSS Mode'
-							)
-						),
-						editorMode === 'visual' ? el(
-							'div',
-							{ className: 'utilfoge-visual-controls' },
-							el( TextControl, {
-								label: 'Color',
-								placeholder: 'var(--contrast)',
-								onChange: function ( v ) { setEditing( Object.assign( {}, editing, { css: appendCssDecl( editing.css, 'color', v ) } ) ); },
-							} ),
-							el( TextControl, {
-								label: 'Background',
-								placeholder: 'var(--base-3)',
-								onChange: function ( v ) { setEditing( Object.assign( {}, editing, { css: appendCssDecl( editing.css, 'background', v ) } ) ); },
-							} ),
-							el( TextControl, {
-								label: 'Padding',
-								placeholder: '1.5rem',
-								onChange: function ( v ) { setEditing( Object.assign( {}, editing, { css: appendCssDecl( editing.css, 'padding', v ) } ) ); },
-							} ),
-							el( TextControl, {
-								label: 'Border Radius',
-								placeholder: 'var(--radius-md)',
-								onChange: function ( v ) { setEditing( Object.assign( {}, editing, { css: appendCssDecl( editing.css, 'border-radius', v ) } ) ); },
-							} ),
-							el( TextControl, {
-								label: 'Display / Gap',
-								placeholder: 'flex / 1rem',
-								onChange: function ( v ) {
-									var parts = v.split( '/' );
-									var nextCss = appendCssDecl( editing.css, 'display', parts[ 0 ] || '' );
-									if ( parts[ 1 ] ) nextCss = appendCssDecl( nextCss, 'gap', parts[ 1 ] );
-									setEditing( Object.assign( {}, editing, { css: nextCss } ) );
-								},
-							} )
-						) : el(
-							Fragment,
-							null,
-							el( TextareaControl, {
-								label: 'CSS Declarations',
-								rows: 6,
-								value: editing.css,
-								placeholder: 'padding: 1.5rem;\nbackground: var(--base-3);',
-								onChange: function ( v ) { setEditing( Object.assign( {}, editing, { css: v } ) ); },
-							} ),
-							allTokenKeys.length > 0 && el(
-								'div',
-								{ className: 'utilfoge-token-chips' },
-								allTokenKeys.slice( 0, 12 ).map( function ( tk ) {
-									return el(
-										'button',
-										{
-											type: 'button',
-											key: tk,
-											onClick: function () {
-												var sep = editing.css ? ' ' : '';
-												setEditing( Object.assign( {}, editing, { css: editing.css + sep + 'var(' + tk + ')' } ) );
-											},
-										},
-										tk
-									);
-								} )
-							)
-						),
-						el(
-							'div',
-							{ style: { display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '10px' } },
-							el( Button, { variant: 'primary', isSmall: true, onClick: saveStyle }, 'Save Style' ),
-							el( Button, { variant: 'secondary', isSmall: true, onClick: extractFromSelectedBlock }, 'Extract Block' ),
-							el( Button, { variant: 'tertiary', isSmall: true, onClick: function () { setEditing( null ); } }, 'Cancel' )
-						)
-					) : el(
-						Fragment,
-						null,
-						el(
-							PanelBody,
-							{ title: 'Design Tokens', initialOpen: false },
-							colorKeys.map( function ( k ) {
-								return el(
-									'div',
-									{ key: k, className: 'utilfoge-sidebar-token-row' },
-									el( 'code', null, k ),
-									el( 'input', {
-										type: 'color',
-										value: /^#[0-9a-fA-F]{6}$/.test( storeState.tokens.colors[ k ] ) ? storeState.tokens.colors[ k ] : '#2563eb',
-										onChange: function ( e ) {
-											storeState.tokens.colors[ k ] = e.target.value;
-											notify();
-										},
-									} )
-								);
-							} ),
-							el( 'p', { style: { marginTop: '10px', marginBottom: 0 } },
-								el( Button, { variant: 'primary', isSmall: true, onClick: saveColors }, 'Save Tokens' )
-							)
-						),
-						el(
-							PanelBody,
-							{ title: 'Global Styles', initialOpen: true },
-							el(
-								Button,
-								{
-									variant: 'primary',
-									isSmall: true,
-									style: { marginBottom: '10px' },
-									onClick: function () {
-										setEditorMode( 'css' );
-										setEditing( { selector: '.uf-new-class', name: 'uf-new-class', label: 'New Class', category: 'General', css: '' } );
-									},
-								},
-								'+ New Class'
-							),
-							storeState.classes.length === 0
-								? el( 'p', { style: { fontSize: '12px', color: '#646970' } }, 'No classes saved yet.' )
-								: storeState.classes.map( function ( item ) {
-									return el(
-										'div',
-										{ key: item.name, className: 'utilfoge-sidebar-item' },
-										el(
-											'button',
-											{
-												type: 'button',
-												className: 'utilfoge-sidebar-class-btn',
-												title: 'Apply .' + item.name + ' to selected block',
-												onClick: function () { applyClassToSelected( item.name ); },
-											},
-											el( 'code', null, item.selector || ( '.' + item.name ) )
-										),
-										el(
-											'div',
-											{ style: { display: 'flex', gap: '4px', alignItems: 'center' } },
-											el( 'span', { className: 'utilfoge-lexicon-badge' }, sourceBadge( item.source ) ),
-											el(
-												Button,
-												{
-													variant: 'tertiary',
-													isSmall: true,
-													onClick: function () {
-														setEditorMode( 'css' );
-														setEditing( Object.assign( {}, item ) );
-													},
-												},
-												'Edit'
-											)
-										)
-									);
-								} ),
-							el( 'p', { style: { marginTop: '10px', marginBottom: 0 } },
-								el( Button, { variant: 'link', isSmall: true, href: config.lexiconUrl, target: '_blank' }, 'Manage in Lexicon' )
-							)
-						)
-					)
-				)
+						: el( GlobalStylesListView, {
+							flash: flash,
+							onSelectStyle: function ( selector ) {
+								storeState.editingSelector = selector;
+								notify();
+							},
+						} ) )
 			);
 		}
 
-		wp.plugins.registerPlugin( 'utilfoge-foundry-sidebar', {
+		wp.plugins.registerPlugin( SIDEBAR_PLUGIN_NAME, {
 			icon: brandIcon,
-			render: FoundrySidebarApp,
+			render: LexiconSidebarApp,
 		} );
 	}
 } )( window.wp );

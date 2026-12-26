@@ -612,11 +612,26 @@ class UTILFOGE_Nuance_Module {
 			$css .= ":root {\n" . implode( "\n", $lines ) . "\n}\n";
 		}
 
+		$lex_cfg  = class_exists( 'UTILFOGE_Lexicon_Module' ) ? UTILFOGE_Lexicon_Module::get_config() : array();
+		$lex_sels = array();
+		if ( ! empty( $lex_cfg['classes'] ) && is_array( $lex_cfg['classes'] ) ) {
+			foreach ( $lex_cfg['classes'] as $entry ) {
+				if ( ! empty( $entry['selector'] ) && ! empty( $entry['css'] ) && 'nuance' !== ( $entry['source'] ?? '' ) ) {
+					$lex_sels[ trim( (string) $entry['selector'] ) ] = true;
+				}
+			}
+		}
+
 		if ( ! empty( $cfg['global_styles'] ) && is_array( $cfg['global_styles'] ) ) {
 			foreach ( $cfg['global_styles'] as $selector => $rules ) {
-				$clean_selector = wp_strip_all_tags( $selector );
-				$clean_rules    = wp_strip_all_tags( $rules );
-				if ( '' !== $clean_selector && '' !== $clean_rules ) {
+				$clean_selector = trim( wp_strip_all_tags( (string) $selector ) );
+				$clean_rules    = trim( wp_strip_all_tags( (string) $rules ) );
+				if ( '' === $clean_selector || '' === $clean_rules || isset( $lex_sels[ $clean_selector ] ) ) {
+					continue;
+				}
+				if ( false !== strpos( $clean_rules, '{' ) ) {
+					$css .= $clean_rules . "\n";
+				} else {
 					$css .= $clean_selector . ' { ' . $clean_rules . " }\n";
 				}
 			}

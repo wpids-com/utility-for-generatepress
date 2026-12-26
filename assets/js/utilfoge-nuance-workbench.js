@@ -489,13 +489,17 @@
 			showToast( 'Selector is required.', true );
 			return Promise.resolve();
 		}
+		var prevEntry = findBySelector( state.editing.selector.trim() );
+		var cssChanged = ! prevEntry || ( String( prevEntry.css || '' ).trim() !== String( state.editing.css || '' ).trim() );
 		return apiPost( data.saveStylePath, {
 			action: 'upsert',
 			selector: state.editing.selector.trim(),
 			name: state.editing.name || state.editing.selector.trim().replace( /^\.+/, '' ),
 			label: state.editing.label || state.editing.selector.trim(),
 			category: state.editing.category || 'General',
+			data: cssChanged ? {} : ( state.editing.data || {} ),
 			css: state.editing.css || '',
+			targets: state.editing.targets || [],
 			description: state.editing.description || '',
 		} ).then( function ( res ) {
 			if ( res && res.success ) {
@@ -666,29 +670,9 @@
 			.concat( Object.keys( state.tokens.typography ) )
 			.concat( Object.keys( state.tokens.spacing ) );
 
-		var chips = allTokenKeys.slice( 0, 14 ).map( function ( tk ) {
+		var chips = allTokenKeys.slice( 0, 16 ).map( function ( tk ) {
 			return '<button type="button" data-chip="' + escHtml( tk ) + '">' + escHtml( tk ) + '</button>';
 		} ).join( '' );
-
-		var visualHtml = ''
-			+ '<div class="uf-wb-visual-grid">'
-			+   '<div class="uf-wb-field"><label>Color</label><input type="text" data-cssprop="color" value="' + escHtml( getCssProp( ed.css, 'color' ) ) + '" placeholder="var(--contrast)" /></div>'
-			+   '<div class="uf-wb-field"><label>Background</label><input type="text" data-cssprop="background" value="' + escHtml( getCssProp( ed.css, 'background' ) ) + '" placeholder="var(--base-3)" /></div>'
-			+   '<div class="uf-wb-field"><label>Padding</label><input type="text" data-cssprop="padding" value="' + escHtml( getCssProp( ed.css, 'padding' ) ) + '" placeholder="1.5rem" /></div>'
-			+   '<div class="uf-wb-field"><label>Border Radius</label><input type="text" data-cssprop="border-radius" value="' + escHtml( getCssProp( ed.css, 'border-radius' ) ) + '" placeholder="var(--radius-md)" /></div>'
-			+   '<div class="uf-wb-field"><label>Font Size</label><input type="text" data-cssprop="font-size" value="' + escHtml( getCssProp( ed.css, 'font-size' ) ) + '" placeholder="var(--fs-body)" /></div>'
-			+   '<div class="uf-wb-field"><label>Font Weight</label><input type="text" data-cssprop="font-weight" value="' + escHtml( getCssProp( ed.css, 'font-weight' ) ) + '" placeholder="600" /></div>'
-			+   '<div class="uf-wb-field"><label>Display</label><input type="text" data-cssprop="display" value="' + escHtml( getCssProp( ed.css, 'display' ) ) + '" placeholder="flex" /></div>'
-			+   '<div class="uf-wb-field"><label>Gap</label><input type="text" data-cssprop="gap" value="' + escHtml( getCssProp( ed.css, 'gap' ) ) + '" placeholder="1rem" /></div>'
-			+ '</div>'
-			+ '<div class="uf-wb-field"><label>Border</label><input type="text" data-cssprop="border" value="' + escHtml( getCssProp( ed.css, 'border' ) ) + '" placeholder="1px solid #e5e7eb" /></div>';
-
-		var cssModeHtml = ''
-			+ '<div class="uf-wb-field">'
-			+   '<label>CSS Declarations</label>'
-			+   '<textarea id="uf-wb-ed-css" placeholder="padding: 1.5rem;\nbackground: var(--base-3);">' + escHtml( ed.css ) + '</textarea>'
-			+   '<div class="uf-wb-token-chips">' + chips + '</div>'
-			+ '</div>';
 
 		body.innerHTML = ''
 			+ '<div class="uf-wb-editor-header">'
@@ -700,11 +684,12 @@
 			+   '<div class="uf-wb-field"><label>Label</label><input type="text" id="uf-wb-ed-label" value="' + escHtml( ed.label ) + '" /></div>'
 			+   '<div class="uf-wb-field"><label>Category</label><input type="text" id="uf-wb-ed-cat" value="' + escHtml( ed.category ) + '" /></div>'
 			+ '</div>'
-			+ '<div class="uf-wb-subtabs">'
-			+   '<button type="button" id="uf-wb-mode-visual" class="' + ( state.editorMode === 'visual' ? 'is-active' : '' ) + '">Visual</button>'
-			+   '<button type="button" id="uf-wb-mode-css" class="' + ( state.editorMode === 'css' ? 'is-active' : '' ) + '">CSS Mode</button>'
+			+ '<div class="uf-wb-field">'
+			+   '<label>CSS Mode</label>'
+			+   '<textarea id="uf-wb-ed-css" style="min-height:210px;" placeholder="padding: 1.5rem;\nbackground: var(--base-3);">' + escHtml( ed.css ) + '</textarea>'
+			+   '<div class="uf-wb-token-chips">' + chips + '</div>'
+			+   '<p class="description" style="margin:8px 0 0;font-size:11px;">Full GenerateBlocks visual controls and live CSS Mode sync automatically in the Block Editor Lexicon sidebar.</p>'
 			+ '</div>'
-			+ ( state.editorMode === 'visual' ? visualHtml : cssModeHtml )
 			+ '<div class="uf-wb-editor-actions">'
 			+   '<button type="button" class="components-button is-primary" id="uf-wb-ed-save">Save Style</button>'
 			+   '<button type="button" class="components-button is-secondary" id="uf-wb-ed-delete">Delete</button>'
@@ -715,14 +700,6 @@
 			state.dirtyStyle = false;
 			renderSidebar();
 			updateSaveBtn();
-		} );
-		document.getElementById( 'uf-wb-mode-visual' ).addEventListener( 'click', function () {
-			state.editorMode = 'visual';
-			renderStyleEditor( body );
-		} );
-		document.getElementById( 'uf-wb-mode-css' ).addEventListener( 'click', function () {
-			state.editorMode = 'css';
-			renderStyleEditor( body );
 		} );
 
 		document.getElementById( 'uf-wb-ed-selector' ).addEventListener( 'input', function ( e ) {
@@ -751,16 +728,6 @@
 				updateSaveBtn();
 			} );
 		}
-
-		body.querySelectorAll( '[data-cssprop]' ).forEach( function ( inp ) {
-			inp.addEventListener( 'input', function ( e ) {
-				var prop = inp.getAttribute( 'data-cssprop' );
-				state.editing.css = appendCssDecl( state.editing.css, prop, e.target.value );
-				state.dirtyStyle = true;
-				pushLiveCssToFrames();
-				updateSaveBtn();
-			} );
-		} );
 
 		body.querySelectorAll( '[data-chip]' ).forEach( function ( chip ) {
 			chip.addEventListener( 'click', function () {

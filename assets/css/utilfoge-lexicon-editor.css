@@ -1,4 +1,194 @@
-/* Advanced > Additional CSS Class(es) single Pill picker ordering (React-safe flex order) */
+/* ==========================================================================
+   1. Block Inspector: Native GenerateBlocks v2 Global Styles Bar
+   ========================================================================== */
+.uf-gb-global-bar {
+	padding: 12px 16px 14px;
+	border-bottom: 1px solid #e0e0e0;
+	background: #fff;
+	position: relative;
+}
+
+.uf-gb-global-bar__head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-bottom: 4px;
+}
+
+.uf-gb-global-bar__subhead {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	margin-bottom: 6px;
+}
+
+.uf-gb-global-bar__title {
+	font-size: 11px;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.4px;
+	color: #1e1e1e;
+}
+
+.uf-gb-global-bar__link {
+	border: 0;
+	background: transparent;
+	padding: 0;
+	font-size: 11px;
+	color: var(--wp-admin-theme-color, #3858e9);
+	cursor: pointer;
+}
+
+.uf-gb-global-bar__link:hover {
+	text-decoration: underline;
+}
+
+.uf-gb-global-bar__box {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+	padding: 4px 6px;
+	border: 1px solid #949494;
+	border-radius: 2px;
+	background: #fff;
+	min-height: 34px;
+	box-sizing: border-box;
+}
+
+.uf-gb-global-bar__box:focus-within {
+	border-color: var(--wp-admin-theme-color, #3858e9);
+	box-shadow: 0 0 0 1px var(--wp-admin-theme-color, #3858e9);
+}
+
+.uf-gb-global-pill {
+	display: inline-flex;
+	align-items: center;
+	background: #f3e8ff;
+	border: 1px solid #d8b4fe;
+	color: #6b21a8;
+	border-radius: 999px;
+	font-size: 11px;
+	font-family: SFMono-Regular, Consolas, Liberation Mono, Menlo, monospace;
+	line-height: 1.3;
+	overflow: hidden;
+}
+
+.uf-gb-global-pill__edit {
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	padding: 2px 5px 2px 8px;
+	cursor: pointer;
+}
+
+.uf-gb-global-pill__edit:hover {
+	background: rgba(107, 33, 168, 0.08);
+	text-decoration: underline;
+}
+
+.uf-gb-global-pill__rm {
+	border: 0;
+	background: transparent;
+	color: inherit;
+	padding: 2px 7px 2px 3px;
+	cursor: pointer;
+	font-size: 13px;
+	line-height: 1;
+}
+
+.uf-gb-global-pill__rm:hover {
+	background: rgba(107, 33, 168, 0.14);
+}
+
+.uf-gb-global-bar__input {
+	flex: 1 1 90px;
+	min-width: 80px;
+	border: 0 !important;
+	box-shadow: none !important;
+	outline: none !important;
+	padding: 2px 4px !important;
+	margin: 0 !important;
+	font-size: 12px;
+	background: transparent;
+}
+
+.uf-gb-global-bar__menu {
+	margin-top: 4px;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+	background: #fff;
+	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+	max-height: 210px;
+	overflow-y: auto;
+	z-index: 20;
+	position: relative;
+}
+
+.uf-gb-global-bar__opt,
+.uf-gb-global-bar__create {
+	width: 100%;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+	border: 0;
+	border-bottom: 1px solid #f0f0f1;
+	background: #fff;
+	padding: 7px 10px;
+	text-align: left;
+	font-size: 12px;
+	cursor: pointer;
+}
+
+.uf-gb-global-bar__opt:last-child,
+.uf-gb-global-bar__create:last-child {
+	border-bottom: 0;
+}
+
+.uf-gb-global-bar__opt:hover,
+.uf-gb-global-bar__create:hover {
+	background: #f0f6fc;
+}
+
+.uf-gb-global-bar__create {
+	color: var(--wp-admin-theme-color, #3858e9);
+	font-weight: 500;
+}
+
+.uf-gb-global-bar__create.is-promote {
+	background: #faf5ff;
+	color: #6b21a8;
+}
+
+.uf-gb-global-bar__create.is-promote:hover {
+	background: #f3e8ff;
+}
+
+.uf-gb-global-bar__opt code,
+.uf-gb-global-bar__create code {
+	background: transparent;
+	padding: 0;
+	font-size: 11px;
+	color: inherit;
+}
+
+.uf-gb-global-bar__cat,
+.uf-gb-global-bar__hint {
+	font-size: 10px;
+	color: #6b7280;
+	background: #f3f4f6;
+	border-radius: 3px;
+	padding: 1px 5px;
+	margin-left: auto;
+	font-weight: 400;
+}
+
+/* ==========================================================================
+   2. Advanced > Additional CSS Class(es) & Custom Attributes
+   ========================================================================== */
 .utilfoge-adv-reordered {
 	display: flex !important;
 	flex-direction: column !important;
@@ -48,8 +238,8 @@
 }
 
 .utilfoge-lexicon-pillbox:focus-within {
-	border-color: var(--wp-admin-theme-color, #007cba);
-	box-shadow: 0 0 0 1px var(--wp-admin-theme-color, #007cba);
+	border-color: var(--wp-admin-theme-color, #3858e9);
+	box-shadow: 0 0 0 1px var(--wp-admin-theme-color, #3858e9);
 }
 
 .utilfoge-lexicon-pill {
@@ -66,30 +256,10 @@
 	line-height: 1.4;
 }
 
-.utilfoge-lexicon-pill.is-warn {
-	background: #fcf9f1;
-	border-color: #dba617;
-	color: #9a6700;
-}
-
-.utilfoge-pill-warn-dot {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 13px;
-	height: 13px;
-	border-radius: 999px;
-	background: #dba617;
-	color: #fff;
-	font-size: 9px;
-	font-weight: 700;
-}
-
-.utilfoge-override-note {
-	font-size: 11px;
-	color: #9a6700;
-	margin: 6px 0 0;
-	line-height: 1.4;
+.utilfoge-lexicon-pill.is-global {
+	background: #f3e8ff;
+	border-color: #d8b4fe;
+	color: #6b21a8;
 }
 
 .utilfoge-lexicon-pill button {
@@ -183,52 +353,34 @@
 	margin-bottom: 0;
 }
 
-/* Dual-Tab Sidebar */
+/* ==========================================================================
+   3. Lexicon PluginSidebar: [Global Styles] | [Design Tokens]
+   ========================================================================== */
 .utilfoge-sidebar-tabs {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
-	border-bottom: 1px solid #e2e4e7;
-	background: #f6f7f7;
+	border-bottom: 1px solid #e0e0e0;
+	background: #fff;
 }
 
 .utilfoge-sidebar-tab {
 	border: 0;
 	border-bottom: 2px solid transparent;
 	background: transparent;
-	padding: 10px 8px;
+	padding: 11px 8px;
 	font-size: 12px;
 	font-weight: 500;
 	color: #50575e;
 	cursor: pointer;
 }
 
+.utilfoge-sidebar-tab:hover {
+	color: #1e1e1e;
+}
+
 .utilfoge-sidebar-tab.is-active {
-	background: #fff;
-	color: var(--wp-admin-theme-color, #007cba);
-	border-bottom-color: var(--wp-admin-theme-color, #007cba);
-	font-weight: 600;
-}
-
-.utilfoge-sidebar-subtabs {
-	display: grid;
-	grid-template-columns: 1fr 1fr;
-	gap: 4px;
-	margin-bottom: 10px;
-}
-
-.utilfoge-sidebar-subtabs button {
-	border: 1px solid #dcdcde;
-	background: #f6f7f7;
-	padding: 5px 8px;
-	font-size: 11px;
-	cursor: pointer;
-	border-radius: 2px;
-}
-
-.utilfoge-sidebar-subtabs button.is-active {
-	background: #f0f6fc;
-	border-color: var(--wp-admin-theme-color, #007cba);
-	color: var(--wp-admin-theme-color, #007cba);
+	color: #1e1e1e;
+	border-bottom-color: var(--wp-admin-theme-color, #3858e9);
 	font-weight: 600;
 }
 
@@ -239,92 +391,865 @@
 	border: 1px solid #b8e6bf;
 	color: #116329;
 	font-size: 11px;
-	border-radius: 2px;
+	border-radius: 4px;
 }
 
-.utilfoge-sidebar-swatches {
+.uf-lex-pane {
+	padding: 12px 14px 20px;
+}
+
+.uf-lex-search-row {
 	display: grid;
-	grid-template-columns: repeat(3, 1fr);
+	grid-template-columns: 1fr 88px;
 	gap: 6px;
+	margin-bottom: 10px;
 }
 
-.utilfoge-sidebar-swatch {
+.uf-lex-search-row input,
+.uf-lex-search-row select {
+	height: 32px;
 	border: 1px solid #dcdcde;
-	border-radius: 2px;
-	padding: 4px;
+	border-radius: 6px;
+	padding: 0 8px;
+	font-size: 12px;
 	background: #fff;
-	text-align: center;
-	font-size: 9px;
-	font-family: SFMono-Regular, Consolas, Liberation Mono, Menlo, monospace;
+	box-sizing: border-box;
+	width: 100%;
+}
+
+.uf-lex-cta-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-bottom: 12px;
+}
+
+.uf-lex-pill-primary {
+	border: 0;
+	background: var(--wp-admin-theme-color, #3858e9);
+	color: #fff;
+	font-size: 12px;
+	font-weight: 600;
+	padding: 6px 14px;
+	border-radius: 999px;
+	cursor: pointer;
+	line-height: 1.4;
+}
+
+.uf-lex-pill-primary:hover {
+	filter: brightness(0.93);
+}
+
+.uf-lex-count-label {
+	font-size: 11px;
+	color: #6b7280;
+}
+
+.uf-lex-check-row {
+	display: flex !important;
+	align-items: center;
+	gap: 6px;
+	font-size: 11px !important;
+	text-transform: none !important;
+	font-weight: 500 !important;
+	color: #374151 !important;
 	cursor: pointer;
 }
 
-.utilfoge-sidebar-swatch:hover {
-	border-color: var(--wp-admin-theme-color, #007cba);
-}
-
-.utilfoge-sidebar-swatch__color {
-	height: 22px;
-	border-radius: 2px;
-	margin-bottom: 3px;
-	border: 1px solid rgba(0, 0, 0, 0.08);
-}
-
-.utilfoge-sidebar-item {
+.uf-lex-style-list {
 	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.uf-lex-style-row {
+	display: flex;
+	align-items: center;
 	justify-content: space-between;
+	gap: 6px;
+	padding: 5px 6px;
+	border-radius: 6px;
+}
+
+.uf-lex-style-row:hover {
+	background: #f6f7f7;
+}
+
+.uf-lex-style-row.is-applied {
+	background: #faf5ff;
+}
+
+.uf-lex-style-row__main {
+	display: inline-flex;
 	align-items: center;
 	gap: 8px;
-	padding: 6px 0;
-	border-bottom: 1px solid #f0f0f1;
-	font-size: 12px;
-}
-
-.utilfoge-sidebar-meta {
-	display: block;
-	font-size: 10px;
-	color: #646970;
-}
-
-.utilfoge-sidebar-class-btn {
 	border: 0;
 	background: transparent;
-	padding: 0;
+	padding: 2px 0;
+	cursor: pointer;
+	text-align: left;
+	min-width: 0;
+	flex: 1;
+}
+
+.uf-lex-dot-icon {
+	width: 20px;
+	height: 20px;
+	border-radius: 5px;
+	background: #f3f4f6;
+	color: #4b5563;
+	font-family: SFMono-Regular, Consolas, Liberation Mono, Menlo, monospace;
+	font-size: 11px;
+	font-weight: 700;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+}
+
+.uf-lex-style-row.is-applied .uf-lex-dot-icon {
+	background: #f3e8ff;
+	color: #6b21a8;
+}
+
+.uf-lex-style-row__name {
+	font-size: 12px;
+	font-family: SFMono-Regular, Consolas, Liberation Mono, Menlo, monospace;
+	color: #1f2937;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.uf-lex-style-row__main:hover .uf-lex-style-row__name {
+	color: var(--wp-admin-theme-color, #3858e9);
+}
+
+.uf-lex-style-row__actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	flex-shrink: 0;
+}
+
+.uf-lex-apply-chip {
+	border: 1px solid #d1d5db;
+	background: #fff;
+	color: #374151;
+	border-radius: 999px;
+	font-size: 10px;
+	font-weight: 600;
+	padding: 2px 7px;
+	cursor: pointer;
+}
+
+.uf-lex-apply-chip:hover {
+	border-color: var(--wp-admin-theme-color, #3858e9);
+	color: var(--wp-admin-theme-color, #3858e9);
+}
+
+.uf-lex-apply-chip.is-on {
+	background: #f3e8ff;
+	border-color: #d8b4fe;
+	color: #6b21a8;
+}
+
+.uf-lex-cat-tag {
+	font-size: 10px;
+	color: #6b7280;
+	background: #f3f4f6;
+	border-radius: 4px;
+	padding: 2px 5px;
+}
+
+.uf-lex-empty {
+	font-size: 12px;
+	color: #6b7280;
+	margin: 6px 0;
+}
+
+/* GlobalStyleBuilderView wrapper around GenerateBlocks v2 <StylesBuilder> */
+.uf-lex-builder-wrap {
+	display: flex;
+	flex-direction: column;
+}
+
+.uf-lex-builder-nav {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+	padding: 8px 12px;
+	background: #f9fafb;
+	border-bottom: 1px solid #e5e7eb;
+}
+
+.uf-lex-builder-nav__left,
+.uf-lex-builder-nav__right {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.uf-lex-nav-btn {
+	border: 1px solid #d1d5db;
+	background: #fff;
+	color: #1f2937;
+	border-radius: 5px;
+	padding: 3px 8px;
+	font-size: 11px;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.uf-lex-nav-btn:hover {
+	border-color: var(--wp-admin-theme-color, #3858e9);
+	color: var(--wp-admin-theme-color, #3858e9);
+}
+
+.uf-lex-nav-btn.is-subtle {
+	background: transparent;
+	border-color: transparent;
+	color: #4b5563;
+	font-weight: 500;
+}
+
+.uf-lex-nav-btn.is-subtle:hover {
+	background: #fff;
+	border-color: #d1d5db;
+	color: #111827;
+}
+
+.uf-lex-save-badge {
+	font-size: 10px;
+	font-weight: 600;
+	color: #116329;
+	background: #edfaef;
+	border: 1px solid #b8e6bf;
+	border-radius: 999px;
+	padding: 2px 7px;
+}
+
+.uf-lex-save-badge.is-saving {
+	color: #9a6700;
+	background: #fcf9f1;
+	border-color: #f0d58c;
+}
+
+.uf-lex-icon-btn {
+	width: 24px;
+	height: 24px;
+	border: 1px solid transparent;
+	background: transparent;
+	border-radius: 4px;
+	font-size: 14px;
+	font-weight: 700;
+	color: #4b5563;
+	cursor: pointer;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.uf-lex-icon-btn:hover,
+.uf-lex-icon-btn.is-active {
+	background: #fff;
+	border-color: #d1d5db;
+	color: #111827;
+}
+
+.uf-lex-meta-drawer {
+	padding: 10px 12px;
+	background: #f9fafb;
+	border-bottom: 1px solid #e5e7eb;
+	display: grid;
+	gap: 8px;
+}
+
+.uf-lex-meta-grid {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 8px;
+}
+
+.uf-lex-meta-grid label {
+	display: block;
+	font-size: 10px;
+	font-weight: 600;
+	text-transform: uppercase;
+	color: #6b7280;
+	margin-bottom: 3px;
+}
+
+.uf-lex-meta-grid input {
+	width: 100%;
+	height: 28px;
+	padding: 0 7px;
+	border: 1px solid #d1d5db;
+	border-radius: 4px;
+	font-size: 12px;
+	background: #fff;
+	box-sizing: border-box;
+}
+
+.uf-lex-meta-foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.uf-lex-fallback-css {
+	padding: 12px;
+}
+
+.uf-lex-fallback-css label {
+	display: block;
+	font-size: 11px;
+	font-weight: 600;
+	margin-bottom: 6px;
+}
+
+.uf-lex-fallback-css textarea {
+	width: 100%;
+	font-family: SFMono-Regular, Consolas, Liberation Mono, Menlo, monospace;
+	font-size: 12px;
+	padding: 8px;
+	border: 1px solid #d1d5db;
+	border-radius: 4px;
+	box-sizing: border-box;
+}
+
+/* ==========================================================================
+   4. Clean Minimal Design Tokens UI (Shared with Nuance Workbench)
+   ========================================================================== */
+.uf-tok-toolbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+	padding-bottom: 10px;
+	margin-bottom: 12px;
+	border-bottom: 1px solid #f0f0f1;
+}
+
+.uf-tok-toolbar__icons {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+}
+
+.uf-tok-icon-btn {
+	width: 28px;
+	height: 28px;
+	border: 0;
+	background: transparent;
+	color: #50575e;
+	border-radius: 6px;
+	cursor: pointer;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.uf-tok-icon-btn:hover,
+.uf-tok-icon-btn.is-active {
+	background: #f3f4f6;
+	color: #1d2327;
+}
+
+.uf-tok-filter-pills {
+	display: inline-flex;
+	align-items: center;
+	background: #f3f4f6;
+	border-radius: 999px;
+	padding: 2px;
+	gap: 2px;
+}
+
+.uf-tok-filter-pills button {
+	border: 0;
+	background: transparent;
+	color: #50575e;
+	font-size: 11px;
+	font-weight: 500;
+	padding: 3px 8px;
+	border-radius: 999px;
+	cursor: pointer;
+}
+
+.uf-tok-filter-pills button.is-active {
+	background: #fff;
+	color: #1d2327;
+	font-weight: 600;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.uf-tok-search-box {
+	margin-bottom: 10px;
+}
+
+.uf-tok-search-box input {
+	width: 100%;
+	height: 30px;
+	padding: 0 9px;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+	font-size: 12px;
+	box-sizing: border-box;
+}
+
+.uf-tok-group {
+	margin-bottom: 12px;
+}
+
+.uf-tok-group__toggle {
+	width: 100%;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 5px 2px;
+	border: 0;
+	background: transparent;
 	cursor: pointer;
 	text-align: left;
 }
 
-.utilfoge-sidebar-class-btn:hover code {
-	color: var(--wp-admin-theme-color, #007cba);
-	text-decoration: underline;
-}
-
-.utilfoge-sidebar-token-row {
-	display: flex;
-	justify-content: space-between;
+.uf-tok-group__title {
+	display: inline-flex;
 	align-items: center;
-	padding: 4px 0;
+	gap: 6px;
 	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.5px;
+	text-transform: uppercase;
+	color: #6b7280;
 }
 
-.utilfoge-token-chips {
+.uf-tok-group__toggle svg {
+	color: #9ca3af;
+	transition: transform 0.15s ease;
+}
+
+.uf-tok-group.is-collapsed .uf-tok-group__toggle svg {
+	transform: rotate(-90deg);
+}
+
+.uf-tok-list {
 	display: flex;
-	flex-wrap: wrap;
-	gap: 4px;
-	margin-top: 6px;
+	flex-direction: column;
+	gap: 2px;
+	margin-top: 2px;
 }
 
-.utilfoge-token-chips button {
-	border: 1px solid #dcdcde;
-	background: #f6f7f7;
-	border-radius: 2px;
-	padding: 2px 6px;
-	font-size: 10px;
-	font-family: SFMono-Regular, Consolas, Liberation Mono, Menlo, monospace;
+.uf-tok-item {
+	border-radius: 6px;
+}
+
+.uf-tok-item.is-open {
+	background: #f9fafb;
+	border: 1px solid #e5e7eb;
+	margin: 4px 0;
+}
+
+.uf-tok-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	min-height: 36px;
+	padding: 4px 6px;
+	border-radius: 6px;
 	cursor: pointer;
 }
 
-.utilfoge-token-chips button:hover {
-	border-color: var(--wp-admin-theme-color, #007cba);
-	color: var(--wp-admin-theme-color, #007cba);
+.uf-tok-row:hover {
+	background: #f6f7f7;
+}
+
+.uf-tok-item.is-open .uf-tok-row:hover {
+	background: transparent;
+}
+
+.uf-tok-name {
+	font-size: 12.5px;
+	color: #1f2937;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.uf-tok-right {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-shrink: 0;
+	max-width: 130px;
+}
+
+.uf-tok-swatch-wrap {
+	position: relative;
+	width: 22px;
+	height: 22px;
+	border-radius: 999px;
+	border: 1px solid rgba(0, 0, 0, 0.14);
+	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+	overflow: hidden;
+	cursor: pointer;
+	flex-shrink: 0;
+}
+
+.uf-tok-swatch-wrap input[type="color"] {
+	position: absolute;
+	inset: -6px;
+	width: 34px;
+	height: 34px;
+	opacity: 0;
+	cursor: pointer;
+	border: 0;
+	padding: 0;
+}
+
+.uf-tok-unit-pill {
+	display: inline-flex;
+	align-items: center;
+	border: 1px solid #e2e4e7;
+	border-radius: 5px;
+	background: #fff;
+	overflow: hidden;
+	height: 25px;
+}
+
+.uf-tok-unit-pill input {
+	width: 48px;
+	border: 0 !important;
+	box-shadow: none !important;
+	outline: none !important;
+	padding: 0 6px !important;
+	margin: 0 !important;
+	font-size: 12px;
+	color: #1f2937;
+	background: transparent;
+}
+
+.uf-tok-unit-pill span {
+	font-size: 10.5px;
+	color: #6b7280;
+	padding: 0 6px;
+	border-left: 1px solid #eceef0;
+	background: #fafafa;
+	height: 100%;
+	display: inline-flex;
+	align-items: center;
+}
+
+.uf-tok-preview-text {
+	font-size: 11.5px;
+	color: #6b7280;
+	font-family: SFMono-Regular, Consolas, Liberation Mono, Menlo, monospace;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	max-width: 120px;
+}
+
+.uf-tok-drawer {
+	padding: 10px;
+	border-top: 1px solid #e5e7eb;
+	display: grid;
+	gap: 8px;
+}
+
+.uf-tok-drawer label {
+	display: block;
+	font-size: 10px;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.4px;
+	color: #6b7280;
+	margin-bottom: 3px;
+}
+
+.uf-tok-drawer input[type="text"],
+.uf-tok-drawer select {
+	width: 100%;
+	height: 29px;
+	padding: 0 8px;
+	border: 1px solid #d1d5db;
+	border-radius: 4px;
+	background: #fff;
+	font-size: 12px;
+	font-family: SFMono-Regular, Consolas, Liberation Mono, Menlo, monospace;
+	box-sizing: border-box;
+}
+
+.uf-tok-drawer__foot {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 6px;
+	margin-top: 2px;
+}
+
+.uf-tok-copy-btn {
+	border: 1px solid #d1d5db;
+	background: #fff;
+	color: #374151;
+	font-size: 11px;
+	padding: 4px 8px;
+	border-radius: 4px;
+	cursor: pointer;
+}
+
+.uf-tok-copy-btn:hover {
+	border-color: var(--wp-admin-theme-color, #3858e9);
+	color: var(--wp-admin-theme-color, #3858e9);
+}
+
+.uf-tok-del-link {
+	border: 0;
+	background: transparent;
+	color: #dc2626;
+	font-size: 11px;
+	font-weight: 500;
+	cursor: pointer;
+	padding: 4px 6px;
+}
+
+.uf-tok-del-link:hover {
+	text-decoration: underline;
+}
+
+.uf-tok-raw-box textarea {
+	width: 100%;
+	min-height: 240px;
+	font-family: SFMono-Regular, Consolas, Liberation Mono, Menlo, monospace;
+	font-size: 11px;
+	line-height: 1.55;
+	padding: 10px;
+	border: 1px solid #d1d5db;
+	border-radius: 6px;
+	background: #fafafa;
+	box-sizing: border-box;
+}
+
+/* ==========================================================================
+   5. Utilfoge Owned Visual | CSS Switcher & 2-Way CSS Mode Editor
+   ========================================================================== */
+.uf-mode-switch {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	padding: 2px;
+	background: #f3f4f6;
+	border-radius: 999px;
+	flex-shrink: 0;
+}
+
+.uf-mode-switch button {
+	border: 0;
+	background: transparent;
+	color: #50575e;
+	font-size: 11px;
+	font-weight: 500;
+	padding: 3px 9px;
+	border-radius: 999px;
+	line-height: 1.3;
+	cursor: pointer;
+}
+
+.uf-mode-switch button:hover {
+	color: #1e1e1e;
+}
+
+.uf-mode-switch button.is-active {
+	background: #fff;
+	color: #1e1e1e;
+	font-weight: 600;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.uf-css-editor {
+	padding: 12px 14px 16px;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	background: #fff;
+}
+
+.uf-css-editor__head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.uf-css-editor__selector {
+	background: #f3f4f6;
+	color: #111827;
+	border: 1px solid #e5e7eb;
+	border-radius: 4px;
+	padding: 2px 6px;
+	font-size: 11px;
+	font-family: SFMono-Regular, Consolas, Liberation Mono, Menlo, monospace;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	max-width: 145px;
+}
+
+.uf-css-editor__actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	flex-shrink: 0;
+}
+
+.uf-css-status {
+	font-size: 10px;
+	font-weight: 600;
+	padding: 2px 7px;
+	border-radius: 999px;
+	white-space: nowrap;
+}
+
+.uf-css-status.is-ok {
+	color: #116329;
+	background: #edfaef;
+	border: 1px solid #b8e6bf;
+}
+
+.uf-css-status.is-pending {
+	color: #9a6700;
+	background: #fcf9f1;
+	border: 1px solid #f0d58c;
+}
+
+.uf-css-format-btn {
+	border: 1px solid #d1d5db;
+	background: #fff;
+	color: #374151;
+	font-size: 10.5px;
+	font-weight: 600;
+	padding: 2px 7px;
+	border-radius: 4px;
+	cursor: pointer;
+}
+
+.uf-css-format-btn:hover {
+	border-color: var(--wp-admin-theme-color, #3858e9);
+	color: var(--wp-admin-theme-color, #3858e9);
+}
+
+.uf-css-editor__textarea {
+	width: 100%;
+	min-height: 250px;
+	tab-size: 2;
+	font-family: SFMono-Regular, Consolas, Liberation Mono, Menlo, monospace;
+	font-size: 12px;
+	line-height: 1.55;
+	background: #0f172a;
+	color: #f8fafc;
+	border: 1px solid #334155;
+	border-radius: 6px;
+	padding: 10px 12px;
+	box-sizing: border-box;
+	resize: vertical;
+}
+
+.uf-css-editor__textarea:focus {
+	outline: none;
+	border-color: var(--wp-admin-theme-color, #3858e9);
+	box-shadow: 0 0 0 1px var(--wp-admin-theme-color, #3858e9);
+}
+
+.uf-css-tokens {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.uf-css-tokens__bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+}
+
+.uf-css-tokens__label {
+	font-size: 10px;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.4px;
+	color: #6b7280;
+}
+
+.uf-css-tokens__filters {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+}
+
+.uf-css-tokens__filters button {
+	border: 0;
+	background: transparent;
+	color: #6b7280;
+	font-size: 10px;
+	font-weight: 500;
+	padding: 2px 5px;
+	border-radius: 4px;
+	cursor: pointer;
+}
+
+.uf-css-tokens__filters button:hover {
+	color: #111827;
+	background: #f3f4f6;
+}
+
+.uf-css-tokens__filters button.is-active {
+	color: var(--wp-admin-theme-color, #3858e9);
+	background: #eff6ff;
+	font-weight: 600;
+}
+
+.uf-css-token-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+
+.uf-css-token-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	border: 1px solid #d1d5db;
+	background: #f9fafb;
+	color: #1f2937;
+	font-family: SFMono-Regular, Consolas, Liberation Mono, Menlo, monospace;
+	font-size: 10.5px;
+	padding: 3px 6px;
+	border-radius: 4px;
+	cursor: pointer;
+}
+
+.uf-css-token-chip:hover {
+	border-color: var(--wp-admin-theme-color, #3858e9);
+	color: var(--wp-admin-theme-color, #3858e9);
+	background: #eff6ff;
+}
+
+.uf-css-token-dot {
+	width: 9px;
+	height: 9px;
+	border-radius: 999px;
+	border: 1px solid rgba(0, 0, 0, 0.16);
+	flex-shrink: 0;
+}
+
+.uf-css-editor__help {
+	margin: 0;
+	font-size: 11px;
+	line-height: 1.45;
+	color: #646970;
 }

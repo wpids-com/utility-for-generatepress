@@ -286,6 +286,43 @@ class UTILFOGE_Lexicon_Module {
 				),
 			)
 		);
+
+		register_rest_route(
+			UTILFOGE_Bridge::REST_NAMESPACE,
+			'/lexicon/gb-styles-entities',
+			array(
+				array(
+					'methods'             => 'GET',
+					'callback'            => array( $this, 'rest_get_gb_style_entities' ),
+					'permission_callback' => static function () {
+						return current_user_can( 'edit_posts' );
+					},
+				),
+			)
+		);
+	}
+
+	/**
+	 * REST handler: Return Lexicon Global Styles formatted as virtual `gblocks_styles`
+	 * entities so GenerateBlocks v2's StylesBuilder resolves inherited global values
+	 * and displays native purple Global indicator dots without registering an extra CPT.
+	 *
+	 * @return WP_REST_Response
+	 */
+	public function rest_get_gb_style_entities() {
+		$classes = self::get_autocomplete_classes();
+		$out     = array();
+		$idx     = 1;
+		foreach ( $classes as $entry ) {
+			$out[] = array(
+				'id'                => $idx++,
+				'gb_style_selector' => $entry['selector'] ?? ( '.' . $entry['name'] ),
+				'gb_style_data'     => isset( $entry['data'] ) && is_array( $entry['data'] ) ? $entry['data'] : new stdClass(),
+				'gb_style_css'      => $entry['css'] ?? '',
+				'gb_style_targets'  => isset( $entry['targets'] ) && is_array( $entry['targets'] ) ? $entry['targets'] : array(),
+			);
+		}
+		return rest_ensure_response( $out );
 	}
 
 	/**
@@ -662,17 +699,31 @@ class UTILFOGE_Lexicon_Module {
 	public function enqueue_editor_assets() {
 		$cfg = self::get_config();
 
+		$style_deps = array( 'wp-components' );
+		if ( wp_style_is( 'generateblocks-packages', 'registered' ) || wp_style_is( 'generateblocks-packages', 'enqueued' ) ) {
+			wp_enqueue_style( 'generateblocks-packages' );
+			$style_deps[] = 'generateblocks-packages';
+		}
+
 		wp_enqueue_style(
 			'utilfoge-lexicon-editor',
 			UTILFOGE_PLUGIN_URL . 'assets/css/utilfoge-lexicon-editor.css',
-			array(),
+			$style_deps,
 			UTILFOGE_Core::asset_version( 'assets/css/utilfoge-lexicon-editor.css' )
 		);
+
+		$script_deps = array( 'wp-hooks', 'wp-element', 'wp-compose', 'wp-components', 'wp-block-editor', 'wp-blocks', 'wp-data', 'wp-core-data', 'wp-api-fetch', 'wp-i18n', 'wp-plugins' );
+		foreach ( array( 'generateblocks-components', 'generateblocks-block-styles', 'generateblocks-styles-builder' ) as $gb_handle ) {
+			if ( wp_script_is( $gb_handle, 'registered' ) || wp_script_is( $gb_handle, 'enqueued' ) ) {
+				wp_enqueue_script( $gb_handle );
+				$script_deps[] = $gb_handle;
+			}
+		}
 
 		wp_enqueue_script(
 			'utilfoge-lexicon-editor',
 			UTILFOGE_PLUGIN_URL . 'assets/js/utilfoge-lexicon-editor.js',
-			array( 'wp-hooks', 'wp-element', 'wp-compose', 'wp-components', 'wp-block-editor', 'wp-blocks', 'wp-data', 'wp-api-fetch', 'wp-i18n', 'wp-plugins' ),
+			$script_deps,
 			UTILFOGE_Core::asset_version( 'assets/js/utilfoge-lexicon-editor.js' ),
 			true
 		);
@@ -797,14 +848,16 @@ class UTILFOGE_Lexicon_Module {
 					continue;
 				}
 				$prev      = isset( $current['classes'][ $name ] ) ? $current['classes'][ $name ] : array();
+				$next_css  = isset( $csses[ $idx ] ) ? trim( wp_strip_all_tags( (string) $csses[ $idx ] ) ) : '';
+				$prev_css  = isset( $prev['css'] ) ? trim( (string) $prev['css'] ) : '';
 				$classes[] = array(
 					'selector'    => sanitize_text_field( (string) $raw_sel ),
 					'name'        => $name,
 					'label'       => isset( $labels[ $idx ] ) ? sanitize_text_field( (string) $labels[ $idx ] ) : $name,
 					'category'    => isset( $cats[ $idx ] ) ? sanitize_text_field( (string) $cats[ $idx ] ) : 'General',
 					'source'      => isset( $srcs[ $idx ] ) ? sanitize_key( (string) $srcs[ $idx ] ) : 'lexicon',
-					'data'        => $prev['data'] ?? array(),
-					'css'         => isset( $csses[ $idx ] ) ? trim( wp_strip_all_tags( (string) $csses[ $idx ] ) ) : '',
+					'data'        => ( $next_css === $prev_css && isset( $prev['data'] ) ) ? $prev['data'] : array(),
+					'css'         => $next_css,
 					'targets'     => $prev['targets'] ?? array(),
 					'description' => isset( $descs[ $idx ] ) ? sanitize_text_field( (string) $descs[ $idx ] ) : '',
 				);
