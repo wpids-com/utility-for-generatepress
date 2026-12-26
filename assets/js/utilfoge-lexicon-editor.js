@@ -680,30 +680,68 @@
 		var text = _text[ 0 ];
 		var setText = _text[ 1 ];
 
-		var _status = useState( { ok: true, msg: 'Synced' } );
+		var _status = useState( { ok: true, msg: '' } );
 		var status = _status[ 0 ];
 		var setStatus = _status[ 1 ];
 
-		var _tokGroup = useState( 'all' );
-		var tokGroup = _tokGroup[ 0 ];
-		var setTokGroup = _tokGroup[ 1 ];
+		var _varOpen = useState( false );
+		var varOpen = _varOpen[ 0 ];
+		var setVarOpen = _varOpen[ 1 ];
+
+		var _varQuery = useState( '' );
+		var varQuery = _varQuery[ 0 ];
+		var setVarQuery = _varQuery[ 1 ];
+
+		var _cursorPos = useState( 0 );
+		var cursorPos = _cursorPos[ 0 ];
+		var setCursorPos = _cursorPos[ 1 ];
 
 		var isFocusedRef = useRef( false );
 		var textareaRef = useRef( null );
+		var gutterRef = useRef( null );
 		var serializedStyles = JSON.stringify( allStyles || {} );
 
 		useEffect( function () {
 			if ( ! isFocusedRef.current ) {
 				setText( formatStylesForCssMode( allStyles ) );
-				setStatus( { ok: true, msg: 'Synced' } );
+				setStatus( { ok: true, msg: '' } );
 			}
 		}, [ serializedStyles, externalSyncKey ] );
 
-		function handleChange( nextText ) {
+		var allTokens = [];
+		[ 'colors', 'spacing', 'typography' ].forEach( function ( grp ) {
+			var map = storeState.tokens[ grp ] || {};
+			Object.keys( map ).forEach( function ( k ) {
+				var cleanKey = k.indexOf( '--' ) === 0 ? k : '--' + k;
+				allTokens.push( { key: cleanKey, group: grp, val: String( map[ k ] || '' ) } );
+			} );
+		} );
+
+		var popoverTokens = allTokens.filter( function ( item ) {
+			var q = varQuery.trim().toLowerCase();
+			if ( ! q ) return true;
+			return item.key.toLowerCase().indexOf( q ) !== -1 || item.val.toLowerCase().indexOf( q ) !== -1;
+		} );
+
+		// Inline `--` autocomplete detection from text immediately before cursor.
+		var beforeCursor = text.slice( 0, Math.min( cursorPos, text.length ) );
+		var inlineMatch = isFocusedRef.current ? beforeCursor.match( /(var\()?(--[a-zA-Z0-9_-]*)$/ ) : null;
+		var inlineSuggestions = [];
+		if ( inlineMatch ) {
+			var partialLower = inlineMatch[ 2 ].toLowerCase();
+			inlineSuggestions = allTokens.filter( function ( item ) {
+				return item.key.toLowerCase().indexOf( partialLower ) === 0;
+			} ).slice( 0, 6 );
+		}
+
+		function handleChange( nextText, nextCursor ) {
 			setText( nextText );
+			if ( typeof nextCursor === 'number' ) {
+				setCursorPos( nextCursor );
+			}
 			var res = parseCssModeToStyles( nextText );
 			if ( res.ok ) {
-				setStatus( { ok: true, msg: 'Synced' } );
+				setStatus( { ok: true, msg: '' } );
 				if ( typeof onApplyStyles === 'function' ) {
 					onApplyStyles( res.styles );
 				}
@@ -712,21 +750,42 @@
 			}
 		}
 
+		function setSelectionSoon( pos ) {
+			if ( typeof window.requestAnimationFrame === 'function' ) {
+				window.requestAnimationFrame( function () {
+					if ( textareaRef.current && typeof textareaRef.current.setSelectionRange === 'function' ) {
+						textareaRef.current.setSelectionRange( pos, pos );
+					}
+				} );
+			}
+		}
+
 		function handleKeyDown( e ) {
+			var target = e.target;
+			var start = typeof target.selectionStart === 'number' ? target.selectionStart : text.length;
+			var end = typeof target.selectionEnd === 'number' ? target.selectionEnd : start;
+
 			if ( e.key === 'Tab' ) {
 				e.preventDefault();
-				var target = e.target;
-				var start = typeof target.selectionStart === 'number' ? target.selectionStart : text.length;
-				var end = typeof target.selectionEnd === 'number' ? target.selectionEnd : start;
-				var nextVal = text.slice( 0, start ) + '  ' + text.slice( end );
-				handleChange( nextVal );
-				if ( typeof window.requestAnimationFrame === 'function' ) {
-					window.requestAnimationFrame( function () {
-						if ( textareaRef.current && typeof textareaRef.current.setSelectionRange === 'function' ) {
-							textareaRef.current.setSelectionRange( start + 2, start + 2 );
-						}
-					} );
+				var tabbed = text.slice( 0, start ) + '  ' + text.slice( end );
+				handleChange( tabbed, start + 2 );
+				setSelectionSoon( start + 2 );
+			} else if ( e.key === 'Enter' ) {
+				var lineStart = text.lastIndexOf( '\n', start - 1 ) + 1;
+				var curLineBefore = text.slice( lineStart, start );
+				var indentMatch = curLineBefore.match( /^[ \t]*/ );
+				var baseIndent = indentMatch ? indentMatch[ 0 ] : '';
+				if ( curLineBefore.trim().slice( -1 ) === '{' ) {
+					e.preventDefault();
+					var nextIndent = baseIndent + '  ';
+					var inserted = '\n' + nextIndent;
+					var afterVal = text.slice( 0, start ) + inserted + text.slice( end );
+					handleChange( afterVal, start + inserted.length );
+					setSelectionSoon( start + inserted.length );
 				}
+			} else if ( e.key === 'Escape' && varOpen ) {
+				e.preventDefault();
+				setVarOpen( false );
 			}
 		}
 
@@ -737,129 +796,198 @@
 			var start = ( ta && typeof ta.selectionStart === 'number' ) ? ta.selectionStart : text.length;
 			var end = ( ta && typeof ta.selectionEnd === 'number' ) ? ta.selectionEnd : start;
 			var nextVal = text.slice( 0, start ) + snippet + text.slice( end );
-			handleChange( nextVal );
+			var nextPos = start + snippet.length;
+			handleChange( nextVal, nextPos );
+			setVarOpen( false );
+			setVarQuery( '' );
 			if ( ta && typeof ta.focus === 'function' ) {
 				ta.focus();
-				if ( typeof window.requestAnimationFrame === 'function' ) {
-					window.requestAnimationFrame( function () {
-						if ( textareaRef.current && typeof textareaRef.current.setSelectionRange === 'function' ) {
-							textareaRef.current.setSelectionRange( start + snippet.length, start + snippet.length );
-						}
-					} );
-				}
+				setSelectionSoon( nextPos );
 			}
 		}
 
-		var tokenKeys = [];
-		[ 'colors', 'spacing', 'typography' ].forEach( function ( grp ) {
-			if ( tokGroup !== 'all' && tokGroup !== grp ) {
+		function applyInlineToken( tokenKey ) {
+			if ( ! inlineMatch ) {
+				insertTokenAtCursor( tokenKey );
 				return;
 			}
-			var map = storeState.tokens[ grp ] || {};
-			Object.keys( map ).forEach( function ( k ) {
-				tokenKeys.push( { key: k, group: grp, val: map[ k ] } );
-			} );
-		} );
+			var matchLen = inlineMatch[ 0 ].length;
+			var start = Math.max( 0, Math.min( cursorPos, text.length ) - matchLen );
+			var hasClosing = text.charAt( Math.min( cursorPos, text.length ) ) === ')' && !!inlineMatch[ 1 ];
+			var snippet = hasClosing ? ( 'var(' + tokenKey ) : ( 'var(' + tokenKey + ')' );
+			var nextVal = text.slice( 0, start ) + snippet + text.slice( Math.min( cursorPos, text.length ) );
+			var nextPos = start + snippet.length;
+			handleChange( nextVal, nextPos );
+			if ( textareaRef.current && typeof textareaRef.current.focus === 'function' ) {
+				textareaRef.current.focus();
+				setSelectionSoon( nextPos );
+			}
+		}
+
+		var lineCount = Math.max( 1, text.split( '\n' ).length );
+		var lineNums = [];
+		for ( var ln = 1; ln <= lineCount; ln++ ) {
+			lineNums.push( el( 'div', { key: ln }, String( ln ) ) );
+		}
 
 		return el(
 			'div',
 			{ className: 'uf-css-editor', 'data-utilfoge-css-editor': selectorLabel },
 			el(
 				'div',
-				{ className: 'uf-css-editor__head' },
-				el( 'code', { className: 'uf-css-editor__selector', title: selectorLabel }, selectorLabel ),
+				{ className: 'uf-css-card' },
 				el(
 					'div',
-					{ className: 'uf-css-editor__actions' },
-					el(
-						'span',
-						{ className: 'uf-css-status ' + ( status.ok ? 'is-ok' : 'is-pending' ) },
-						status.msg
-					),
-					el(
-						'button',
-						{
-							type: 'button',
-							className: 'uf-css-format-btn',
-							onClick: function () {
-								setText( formatStylesForCssMode( allStyles ) );
-								setStatus( { ok: true, msg: 'Synced' } );
-							},
-						},
-						'Format'
-					)
-				)
-			),
-			el( 'textarea', {
-				ref: textareaRef,
-				className: 'uf-css-editor__textarea',
-				spellCheck: false,
-				autoComplete: 'off',
-				autoCorrect: 'off',
-				autoCapitalize: 'off',
-				value: text,
-				placeholder: '& {\n  padding: 1.5rem;\n}',
-				onFocus: function () { isFocusedRef.current = true; },
-				onBlur: function () { isFocusedRef.current = false; },
-				onKeyDown: handleKeyDown,
-				onChange: function ( e ) { handleChange( e.target.value ); },
-			} ),
-			tokenKeys.length > 0 && el(
-				'div',
-				{ className: 'uf-css-tokens' },
-				el(
-					'div',
-					{ className: 'uf-css-tokens__bar' },
-					el( 'span', { className: 'uf-css-tokens__label' }, 'Tokens' ),
+					{ className: 'uf-css-editor__head' },
+					el( 'code', { className: 'uf-css-editor__selector', title: selectorLabel }, selectorLabel ),
 					el(
 						'div',
-						{ className: 'uf-css-tokens__filters' },
-						[
-							{ id: 'all', lbl: 'All' },
-							{ id: 'colors', lbl: 'Colors' },
-							{ id: 'spacing', lbl: 'Spacing' },
-							{ id: 'typography', lbl: 'Type' },
-						].map( function ( g ) {
-							return el(
-								'button',
-								{
-									type: 'button',
-									key: g.id,
-									className: tokGroup === g.id ? 'is-active' : '',
-									onClick: function () { setTokGroup( g.id ); },
+						{ className: 'uf-css-editor__actions' },
+						el(
+							'button',
+							{
+								type: 'button',
+								className: 'uf-css-tb-btn' + ( varOpen ? ' is-active' : '' ),
+								title: 'Insert design token variable',
+								onClick: function () { setVarOpen( ! varOpen ); },
+							},
+							'var()'
+						),
+						el(
+							'button',
+							{
+								type: 'button',
+								className: 'uf-css-tb-btn',
+								title: 'Format CSS',
+								onClick: function () {
+									setText( formatStylesForCssMode( allStyles ) );
+									setStatus( { ok: true, msg: '' } );
 								},
-								g.lbl
-							);
-						} )
+							},
+							'Format'
+						)
+					)
+				),
+				varOpen && el(
+					'div',
+					{ className: 'uf-css-var-popover', role: 'dialog', 'aria-label': 'Insert design token' },
+					el( 'input', {
+						type: 'text',
+						className: 'uf-css-var-popover__search',
+						placeholder: 'Filter tokens...',
+						value: varQuery,
+						autoFocus: true,
+						onChange: function ( e ) { setVarQuery( e.target.value ); },
+						onKeyDown: function ( e ) {
+							if ( e.key === 'Escape' ) {
+								setVarOpen( false );
+							}
+						},
+					} ),
+					el(
+						'div',
+						{ className: 'uf-css-var-popover__list' },
+						popoverTokens.length === 0
+							? el( 'div', { className: 'uf-css-var-popover__empty' }, 'No matching tokens.' )
+							: popoverTokens.map( function ( item ) {
+								return el(
+									'button',
+									{
+										type: 'button',
+										key: item.group + ':' + item.key,
+										className: 'uf-css-var-row',
+										onMouseDown: function ( ev ) { ev.preventDefault(); },
+										onClick: function () { insertTokenAtCursor( item.key ); },
+									},
+									el(
+										'span',
+										{ className: 'uf-css-var-row__left' },
+										item.group === 'colors' && el( 'span', {
+											className: 'uf-css-token-dot',
+											style: { background: item.val },
+										} ),
+										el( 'span', { className: 'uf-css-var-row__name' }, item.key )
+									),
+									el( 'span', { className: 'uf-css-var-row__val' }, item.val )
+								);
+							} )
 					)
 				),
 				el(
 					'div',
-					{ className: 'uf-css-token-chips' },
-					tokenKeys.slice( 0, 24 ).map( function ( item ) {
+					{ className: 'uf-css-body' },
+					el( 'div', { className: 'uf-css-gutter', ref: gutterRef, 'aria-hidden': 'true' }, lineNums ),
+					el( 'textarea', {
+						ref: textareaRef,
+						className: 'uf-css-editor__textarea',
+						spellCheck: false,
+						autoComplete: 'off',
+						autoCorrect: 'off',
+						autoCapitalize: 'off',
+						value: text,
+						placeholder: '& {\n  padding: 1.5rem;\n}',
+						onFocus: function ( e ) {
+							isFocusedRef.current = true;
+							if ( e.target && typeof e.target.selectionStart === 'number' ) {
+								setCursorPos( e.target.selectionStart );
+							}
+						},
+						onBlur: function () { isFocusedRef.current = false; },
+						onClick: function ( e ) {
+							if ( e.target && typeof e.target.selectionStart === 'number' ) {
+								setCursorPos( e.target.selectionStart );
+							}
+						},
+						onKeyUp: function ( e ) {
+							if ( e.target && typeof e.target.selectionStart === 'number' ) {
+								setCursorPos( e.target.selectionStart );
+							}
+						},
+						onScroll: function ( e ) {
+							if ( gutterRef.current ) {
+								gutterRef.current.scrollTop = e.target.scrollTop;
+							}
+						},
+						onKeyDown: handleKeyDown,
+						onChange: function ( e ) {
+							var nextCur = ( e.target && typeof e.target.selectionStart === 'number' )
+								? e.target.selectionStart
+								: e.target.value.length;
+							handleChange( e.target.value, nextCur );
+						},
+					} )
+				),
+				inlineSuggestions.length > 0 && el(
+					'div',
+					{ className: 'uf-css-inline-ac', role: 'listbox', 'aria-label': 'Token suggestions' },
+					inlineSuggestions.map( function ( item ) {
 						return el(
 							'button',
 							{
 								type: 'button',
 								key: item.group + ':' + item.key,
-								className: 'uf-css-token-chip',
-								title: item.key + ': ' + item.val,
+								className: 'uf-css-inline-ac__item',
 								onMouseDown: function ( ev ) { ev.preventDefault(); },
-								onClick: function () { insertTokenAtCursor( item.key ); },
+								onClick: function () { applyInlineToken( item.key ); },
 							},
 							item.group === 'colors' && el( 'span', {
 								className: 'uf-css-token-dot',
 								style: { background: item.val },
 							} ),
-							item.key
+							el( 'span', null, item.key )
 						);
 					} )
+				),
+				! status.ok && el(
+					'div',
+					{ className: 'uf-css-error-bar', role: 'status' },
+					status.msg
 				)
 			),
 			el(
 				'p',
 				{ className: 'uf-css-editor__help' },
-				'Use & for the current selector (for example &:hover, & a, or @media (max-width: 767px) { & { ... } }).'
+				'Use & for this selector (&:hover, @media). Type -- to autocomplete tokens.'
 			)
 		);
 	}
@@ -1146,24 +1274,6 @@
 			),
 			el(
 				'div',
-				{ className: 'uf-gb-global-bar__subhead' },
-				el(
-					'button',
-					{
-						type: 'button',
-						className: 'uf-gb-global-bar__link',
-						onClick: function () {
-							storeState.activeTab = 'styles';
-							storeState.editingSelector = '';
-							openGeneralSidebarSafe( SIDEBAR_FULL_ID );
-							notify();
-						},
-					},
-					'Open Lexicon'
-				)
-			),
-			el(
-				'div',
 				{
 					className: 'uf-gb-global-bar__box',
 					onClick: function () { setOpen( true ); },
@@ -1172,12 +1282,13 @@
 					return el(
 						'span',
 						{ key: cls, className: 'uf-gb-global-pill' },
+						el( 'span', { className: 'uf-gb-global-pill__dot', 'aria-hidden': 'true' } ),
 						el(
 							'button',
 							{
 								type: 'button',
 								className: 'uf-gb-global-pill__edit',
-								title: 'Edit .' + cls + ' in GenerateBlocks StylesBuilder',
+								title: 'Edit .' + cls + ' in Lexicon',
 								onClick: function ( ev ) {
 									ev.stopPropagation();
 									var entry = findEntryByName( cls );
@@ -1210,7 +1321,7 @@
 					className: 'uf-gb-global-bar__input',
 					value: query,
 					disabled: isBusy,
-					placeholder: globalClasses.length ? 'Add or create style...' : 'Choose or create global class...',
+					placeholder: globalClasses.length ? 'Add class...' : 'Search or create class...',
 					onFocus: function () { setOpen( true ); },
 					onBlur: function () { setTimeout( function () { setOpen( false ); }, 180 ); },
 					onChange: function ( e ) { setQuery( e.target.value ); setOpen( true ); },
@@ -1289,6 +1400,80 @@
 		);
 	}
 
+	function LocalBlockStylesTabWrapper( props ) {
+		var _tick = useState( 0 );
+		var setTick = _tick[ 1 ];
+
+		useEffect( function () {
+			return subscribe( function () {
+				setTick( function ( t ) { return t + 1; } );
+			} );
+		}, [] );
+
+		var attrs = props.attributes || {};
+		var bs = getGbBlockStyles();
+		var mode = storeState.localInspectorMode === 'css' ? 'css' : 'visual';
+		var localSelector = ( bs && typeof bs.getSelector === 'function' && bs.getSelector( props.blockName, attrs.uniqueId ) )
+			|| ( '.gb-block-' + ( attrs.uniqueId || 'local' ) );
+
+		function handleModeChange( nextMode ) {
+			storeState.localInspectorMode = nextMode === 'css' ? 'css' : 'visual';
+			notify();
+		}
+
+		return el(
+			Fragment,
+			null,
+			el( BlockGlobalStylesBar, {
+				attributes: attrs,
+				setAttributes: props.setAttributes,
+				clientId: props.clientId,
+				blockName: props.blockName,
+				inspectorMode: mode,
+				onChangeMode: handleModeChange,
+			} ),
+			mode === 'css'
+				? el( UtilfogeCssEditor, {
+					selectorLabel: localSelector,
+					allStyles: attrs.styles || {},
+					externalSyncKey: props.clientId,
+					onApplyStyles: function ( nextStyles ) {
+						props.setAttributes( { styles: nextStyles } );
+					},
+				} )
+				: props.stylesTabContent
+		);
+	}
+
+	function injectIntoBlockStylesTab( node, ctx, stateObj ) {
+		if ( ! node || typeof node !== 'object' ) {
+			return node;
+		}
+		var cloneElement = wp.element.cloneElement;
+		var Children = wp.element.Children;
+		if ( node.props && typeof node.props.stylesTab !== 'undefined' && typeof cloneElement === 'function' ) {
+			stateObj.injected = true;
+			return cloneElement( node, {
+				stylesTab: el( LocalBlockStylesTabWrapper, {
+					attributes: ctx.attributes,
+					setAttributes: ctx.setAttributes,
+					clientId: ctx.clientId,
+					blockName: ctx.name,
+					stylesTabContent: node.props.stylesTab,
+				} ),
+			} );
+		}
+		if ( node.props && typeof node.props.children !== 'undefined' && Children && typeof Children.map === 'function' && typeof cloneElement === 'function' ) {
+			var nextChildren = Children.map( node.props.children, function ( child ) {
+				return injectIntoBlockStylesTab( child, ctx, stateObj );
+			} );
+			if ( stateObj.injected ) {
+				return cloneElement( node, { children: nextChildren } );
+			}
+		}
+		return node;
+	}
+
 	function BlockInspectorWrapper( props ) {
 		var _tick = useState( 0 );
 		var setTick = _tick[ 1 ];
@@ -1347,6 +1532,11 @@
 			}
 			if ( ! ctx || ctx.area !== 'default' || ! ctx.attributes || ! Array.isArray( ctx.attributes.globalClasses ) ) {
 				return replacement;
+			}
+			var stateObj = { injected: false };
+			var patched = injectIntoBlockStylesTab( ctx.defaultControls, ctx, stateObj );
+			if ( stateObj.injected ) {
+				return patched;
 			}
 			return el( BlockInspectorWrapper, {
 				attributes: ctx.attributes,
@@ -1830,7 +2020,7 @@
 		var builderMode = _builderMode[ 0 ];
 		var setBuilderMode = _builderMode[ 1 ];
 
-		var _saveState = useState( 'saved' ); // 'saved' | 'saving' | 'dirty'
+		var _saveState = useState( 'idle' ); // 'idle' | 'saving'
 		var saveState = _saveState[ 0 ];
 		var setSaveState = _saveState[ 1 ];
 
@@ -1845,7 +2035,7 @@
 			setAtRule( ( storeState.pendingBuilderOpts && storeState.pendingBuilderOpts.atRule ) || '' );
 			setNestedRule( ( storeState.pendingBuilderOpts && storeState.pendingBuilderOpts.nestedRule ) || '' );
 			storeState.pendingBuilderOpts = null;
-			setSaveState( 'saved' );
+			setSaveState( 'idle' );
 		}, [ entry.selector ] );
 
 		function persistPayloadNow( payload ) {
@@ -1858,7 +2048,7 @@
 					injectLiveCss( storeState.css );
 					syncGbStyleEntities();
 					latestPayloadRef.current = null;
-					setSaveState( 'saved' );
+					setSaveState( 'idle' );
 					notify();
 				}
 			} );
@@ -2023,34 +2213,26 @@
 				'div',
 				{ className: 'uf-lex-builder-nav' },
 				el(
-					'div',
-					{ className: 'uf-lex-builder-nav__left' },
+					'button',
+					{
+						type: 'button',
+						className: 'uf-lex-back-link',
+						onClick: function () {
+							if ( saveTimerRef.current && latestPayloadRef.current ) {
+								clearTimeout( saveTimerRef.current );
+								saveTimerRef.current = null;
+								persistPayloadNow( latestPayloadRef.current );
+							}
+							onBackToList();
+						},
+					},
 					el(
-						'button',
-						{
-							type: 'button',
-							className: 'uf-lex-nav-btn',
-							onClick: function () {
-								if ( saveTimerRef.current && latestPayloadRef.current ) {
-									clearTimeout( saveTimerRef.current );
-									saveTimerRef.current = null;
-									persistPayloadNow( latestPayloadRef.current );
-								}
-								onBackToList();
-							},
-						},
-						'← Styles'
+						'svg',
+						{ width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' },
+						el( 'path', { d: 'M15 18l-6-6 6-6' } )
 					),
-					hasSelectedBlock && el(
-						'button',
-						{
-							type: 'button',
-							className: 'uf-lex-nav-btn is-subtle',
-							title: 'Return to selected block inspector',
-							onClick: returnToBlockStylesInspector,
-						},
-						'← Block'
-					)
+					el( 'span', null, 'All styles' ),
+					saveState === 'saving' && el( 'span', { className: 'uf-lex-saving-dot', title: 'Saving...', 'aria-label': 'Saving' } )
 				),
 				el(
 					'div',
@@ -2066,19 +2248,21 @@
 						},
 					} ),
 					el(
-						'span',
-						{ className: 'uf-lex-save-badge' + ( saveState === 'saving' ? ' is-saving' : '' ) },
-						saveState === 'saving' ? 'Saving...' : 'Saved'
-					),
-					el(
 						'button',
 						{
 							type: 'button',
 							className: 'uf-lex-icon-btn' + ( metaOpen ? ' is-active' : '' ),
-							title: 'Style settings & delete',
+							title: 'Style actions',
+							'aria-label': 'Style actions',
 							onClick: function () { setMetaOpen( ! metaOpen ); },
 						},
-						'⋯'
+						el(
+							'svg',
+							{ width: 16, height: 16, viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': 'true' },
+							el( 'circle', { cx: 5, cy: 12, r: 1.8 } ),
+							el( 'circle', { cx: 12, cy: 12, r: 1.8 } ),
+							el( 'circle', { cx: 19, cy: 12, r: 1.8 } )
+						)
 					)
 				)
 			),
@@ -2117,12 +2301,21 @@
 				),
 				el(
 					'div',
-					{ className: 'uf-lex-meta-foot' },
+					{ className: 'uf-lex-meta-actions' },
+					hasSelectedBlock && el(
+						'button',
+						{
+							type: 'button',
+							className: 'uf-lex-meta-btn',
+							onClick: returnToBlockStylesInspector,
+						},
+						'Return to block inspector'
+					),
 					isClassSelectorEntry( entry ) && hasSelectedBlock && el(
 						'button',
 						{
 							type: 'button',
-							className: 'uf-tok-copy-btn',
+							className: 'uf-lex-meta-btn',
 							onClick: function () {
 								var blk = wp.data.select( 'core/block-editor' ).getSelectedBlock();
 								if ( blk ) {
@@ -2134,7 +2327,11 @@
 							},
 						},
 						'+ Attach to selected block'
-					),
+					)
+				),
+				el(
+					'div',
+					{ className: 'uf-lex-meta-foot' },
 					el(
 						'button',
 						{
@@ -2516,7 +2713,7 @@
 		var newVal = _newVal[ 0 ];
 		var setNewVal = _newVal[ 1 ];
 
-		var _saveState = useState( 'saved' );
+		var _saveState = useState( 'idle' ); // 'idle' | 'saving'
 		var saveState = _saveState[ 0 ];
 		var setSaveState = _saveState[ 1 ];
 
@@ -2555,7 +2752,7 @@
 					spacing: storeState.tokens.spacing,
 				} ).then( function ( res ) {
 					if ( res && res.success ) {
-						setSaveState( 'saved' );
+						setSaveState( 'idle' );
 						notify();
 					}
 				} );
@@ -2676,11 +2873,11 @@
 						'button',
 						{
 							type: 'button',
-							className: 'uf-tok-icon-btn' + ( rawMode ? ' is-active' : '' ),
-							title: 'Toggle CSS :root preview',
+							className: 'uf-tok-root-btn' + ( rawMode ? ' is-active' : '' ),
+							title: 'View compiled :root CSS',
 							onClick: function () { setRawMode( ! rawMode ); },
 						},
-						el( 'span', { style: { fontFamily: 'monospace', fontSize: '12px', fontWeight: 700 } }, '{}' )
+						':root'
 					)
 				),
 				el(
@@ -2722,18 +2919,18 @@
 					'button',
 					{
 						type: 'button',
-						className: 'uf-lex-pill-primary',
+						className: 'uf-tok-add-btn',
 						onClick: function () {
 							setRawMode( false );
 							setAddingToken( ! addingToken );
 						},
 					},
-					'New token'
+					'+ Add token'
 				),
-				el(
+				saveState === 'saving' && el(
 					'span',
-					{ className: 'uf-lex-save-badge' + ( saveState === 'saving' ? ' is-saving' : '' ) },
-					saveState === 'saving' ? 'Saving...' : 'Saved'
+					{ className: 'uf-tok-saving-text' },
+					'Saving...'
 				)
 			),
 			addingToken && el(
@@ -2985,6 +3182,57 @@
 			)
 		);
 
+		function LexiconSidebarHeader( headerProps ) {
+			var activeTab = headerProps.activeTab;
+			var onSelectTab = headerProps.onSelectTab;
+			var selectedClientId = headerProps.selectedClientId;
+			return el(
+				'div',
+				{ className: 'uf-lex-sidebar-header__inner', 'data-selected-block': selectedClientId || '' },
+				el(
+					'div',
+					{ className: 'uf-lex-header-tabs', role: 'tablist', 'aria-label': 'Lexicon panels' },
+					el(
+						'button',
+						{
+							type: 'button',
+							role: 'tab',
+							'aria-selected': activeTab === 'styles',
+							className: 'uf-lex-header-tab' + ( activeTab === 'styles' ? ' is-active' : '' ),
+							onClick: function () { onSelectTab( 'styles' ); },
+						},
+						'Global Styles'
+					),
+					el(
+						'button',
+						{
+							type: 'button',
+							role: 'tab',
+							'aria-selected': activeTab === 'tokens',
+							className: 'uf-lex-header-tab' + ( activeTab === 'tokens' ? ' is-active' : '' ),
+							onClick: function () { onSelectTab( 'tokens' ); },
+						},
+						'Design Tokens'
+					)
+				),
+				el(
+					'button',
+					{
+						type: 'button',
+						className: 'uf-lex-header-close',
+						'aria-label': 'Close Lexicon',
+						title: 'Close Lexicon',
+						onClick: function () { openGeneralSidebarSafe( 'edit-post/block' ); },
+					},
+					el(
+						'svg',
+						{ width: 18, height: 18, viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': 'true' },
+						el( 'path', { d: 'M12 13.06l3.712 3.713 1.061-1.06L13.061 12l3.712-3.712-1.06-1.06L12 10.938 8.288 7.227l-1.061 1.06L10.939 12l-3.712 3.712 1.06 1.061L12 13.061z' } )
+					)
+				)
+			);
+		}
+
 		function LexiconSidebarApp() {
 			var _notice = useState( '' );
 			var notice = _notice[ 0 ];
@@ -2993,7 +3241,7 @@
 			var _tick = useState( 0 );
 			var setTick = _tick[ 1 ];
 
-			// Re-render when block selection changes too so "+ Apply" / "<- Block" stays accurate.
+			// Re-render when block selection changes so "+ Apply" and block actions stay accurate.
 			var selectedClientId = ( wp.data && wp.data.useSelect )
 				? wp.data.useSelect( function ( select ) {
 					var be = select( 'core/block-editor' );
@@ -3032,35 +3280,16 @@
 					title: 'Lexicon',
 					icon: brandIcon,
 					className: 'utilfoge-lexicon-sidebar',
+					headerClassName: 'uf-lex-sidebar-header',
+					header: el( LexiconSidebarHeader, {
+						activeTab: activeTab,
+						selectedClientId: selectedClientId,
+						onSelectTab: function ( nextTab ) {
+							storeState.activeTab = nextTab;
+							notify();
+						},
+					} ),
 				},
-				el(
-					'div',
-					{ className: 'utilfoge-sidebar-tabs', 'data-selected-block': selectedClientId || '' },
-					el(
-						'button',
-						{
-							type: 'button',
-							className: 'utilfoge-sidebar-tab' + ( activeTab === 'styles' ? ' is-active' : '' ),
-							onClick: function () {
-								storeState.activeTab = 'styles';
-								notify();
-							},
-						},
-						'Global Styles'
-					),
-					el(
-						'button',
-						{
-							type: 'button',
-							className: 'utilfoge-sidebar-tab' + ( activeTab === 'tokens' ? ' is-active' : '' ),
-							onClick: function () {
-								storeState.activeTab = 'tokens';
-								notify();
-							},
-						},
-						'Design Tokens'
-					)
-				),
 				notice && el( 'div', { className: 'utilfoge-sidebar-toast' }, notice ),
 				activeTab === 'tokens'
 					? el( DesignTokensView, { flash: flash } )
