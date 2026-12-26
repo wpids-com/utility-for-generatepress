@@ -461,7 +461,7 @@ class UTILFOGE_Nuance_Module {
 			return;
 		}
 
-		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_media_for_child_theme' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_workbench_assets' ) );
 		add_action( 'admin_post_utilfoge_save_nuance', array( $this, 'handle_admin_save' ) );
 		add_action( 'admin_post_utilfoge_build_child_theme', array( $this, 'handle_build_child_theme' ) );
 		add_action( 'admin_post_utilfoge_download_child_theme', array( $this, 'handle_download_child_theme' ) );
@@ -471,19 +471,64 @@ class UTILFOGE_Nuance_Module {
 	}
 
 	/**
-	 * Load Media Library scripts on Nuance Child Theme tab for screenshot picker.
+	 * Enqueue Nuance Workbench assets on Design System tab and Media Library on Child Theme tab.
 	 *
 	 * @param string $hook Current admin screen hook.
 	 */
-	public function enqueue_media_for_child_theme( $hook ) {
+	public function enqueue_admin_workbench_assets( $hook ) {
 		if ( 'foundry_page_utilfoge-nuance' !== $hook ) {
 			return;
 		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
+		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'design_system';
 		if ( 'child_theme' === $tab ) {
 			wp_enqueue_media();
+			return;
 		}
+		if ( 'design_system' !== $tab ) {
+			return;
+		}
+
+		wp_enqueue_style(
+			'utilfoge-nuance-workbench',
+			UTILFOGE_PLUGIN_URL . 'assets/css/utilfoge-nuance-workbench.css',
+			array( 'utilfoge-admin-common' ),
+			UTILFOGE_VERSION
+		);
+
+		wp_enqueue_script(
+			'utilfoge-nuance-workbench',
+			UTILFOGE_PLUGIN_URL . 'assets/js/utilfoge-nuance-workbench.js',
+			array(),
+			UTILFOGE_VERSION,
+			true
+		);
+
+		$cfg         = self::get_config();
+		$site_url    = home_url( '/' );
+		$display_url = preg_replace( '#^https?://#i', '', $site_url );
+
+		wp_localize_script(
+			'utilfoge-nuance-workbench',
+			'utilfogeNuanceWorkbenchData',
+			array(
+				'classes'        => class_exists( 'UTILFOGE_Lexicon_Module' ) ? UTILFOGE_Lexicon_Module::get_autocomplete_classes() : array(),
+				'tokens'         => array(
+					'colors'     => $cfg['colors'],
+					'typography' => $cfg['typography'],
+					'spacing'    => $cfg['spacing'],
+				),
+				'components'     => self::get_components(),
+				'rules'          => $cfg['anti_slop_rules'],
+				'nuanceHash'     => $cfg['nuance_hash'] ?: self::compute_hash( $cfg ),
+				'sitePreviewUrl' => add_query_arg( 'utilfoge_preview', '1', $site_url ),
+				'siteDisplayUrl' => $display_url,
+				'restRoot'       => esc_url_raw( rest_url() ),
+				'saveStylePath'  => UTILFOGE_Bridge::REST_NAMESPACE . '/lexicon/save-style',
+				'saveTokensPath' => UTILFOGE_Bridge::REST_NAMESPACE . '/lexicon/save-tokens',
+				'restNonce'      => wp_create_nonce( 'wp_rest' ),
+			)
+		);
 	}
 
 	/**
@@ -782,6 +827,76 @@ class UTILFOGE_Nuance_Module {
 		$nuance_hash = $config['nuance_hash'] ?: self::compute_hash( $config );
 		$is_readonly = ( defined( 'DISALLOW_FILE_MODS' ) && DISALLOW_FILE_MODS );
 		$theme       = wp_get_theme();
+
+		if ( 'design_system' === $tab ) :
+			$site_display = preg_replace( '#^https?://#i', '', home_url( '/' ) );
+			?>
+			<div class="uf-wb-shell">
+				<div class="uf-wb-topbar">
+					<div class="uf-wb-topbar__left">
+						<h1 class="uf-wb-brand">
+							<?php echo UTILFOGE_Core::get_brand_icon_svg(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static trusted SVG. ?>
+							<?php esc_html_e( 'Nuance', 'utility-for-generatepress' ); ?>
+						</h1>
+						<nav class="uf-wb-nav" aria-label="<?php esc_attr_e( 'Nuance navigation', 'utility-for-generatepress' ); ?>">
+							<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-nuance&tab=design_system' ) ); ?>" class="is-active"><?php esc_html_e( 'Design System', 'utility-for-generatepress' ); ?></a>
+							<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-nuance&tab=blocks_elements' ) ); ?>"><?php esc_html_e( 'Blocks Elements', 'utility-for-generatepress' ); ?></a>
+							<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-nuance&tab=theme_templates' ) ); ?>"><?php esc_html_e( 'Theme Templates', 'utility-for-generatepress' ); ?></a>
+							<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-nuance&tab=json' ) ); ?>"><?php esc_html_e( 'JSON', 'utility-for-generatepress' ); ?></a>
+							<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-nuance&tab=child_theme' ) ); ?>"><?php esc_html_e( 'Child Theme', 'utility-for-generatepress' ); ?></a>
+							<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-foundry' ) ); ?>"><?php esc_html_e( '← Foundry', 'utility-for-generatepress' ); ?></a>
+						</nav>
+					</div>
+					<div class="uf-wb-topbar__right">
+						<div class="uf-wb-segmented" role="group" aria-label="<?php esc_attr_e( 'Canvas mode', 'utility-for-generatepress' ); ?>">
+							<button type="button" id="uf-wb-mode-stylebook" class="is-active"><?php esc_html_e( 'Style Book', 'utility-for-generatepress' ); ?></button>
+							<button type="button" id="uf-wb-mode-site"><?php esc_html_e( 'Site Preview', 'utility-for-generatepress' ); ?></button>
+						</div>
+						<button type="button" class="components-button is-primary uf-wb-save-btn" id="uf-wb-top-save">
+							<span class="uf-dirty-dot" aria-hidden="true"></span>
+							<?php esc_html_e( 'Save', 'utility-for-generatepress' ); ?>
+						</button>
+					</div>
+				</div>
+
+				<div class="uf-wb-workspace">
+					<div class="uf-wb-stage">
+						<div class="uf-wb-browser" id="uf-wb-browser">
+							<div class="uf-wb-browser__bar">
+								<div class="uf-wb-browser__dots" aria-hidden="true"><span></span><span></span><span></span></div>
+								<div class="uf-wb-browser__url" id="uf-wb-browser-url"><?php echo esc_html( $site_display . ' (Style Book)' ); ?></div>
+								<div class="uf-wb-viewport-btns" role="group" aria-label="<?php esc_attr_e( 'Responsive viewport', 'utility-for-generatepress' ); ?>">
+									<button type="button" data-viewport="desktop" class="is-active" title="<?php esc_attr_e( 'Desktop', 'utility-for-generatepress' ); ?>">
+										<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+									</button>
+									<button type="button" data-viewport="tablet" title="<?php esc_attr_e( 'Tablet (768px)', 'utility-for-generatepress' ); ?>">
+										<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+									</button>
+									<button type="button" data-viewport="mobile" title="<?php esc_attr_e( 'Mobile (390px)', 'utility-for-generatepress' ); ?>">
+										<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+									</button>
+								</div>
+							</div>
+							<div class="uf-wb-browser__frames">
+								<iframe id="uf-wb-stylebook-frame" class="uf-wb-frame" title="<?php esc_attr_e( 'Nuance Style Book Preview', 'utility-for-generatepress' ); ?>"></iframe>
+								<iframe id="uf-wb-site-frame" class="uf-wb-frame" title="<?php esc_attr_e( 'Live Site Preview', 'utility-for-generatepress' ); ?>" hidden></iframe>
+							</div>
+						</div>
+					</div>
+
+					<aside class="uf-wb-sidebar" aria-label="<?php esc_attr_e( 'Lexicon Sidebar', 'utility-for-generatepress' ); ?>">
+						<div class="uf-wb-sidebar__tabs">
+							<button type="button" id="uf-wb-tab-styles" class="uf-wb-sidebar__tab is-active"><?php esc_html_e( 'Global Styles', 'utility-for-generatepress' ); ?></button>
+							<button type="button" id="uf-wb-tab-tokens" class="uf-wb-sidebar__tab"><?php esc_html_e( 'Design Tokens', 'utility-for-generatepress' ); ?></button>
+						</div>
+						<div id="uf-wb-toast" class="uf-wb-toast" hidden></div>
+						<div id="uf-wb-sidebar-body" class="uf-wb-sidebar__body"></div>
+					</aside>
+				</div>
+			</div>
+			<?php
+			return;
+		endif;
 		?>
 		<div class="utilfoge-dashboard-header">
 			<div class="utilfoge-dashboard-header__title">
@@ -808,61 +923,7 @@ class UTILFOGE_Nuance_Module {
 					<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'Invalid JSON payload. Nothing was changed.', 'utility-for-generatepress' ); ?></p></div>
 				<?php endif; ?>
 
-				<?php if ( 'design_system' === $tab ) : ?>
-					<style><?php echo self::build_css(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></style>
-					<div class="utilfoge-card">
-						<div class="utilfoge-card__header">
-							<div>
-								<h2><?php esc_html_e( 'Style Guide & Anti-Slop Pipeline', 'utility-for-generatepress' ); ?></h2>
-								<p><?php esc_html_e( 'Design Tokens are managed in Lexicon and exposed to AI agents via MCP tool utilfoge/get-nuance-manifest.', 'utility-for-generatepress' ); ?></p>
-							</div>
-							<div class="utilfoge-pill-group">
-								<span class="utilfoge-pill utilfoge-pill--info"><?php echo esc_html( substr( $nuance_hash, 0, 18 ) . '...' ); ?></span>
-								<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-lexicon&tab=tokens' ) ); ?>" class="components-button is-secondary"><?php esc_html_e( 'Edit Tokens in Lexicon', 'utility-for-generatepress' ); ?></a>
-							</div>
-						</div>
-						<div class="utilfoge-card__body">
-							<h3 style="margin-top:0;"><?php esc_html_e( 'Color Tokens', 'utility-for-generatepress' ); ?></h3>
-							<div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:24px;">
-								<?php foreach ( $config['colors'] as $var => $hex ) : ?>
-									<div style="min-width:120px;">
-										<div style="height:48px;border-radius:6px;border:1px solid #d1d5db;background:<?php echo esc_attr( $hex ); ?>;"></div>
-										<div style="font-family:monospace;font-size:12px;margin-top:4px;"><?php echo esc_html( $var ); ?></div>
-										<div style="font-size:11px;color:#6b7280;"><?php echo esc_html( $hex ); ?></div>
-									</div>
-								<?php endforeach; ?>
-							</div>
-
-							<h3><?php esc_html_e( 'Fluid Typography & Component Preview', 'utility-for-generatepress' ); ?></h3>
-							<div style="font-size:var(--fs-h1);font-weight:700;line-height:1.1;color:var(--contrast);">Heading H1 Preview</div>
-							<div style="font-size:var(--fs-h2);font-weight:600;line-height:1.2;margin-top:8px;color:var(--contrast);">Heading H2 Preview</div>
-							<div style="font-size:var(--fs-h3);font-weight:600;line-height:1.3;margin-top:6px;color:var(--contrast);">Heading H3 Preview</div>
-							<p style="font-size:var(--fs-body);color:var(--contrast-2);max-width:60ch;margin:10px 0 16px;">Body text preview using fluid clamp() tokens served directly by Nuance and Lexicon.</p>
-							<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-								<a href="#preview" class="wpids-btn-primary" onclick="return false;">Primary Button</a>
-								<a href="#preview" class="wpids-btn-ghost" onclick="return false;">Ghost Button</a>
-								<span class="wpids-badge">Badge Pill</span>
-							</div>
-						</div>
-					</div>
-
-					<div class="utilfoge-card">
-						<div class="utilfoge-card__header">
-							<div>
-								<h2><?php esc_html_e( 'Anti-Slop Rules', 'utility-for-generatepress' ); ?></h2>
-								<p><?php esc_html_e( 'Concise guardrails returned by utilfoge/get-nuance-manifest so AI builders stay consistent and token-efficient.', 'utility-for-generatepress' ); ?></p>
-							</div>
-						</div>
-						<div class="utilfoge-card__body">
-							<ol style="margin:0;padding-left:20px;line-height:1.7;font-size:13px;">
-								<?php foreach ( $config['anti_slop_rules'] as $rule ) : ?>
-									<li><?php echo esc_html( $rule ); ?></li>
-								<?php endforeach; ?>
-							</ol>
-						</div>
-					</div>
-
-				<?php elseif ( 'blocks_elements' === $tab ) : ?>
+				<?php if ( 'blocks_elements' === $tab ) : ?>
 					<div class="utilfoge-card">
 						<div class="utilfoge-card__header">
 							<div>

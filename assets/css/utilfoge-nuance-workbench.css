@@ -1,0 +1,645 @@
+/**
+ * Utilfoge Nuance Full-Bleed Split Workbench (Style Book / Site Preview + Lexicon Right Sidebar)
+ */
+
+body.foundry_page_utilfoge-nuance.uf-workbench-mode #wpbody-content {
+    padding-bottom: 0;
+}
+
+body.foundry_page_utilfoge-nuance.uf-workbench-mode #wpfooter {
+    display: none;
+}
+
+.uf-wb-shell {
+    margin: 0 0 0 -20px;
+    background: #f0f0f1;
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100vh - 32px);
+}
+
+/* Top Bar */
+.uf-wb-topbar {
+    height: 56px;
+    background: #fff;
+    border-bottom: 1px solid #e2e4e7;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    gap: 16px;
+    flex-shrink: 0;
+}
+
+.uf-wb-topbar__left {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    min-width: 0;
+}
+
+.uf-wb-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 16px;
+    font-weight: 600;
+    color: #1d2327;
+    margin: 0;
+    white-space: nowrap;
+}
+
+.uf-wb-brand svg {
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
+    flex-shrink: 0;
+}
+
+.uf-wb-nav {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: 56px;
+    overflow-x: auto;
+}
+
+.uf-wb-nav a {
+    display: inline-flex;
+    align-items: center;
+    height: 100%;
+    padding: 0 12px;
+    color: #50575e;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    box-sizing: border-box;
+    border-bottom: 2px solid transparent;
+}
+
+.uf-wb-nav a:hover {
+    color: #1d2327;
+}
+
+.uf-wb-nav a.is-active {
+    color: #1d2327;
+    font-weight: 600;
+    border-bottom-color: var(--wp-admin-theme-color, #3858e9);
+}
+
+.uf-wb-topbar__right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.uf-wb-segmented {
+    display: inline-flex;
+    align-items: center;
+    background: #f3f4f6;
+    border: 1px solid #e2e4e7;
+    border-radius: 4px;
+    padding: 2px;
+    gap: 2px;
+}
+
+.uf-wb-segmented button {
+    border: 0;
+    background: transparent;
+    color: #50575e;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 5px 12px;
+    border-radius: 3px;
+    cursor: pointer;
+    line-height: 1.3;
+}
+
+.uf-wb-segmented button.is-active {
+    background: #fff;
+    color: #1d2327;
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.uf-wb-save-btn {
+    height: 32px !important;
+    padding: 0 14px !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    border-radius: 4px !important;
+    gap: 6px;
+}
+
+.uf-wb-save-btn .uf-dirty-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: #f59e0b;
+    display: none;
+}
+
+.uf-wb-save-btn.is-dirty .uf-dirty-dot {
+    display: inline-block;
+}
+
+/* Split Main Area */
+.uf-wb-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 348px;
+    flex: 1 1 auto;
+    height: calc(100vh - 88px);
+    min-height: 620px;
+    overflow: hidden;
+}
+
+/* Left Canvas Stage */
+.uf-wb-stage {
+    padding: 20px 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow: hidden;
+    background: #f0f0f1;
+}
+
+.uf-wb-browser {
+    width: 100%;
+    height: 100%;
+    background: #fff;
+    border: 1px solid #dcdcde;
+    border-radius: 8px;
+    box-shadow: 0 2px 12px rgba(15, 23, 42, 0.06);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition: max-width 0.2s ease;
+    max-width: 100%;
+}
+
+.uf-wb-browser.is-tablet {
+    max-width: 768px;
+}
+
+.uf-wb-browser.is-mobile {
+    max-width: 390px;
+}
+
+.uf-wb-browser__bar {
+    height: 40px;
+    background: #f9fafb;
+    border-bottom: 1px solid #e5e7eb;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    gap: 12px;
+    flex-shrink: 0;
+}
+
+.uf-wb-browser__dots {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+
+.uf-wb-browser__dots span {
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    background: #d1d5db;
+}
+
+.uf-wb-browser__url {
+    flex: 1;
+    max-width: 460px;
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 4px;
+    padding: 3px 10px;
+    font-size: 11px;
+    color: #6b7280;
+    font-family: SFMono-Regular, Consolas, Liberation Mono, Menlo, monospace;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.uf-wb-viewport-btns {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.uf-wb-viewport-btns button {
+    width: 28px;
+    height: 26px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #646970;
+    border-radius: 3px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.uf-wb-viewport-btns button:hover {
+    color: #1d2327;
+    background: #f0f0f1;
+}
+
+.uf-wb-viewport-btns button.is-active {
+    background: #fff;
+    border-color: #dcdcde;
+    color: var(--wp-admin-theme-color, #3858e9);
+}
+
+.uf-wb-browser__frames {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    height: 100%;
+    background: #fff;
+}
+
+.uf-wb-frame {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    display: block;
+    background: #fff;
+}
+
+.uf-wb-frame[hidden] {
+    display: none;
+}
+
+/* Right Lexicon Sidebar */
+.uf-wb-sidebar {
+    background: #fff;
+    border-left: 1px solid #e2e4e7;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+}
+
+.uf-wb-sidebar__tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-bottom: 1px solid #e2e4e7;
+    flex-shrink: 0;
+}
+
+.uf-wb-sidebar__tab {
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: #fff;
+    padding: 13px 10px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #50575e;
+    cursor: pointer;
+}
+
+.uf-wb-sidebar__tab.is-active {
+    color: #1d2327;
+    font-weight: 600;
+    border-bottom-color: var(--wp-admin-theme-color, #3858e9);
+}
+
+.uf-wb-sidebar__body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 16px 24px;
+}
+
+.uf-wb-toast {
+    margin: 10px 16px 0;
+    padding: 8px 10px;
+    background: #edfaef;
+    border: 1px solid #b8e6bf;
+    color: #116329;
+    font-size: 12px;
+    border-radius: 3px;
+}
+
+.uf-wb-toast.is-error {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #991b1b;
+}
+
+.uf-wb-search-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.uf-wb-search-row input,
+.uf-wb-search-row select {
+    height: 32px;
+    font-size: 12px;
+    border: 1px solid #dcdcde;
+    border-radius: 3px;
+    padding: 0 8px;
+    box-sizing: border-box;
+    width: 100%;
+}
+
+.uf-wb-counts {
+    display: flex;
+    gap: 8px;
+    font-size: 11px;
+    color: #646970;
+    margin-bottom: 12px;
+}
+
+.uf-wb-counts strong {
+    color: #1d2327;
+}
+
+.uf-wb-new-row {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.uf-wb-new-row .components-button {
+    width: 100%;
+    height: 34px !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    border-radius: 4px !important;
+}
+
+.uf-wb-style-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.uf-wb-style-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: transparent;
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.uf-wb-style-item:hover {
+    background: #f6f7f7;
+    border-color: #e2e4e7;
+}
+
+.uf-wb-style-item__left {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+}
+
+.uf-wb-dot-icon {
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    background: #f3f4f6;
+    border: 1px solid #e5e7eb;
+    color: #6b7280;
+    font-family: SFMono-Regular, Consolas, Liberation Mono, Menlo, monospace;
+    font-size: 12px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.uf-wb-style-item__name {
+    font-family: SFMono-Regular, Consolas, Liberation Mono, Menlo, monospace;
+    font-size: 12px;
+    color: #1d2327;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.uf-wb-style-item__badge {
+    font-size: 10px;
+    text-transform: uppercase;
+    color: #646970;
+    background: #f6f7f7;
+    border: 1px solid #e2e4e7;
+    border-radius: 3px;
+    padding: 1px 5px;
+    flex-shrink: 0;
+}
+
+/* Inline Style Editor */
+.uf-wb-editor-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid #e2e4e7;
+}
+
+.uf-wb-back-btn {
+    border: 0;
+    background: transparent;
+    color: var(--wp-admin-theme-color, #3858e9);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0;
+}
+
+.uf-wb-field {
+    margin-bottom: 10px;
+}
+
+.uf-wb-field label {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    color: #3c434a;
+    margin-bottom: 4px;
+}
+
+.uf-wb-field input[type="text"],
+.uf-wb-field textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 6px 8px;
+    border: 1px solid #8c8f94;
+    border-radius: 3px;
+    font-size: 12px;
+    font-family: SFMono-Regular, Consolas, Liberation Mono, Menlo, monospace;
+}
+
+.uf-wb-field textarea {
+    min-height: 150px;
+    line-height: 1.5;
+    resize: vertical;
+}
+
+.uf-wb-subtabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    margin: 12px 0;
+}
+
+.uf-wb-subtabs button {
+    border: 1px solid #dcdcde;
+    background: #f6f7f7;
+    padding: 6px 8px;
+    font-size: 12px;
+    border-radius: 3px;
+    cursor: pointer;
+    color: #50575e;
+}
+
+.uf-wb-subtabs button.is-active {
+    background: #f0f6fc;
+    border-color: var(--wp-admin-theme-color, #3858e9);
+    color: var(--wp-admin-theme-color, #3858e9);
+    font-weight: 600;
+}
+
+.uf-wb-visual-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.uf-wb-token-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 6px;
+}
+
+.uf-wb-token-chips button {
+    border: 1px solid #dcdcde;
+    background: #f6f7f7;
+    border-radius: 3px;
+    padding: 2px 6px;
+    font-size: 10px;
+    font-family: SFMono-Regular, Consolas, Liberation Mono, Menlo, monospace;
+    cursor: pointer;
+}
+
+.uf-wb-token-chips button:hover {
+    border-color: var(--wp-admin-theme-color, #3858e9);
+    color: var(--wp-admin-theme-color, #3858e9);
+}
+
+.uf-wb-editor-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid #e2e4e7;
+}
+
+/* Design Tokens Sidebar */
+.uf-wb-token-group {
+    margin-bottom: 18px;
+}
+
+.uf-wb-token-group__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.uf-wb-token-group__head h3 {
+    margin: 0;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: #646970;
+}
+
+.uf-wb-token-row {
+    display: grid;
+    grid-template-columns: 26px 1fr 84px 22px;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+.uf-wb-token-row--text {
+    grid-template-columns: 110px 1fr 22px;
+}
+
+.uf-wb-token-row input[type="color"] {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 1px solid #dcdcde;
+    border-radius: 4px;
+    cursor: pointer;
+    background: transparent;
+}
+
+.uf-wb-token-row input[type="text"] {
+    width: 100%;
+    height: 28px;
+    padding: 0 6px;
+    font-size: 11px;
+    font-family: SFMono-Regular, Consolas, Liberation Mono, Menlo, monospace;
+    border: 1px solid #dcdcde;
+    border-radius: 3px;
+    box-sizing: border-box;
+}
+
+.uf-wb-token-del {
+    border: 0;
+    background: transparent;
+    color: #8c8f94;
+    font-size: 15px;
+    cursor: pointer;
+    padding: 0;
+    line-height: 1;
+}
+
+.uf-wb-token-del:hover {
+    color: #d63638;
+}
+
+@media (max-width: 1024px) {
+    .uf-wb-workspace {
+        grid-template-columns: 1fr;
+        height: auto;
+        overflow: visible;
+    }
+
+    .uf-wb-stage {
+        min-height: 540px;
+    }
+
+    .uf-wb-sidebar {
+        border-left: 0;
+        border-top: 1px solid #e2e4e7;
+        height: auto;
+    }
+}

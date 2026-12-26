@@ -1,16 +1,20 @@
 /* Advanced > Additional CSS Class(es) single Pill picker ordering (React-safe flex order) */
 .utilfoge-adv-reordered {
-	display: flex;
-	flex-direction: column;
+	display: flex !important;
+	flex-direction: column !important;
+}
+
+.utilfoge-adv-reordered > .utilfoge-order-heading {
+	order: -20 !important;
 }
 
 .utilfoge-adv-reordered > .utilfoge-order-top {
-	order: -10;
+	order: -10 !important;
 	margin-bottom: 14px;
 }
 
 .utilfoge-adv-reordered > .utilfoge-order-bottom {
-	order: 10;
+	order: 20 !important;
 }
 
 .utilfoge-lexicon-hide-native {

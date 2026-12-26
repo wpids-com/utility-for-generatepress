@@ -1113,7 +1113,8 @@ class UTILFOGE_Hook_Module {
 			return;
 		}
 		wp_nonce_field( 'utilfoge_page_de_save', 'utilfoge_page_de_nonce' );
-		echo '<div class="utilfoge-gp-de-extra" style="margin-top:10px;padding-top:10px;border-top:1px solid #efefef;">';
+		echo '<style>#generate-layout-disable-elements .generate_disable_elements > span { display: none !important; }</style>';
+		echo '<div class="utilfoge-gp-de-extra" style="margin-top:8px;">';
 		foreach ( self::get_disable_element_options() as $key => $label ) {
 			if ( 'title' === $key ) {
 				// GP Free already renders Content Title (_generate-disable-headline).

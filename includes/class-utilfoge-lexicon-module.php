@@ -64,6 +64,25 @@ class UTILFOGE_Lexicon_Module {
 	}
 
 	/**
+	 * Safe HTML base element selectors allowed for Style Book BASE editing.
+	 *
+	 * @var array<string>
+	 */
+	const BASE_SELECTORS = array(
+		'body',
+		'a',
+		'a:hover',
+		'p',
+		'h1',
+		'h2',
+		'h3',
+		'h4',
+		'h5',
+		'h6',
+		'h1, h2, h3, h4, h5, h6',
+	);
+
+	/**
 	 * Normalize a Lexicon/GlobalStyle entry into the canonical GB Pro-compatible format.
 	 *
 	 * @param array $entry Raw entry.
@@ -75,16 +94,22 @@ class UTILFOGE_Lexicon_Module {
 		}
 
 		$raw_selector = isset( $entry['selector'] ) ? trim( (string) $entry['selector'] ) : '';
-		$raw_name     = isset( $entry['name'] ) ? (string) $entry['name'] : $raw_selector;
-		$name         = self::sanitize_class_name( $raw_name );
+		$lower_sel    = strtolower( preg_replace( '/\s+/', ' ', $raw_selector ) );
+		$is_base_sel  = in_array( $lower_sel, self::BASE_SELECTORS, true );
 
-		if ( '' === $name ) {
-			return null;
-		}
-
-		$selector = '' !== $raw_selector ? wp_strip_all_tags( $raw_selector ) : '.' . $name;
-		if ( 0 !== strpos( $selector, '.' ) && 0 !== strpos( $selector, '#' ) && 0 !== strpos( $selector, ':' ) ) {
-			$selector = '.' . $name;
+		if ( $is_base_sel ) {
+			$name     = 'base-' . sanitize_key( str_replace( array( ', ', ',', ':', ' ' ), '-', $lower_sel ) );
+			$selector = $lower_sel;
+		} else {
+			$raw_name = isset( $entry['name'] ) ? (string) $entry['name'] : $raw_selector;
+			$name     = self::sanitize_class_name( $raw_name );
+			if ( '' === $name ) {
+				return null;
+			}
+			$selector = '' !== $raw_selector ? wp_strip_all_tags( $raw_selector ) : '.' . $name;
+			if ( 0 !== strpos( $selector, '.' ) && 0 !== strpos( $selector, '#' ) && 0 !== strpos( $selector, ':' ) ) {
+				$selector = '.' . $name;
+			}
 		}
 
 		$data    = isset( $entry['data'] ) && is_array( $entry['data'] ) ? $entry['data'] : array();
@@ -94,7 +119,7 @@ class UTILFOGE_Lexicon_Module {
 			'selector'    => $selector,
 			'name'        => $name,
 			'label'       => sanitize_text_field( (string) ( $entry['label'] ?? $name ) ),
-			'category'    => sanitize_text_field( (string) ( $entry['category'] ?? 'General' ) ),
+			'category'    => sanitize_text_field( (string) ( $entry['category'] ?? ( $is_base_sel ? 'Base' : 'General' ) ) ),
 			'source'      => sanitize_key( (string) ( $entry['source'] ?? 'lexicon' ) ),
 			'data'        => $data,
 			'css'         => trim( wp_strip_all_tags( (string) ( $entry['css'] ?? '' ) ) ),
@@ -285,10 +310,20 @@ class UTILFOGE_Lexicon_Module {
 		$action = isset( $params['action'] ) ? sanitize_key( (string) $params['action'] ) : 'upsert';
 
 		if ( 'delete' === $action ) {
-			$name = self::sanitize_class_name( (string) ( $params['name'] ?? $params['selector'] ?? '' ) );
+			$raw_del = (string) ( $params['name'] ?? $params['selector'] ?? '' );
+			$name    = isset( $cfg['classes'][ $raw_del ] ) ? $raw_del : self::sanitize_class_name( $raw_del );
 			if ( '' !== $name && isset( $cfg['classes'][ $name ] ) ) {
+				$del_selector = $cfg['classes'][ $name ]['selector'] ?? '';
 				unset( $cfg['classes'][ $name ] );
 				self::save_config( $cfg );
+				// Also remove matching selector from shared Nuance global_styles so deleted items do not reappear.
+				if ( '' !== $del_selector && class_exists( 'UTILFOGE_Nuance_Module' ) ) {
+					$nuance = UTILFOGE_Nuance_Module::get_config();
+					if ( isset( $nuance['global_styles'][ $del_selector ] ) ) {
+						unset( $nuance['global_styles'][ $del_selector ] );
+						UTILFOGE_Nuance_Module::save_config( $nuance );
+					}
+				}
 			}
 		} else {
 			$clean = self::normalize_entry(
@@ -305,10 +340,19 @@ class UTILFOGE_Lexicon_Module {
 				)
 			);
 			if ( ! $clean ) {
-				return new WP_Error( 'invalid_style', __( 'A valid CSS class selector is required.', 'utility-for-generatepress' ), array( 'status' => 400 ) );
+				return new WP_Error( 'invalid_style', __( 'A valid CSS class or base selector is required.', 'utility-for-generatepress' ), array( 'status' => 400 ) );
 			}
 			$cfg['classes'][ $clean['name'] ] = $clean;
 			self::save_config( $cfg );
+
+			// Keep shared Nuance global_styles synchronized if selector already lives there.
+			if ( class_exists( 'UTILFOGE_Nuance_Module' ) ) {
+				$nuance = UTILFOGE_Nuance_Module::get_config();
+				if ( isset( $nuance['global_styles'][ $clean['selector'] ] ) ) {
+					$nuance['global_styles'][ $clean['selector'] ] = $clean['css'];
+					UTILFOGE_Nuance_Module::save_config( $nuance );
+				}
+			}
 		}
 
 		return rest_ensure_response(
@@ -876,12 +920,12 @@ class UTILFOGE_Lexicon_Module {
 
 							<h3 style="margin-top:24px;"><?php esc_html_e( 'Typography (Fluid clamp() & Font Families)', 'utility-for-generatepress' ); ?></h3>
 							<table class="widefat striped" id="uf-typo-table" style="margin-bottom:12px;">
-								<thead><tr><th><?php esc_html_e( 'Token', 'utility-for-generatepress' ); ?></th><th><?php esc_html_e( 'Value', 'utility-for-generatepress' ); ?></th><th style="width:80px;"></th></tr></thead>
+								<thead><tr><th style="width:24%;"><?php esc_html_e( 'Token', 'utility-for-generatepress' ); ?></th><th style="width:66%;"><?php esc_html_e( 'Value', 'utility-for-generatepress' ); ?></th><th style="width:10%;"></th></tr></thead>
 								<tbody>
 									<?php foreach ( (array) ( $nuance['typography'] ?? array() ) as $var => $val ) : ?>
 										<tr>
-											<td><input type="text" name="typo_keys[]" value="<?php echo esc_attr( $var ); ?>" class="regular-text" style="font-family:monospace;" /></td>
-											<td><input type="text" name="typo_vals[]" value="<?php echo esc_attr( $val ); ?>" class="large-text" style="font-family:monospace;" /></td>
+											<td><input type="text" name="typo_keys[]" value="<?php echo esc_attr( $var ); ?>" style="width:100%;font-family:monospace;" /></td>
+											<td><input type="text" name="typo_vals[]" value="<?php echo esc_attr( $val ); ?>" style="width:100%;font-family:monospace;" /></td>
 											<td><button type="button" class="components-button is-secondary" onclick="this.closest('tr').remove();"><?php esc_html_e( 'Remove', 'utility-for-generatepress' ); ?></button></td>
 										</tr>
 									<?php endforeach; ?>
@@ -891,12 +935,12 @@ class UTILFOGE_Lexicon_Module {
 
 							<h3 style="margin-top:24px;"><?php esc_html_e( 'Spacing & Radius', 'utility-for-generatepress' ); ?></h3>
 							<table class="widefat striped" id="uf-spacing-table" style="margin-bottom:12px;">
-								<thead><tr><th><?php esc_html_e( 'Token', 'utility-for-generatepress' ); ?></th><th><?php esc_html_e( 'Value', 'utility-for-generatepress' ); ?></th><th style="width:80px;"></th></tr></thead>
+								<thead><tr><th style="width:24%;"><?php esc_html_e( 'Token', 'utility-for-generatepress' ); ?></th><th style="width:66%;"><?php esc_html_e( 'Value', 'utility-for-generatepress' ); ?></th><th style="width:10%;"></th></tr></thead>
 								<tbody>
 									<?php foreach ( (array) ( $nuance['spacing'] ?? array() ) as $var => $val ) : ?>
 										<tr>
-											<td><input type="text" name="spacing_keys[]" value="<?php echo esc_attr( $var ); ?>" class="regular-text" style="font-family:monospace;" /></td>
-											<td><input type="text" name="spacing_vals[]" value="<?php echo esc_attr( $val ); ?>" class="large-text" style="font-family:monospace;" /></td>
+											<td><input type="text" name="spacing_keys[]" value="<?php echo esc_attr( $var ); ?>" style="width:100%;font-family:monospace;" /></td>
+											<td><input type="text" name="spacing_vals[]" value="<?php echo esc_attr( $val ); ?>" style="width:100%;font-family:monospace;" /></td>
 											<td><button type="button" class="components-button is-secondary" onclick="this.closest('tr').remove();"><?php esc_html_e( 'Remove', 'utility-for-generatepress' ); ?></button></td>
 										</tr>
 									<?php endforeach; ?>
@@ -965,27 +1009,27 @@ class UTILFOGE_Lexicon_Module {
 						</div>
 						<div class="utilfoge-card__body">
 							<div class="utilfoge-table-wrap">
-								<table class="widefat striped" id="uf-lexicon-table">
+								<table class="widefat striped" id="uf-lexicon-table" style="table-layout:fixed;">
 									<thead>
 										<tr>
-											<th><?php esc_html_e( 'Selector', 'utility-for-generatepress' ); ?></th>
-											<th><?php esc_html_e( 'Label', 'utility-for-generatepress' ); ?></th>
-											<th><?php esc_html_e( 'Category', 'utility-for-generatepress' ); ?></th>
-											<th style="width:80px;"><?php esc_html_e( 'Source', 'utility-for-generatepress' ); ?></th>
-											<th><?php esc_html_e( 'CSS Declarations', 'utility-for-generatepress' ); ?></th>
-											<th><?php esc_html_e( 'Description', 'utility-for-generatepress' ); ?></th>
-											<th style="width:80px;"></th>
+											<th style="width:16%;"><?php esc_html_e( 'Selector', 'utility-for-generatepress' ); ?></th>
+											<th style="width:12%;"><?php esc_html_e( 'Label', 'utility-for-generatepress' ); ?></th>
+											<th style="width:10%;"><?php esc_html_e( 'Category', 'utility-for-generatepress' ); ?></th>
+											<th style="width:72px;"><?php esc_html_e( 'Source', 'utility-for-generatepress' ); ?></th>
+											<th style="width:34%;"><?php esc_html_e( 'CSS Declarations', 'utility-for-generatepress' ); ?></th>
+											<th style="width:14%;"><?php esc_html_e( 'Description', 'utility-for-generatepress' ); ?></th>
+											<th style="width:76px;"></th>
 										</tr>
 									</thead>
 									<tbody>
 										<?php foreach ( $cfg['classes'] as $entry ) : ?>
 											<tr>
-												<td><input type="text" name="cls_selector[]" value="<?php echo esc_attr( $entry['selector'] ); ?>" style="width:100%;font-family:monospace;" /></td>
-												<td><input type="text" name="cls_label[]" value="<?php echo esc_attr( $entry['label'] ); ?>" style="width:100%;" /></td>
-												<td><input type="text" name="cls_category[]" value="<?php echo esc_attr( $entry['category'] ); ?>" style="width:100%;" /></td>
+												<td><input type="text" name="cls_selector[]" value="<?php echo esc_attr( $entry['selector'] ); ?>" style="width:100%;font-family:monospace;font-size:12px;" /></td>
+												<td><input type="text" name="cls_label[]" value="<?php echo esc_attr( $entry['label'] ); ?>" style="width:100%;font-size:12px;" /></td>
+												<td><input type="text" name="cls_category[]" value="<?php echo esc_attr( $entry['category'] ); ?>" style="width:100%;font-size:12px;" /></td>
 												<td><input type="hidden" name="cls_source[]" value="<?php echo esc_attr( $entry['source'] ); ?>" /><span class="utilfoge-pill utilfoge-pill--muted"><?php echo esc_html( $entry['source'] ); ?></span></td>
-												<td><input type="text" name="cls_css[]" value="<?php echo esc_attr( $entry['css'] ); ?>" style="width:100%;font-family:monospace;" /></td>
-												<td><input type="text" name="cls_desc[]" value="<?php echo esc_attr( $entry['description'] ); ?>" style="width:100%;" /></td>
+												<td><textarea name="cls_css[]" rows="2" style="width:100%;font-family:monospace;font-size:12px;line-height:1.4;resize:vertical;"><?php echo esc_textarea( $entry['css'] ); ?></textarea></td>
+												<td><input type="text" name="cls_desc[]" value="<?php echo esc_attr( $entry['description'] ); ?>" style="width:100%;font-size:12px;" /></td>
 												<td><button type="button" class="components-button is-secondary" onclick="this.closest('tr').remove();"><?php esc_html_e( 'Remove', 'utility-for-generatepress' ); ?></button></td>
 											</tr>
 										<?php endforeach; ?>
@@ -1008,12 +1052,12 @@ class UTILFOGE_Lexicon_Module {
 			var tbody = document.querySelector('#uf-lexicon-table tbody');
 			if (!tbody) return;
 			var tr = document.createElement('tr');
-			tr.innerHTML = '<td><input type="text" name="cls_selector[]" placeholder=".wpids-hero-title" style="width:100%;font-family:monospace;" /></td>'
-				+ '<td><input type="text" name="cls_label[]" placeholder="Hero Title" style="width:100%;" /></td>'
-				+ '<td><input type="text" name="cls_category[]" value="General" style="width:100%;" /></td>'
+			tr.innerHTML = '<td><input type="text" name="cls_selector[]" placeholder=".wpids-hero-title" style="width:100%;font-family:monospace;font-size:12px;" /></td>'
+				+ '<td><input type="text" name="cls_label[]" placeholder="Hero Title" style="width:100%;font-size:12px;" /></td>'
+				+ '<td><input type="text" name="cls_category[]" value="General" style="width:100%;font-size:12px;" /></td>'
 				+ '<td><input type="hidden" name="cls_source[]" value="lexicon" /><span class="utilfoge-pill utilfoge-pill--muted">lexicon</span></td>'
-				+ '<td><input type="text" name="cls_css[]" placeholder="font-size: var(--fs-h1);" style="width:100%;font-family:monospace;" /></td>'
-				+ '<td><input type="text" name="cls_desc[]" placeholder="Short purpose note" style="width:100%;" /></td>'
+				+ '<td><textarea name="cls_css[]" rows="2" placeholder="font-size: var(--fs-h1);" style="width:100%;font-family:monospace;font-size:12px;line-height:1.4;resize:vertical;"></textarea></td>'
+				+ '<td><input type="text" name="cls_desc[]" placeholder="Short purpose note" style="width:100%;font-size:12px;" /></td>'
 				+ '<td><button type="button" class="components-button is-secondary" onclick="this.closest(\'tr\').remove();">Remove</button></td>';
 			tbody.appendChild(tr);
 		}

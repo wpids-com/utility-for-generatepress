@@ -195,6 +195,100 @@
 		);
 	}
 
+	function syncAdvancedPanelDom( fieldEl ) {
+		if ( ! fieldEl ) {
+			return;
+		}
+		var panel = fieldEl.closest( '.components-panel__body' ) || fieldEl.closest( '.block-editor-block-inspector__advanced' );
+		if ( ! panel ) {
+			return;
+		}
+
+		// 1. Reliably hide the native plain-text Additional CSS Class(es) control in WP 6.7-7.2 / GB v2.
+		var candidates = [];
+		panel.querySelectorAll( 'label' ).forEach( function ( lbl ) {
+			if ( fieldEl.contains( lbl ) ) return;
+			var txt = ( lbl.textContent || '' ).trim().toLowerCase();
+			if ( txt.indexOf( 'additional css class' ) !== -1 ) {
+				candidates.push( lbl );
+			}
+		} );
+		panel.querySelectorAll( 'p, span' ).forEach( function ( hint ) {
+			if ( fieldEl.contains( hint ) ) return;
+			var txt = ( hint.textContent || '' ).trim().toLowerCase();
+			if ( txt.indexOf( 'separate multiple classes with spaces' ) !== -1 ) {
+				candidates.push( hint );
+			}
+		} );
+
+		candidates.forEach( function ( node ) {
+			var wrapper =
+				node.closest( '.components-base-control' ) ||
+				node.closest( '.block-editor-block-inspector__advanced > div' ) ||
+				node.parentElement;
+			if ( ! wrapper || wrapper === panel || wrapper.contains( fieldEl ) ) {
+				return;
+			}
+			// Walk up to the highest single-field wrapper inside panel without swallowing HTML ID / ARIA Label.
+			while (
+				wrapper.parentElement &&
+				wrapper.parentElement !== panel &&
+				! wrapper.parentElement.contains( fieldEl ) &&
+				wrapper.parentElement.querySelectorAll( 'input, textarea, select' ).length === 1
+			) {
+				wrapper = wrapper.parentElement;
+			}
+			wrapper.classList.add( 'utilfoge-lexicon-hide-native' );
+		} );
+
+		// 2. React-safe visual ordering: float Pill UI to top of Advanced (right below panel title, above HTML ID).
+		var htmlIdLabel = null;
+		panel.querySelectorAll( 'label' ).forEach( function ( lbl ) {
+			var txt = ( lbl.textContent || '' ).trim().toLowerCase();
+			if ( txt === 'html id' || txt === 'html anchor' || txt === 'aria label' ) {
+				if ( ! htmlIdLabel ) htmlIdLabel = lbl;
+			}
+		} );
+
+		var container = panel;
+		if ( htmlIdLabel ) {
+			// Find lowest common ancestor of htmlIdLabel and fieldEl inside panel.
+			var p = fieldEl.parentElement;
+			while ( p && p !== panel ) {
+				if ( p.contains( htmlIdLabel ) ) {
+					container = p;
+					break;
+				}
+				p = p.parentElement;
+			}
+		}
+
+		container.classList.add( 'utilfoge-adv-reordered' );
+		var titleHeading = container.querySelector( ':scope > .components-panel__body-title' );
+		if ( titleHeading ) {
+			titleHeading.classList.add( 'utilfoge-order-heading' );
+		}
+
+		var pillDirectChild = fieldEl;
+		while ( pillDirectChild.parentElement && pillDirectChild.parentElement !== container ) {
+			pillDirectChild = pillDirectChild.parentElement;
+		}
+		if ( pillDirectChild && pillDirectChild.parentElement === container ) {
+			pillDirectChild.classList.add( 'utilfoge-order-top' );
+		}
+
+		var customAttrsEl = panel.querySelector( '.utilfoge-custom-attrs' );
+		if ( customAttrsEl ) {
+			var attrsDirectChild = customAttrsEl;
+			while ( attrsDirectChild.parentElement && attrsDirectChild.parentElement !== container ) {
+				attrsDirectChild = attrsDirectChild.parentElement;
+			}
+			if ( attrsDirectChild && attrsDirectChild.parentElement === container && attrsDirectChild !== pillDirectChild ) {
+				attrsDirectChild.classList.add( 'utilfoge-order-bottom' );
+			}
+		}
+	}
+
 	// Higher-order component: Single unified Pill + Autocomplete at top of Advanced + clean Custom Attributes.
 	var withLexiconAdvanced = createHigherOrderComponent( function ( BlockEdit ) {
 		return function ( props ) {
@@ -226,31 +320,28 @@
 			var customAttrs = Array.isArray( attrs.utilfogeCustomAttrs ) ? attrs.utilfogeCustomAttrs : [];
 			var inlineWarn = hasInlineOverrides( attrs );
 
-			// Reliably hide GB v2 / Core native plain-text Additional CSS Class(es) control
-			// and float our single Pill Picker to the top of Advanced using React-safe CSS flex order.
+			// Observe DOM changes in the inspector so expanding Advanced immediately hides native input & orders Pill UI first.
 			useEffect( function () {
-				if ( ! enableAutocomplete || ! fieldRef.current ) {
+				if ( ! enableAutocomplete ) {
 					return;
 				}
-				var panel =
-					fieldRef.current.closest( '.block-editor-block-inspector__advanced' ) ||
-					fieldRef.current.closest( '.components-panel__body' );
-				if ( ! panel ) {
-					return;
-				}
-				panel.classList.add( 'utilfoge-adv-reordered' );
-
-				var labels = panel.querySelectorAll( 'label' );
-				labels.forEach( function ( label ) {
-					var text = ( label.textContent || '' ).trim().toLowerCase();
-					if ( text.indexOf( 'additional css class' ) !== -1 ) {
-						var wrapper = label.closest( '.components-base-control' );
-						if ( wrapper && ! wrapper.contains( fieldRef.current ) ) {
-							wrapper.classList.add( 'utilfoge-lexicon-hide-native' );
-						}
+				var raf = window.requestAnimationFrame( function () {
+					syncAdvancedPanelDom( fieldRef.current );
+				} );
+				var target = document.querySelector( '.interface-interface-skeleton__sidebar' ) || document.body;
+				var observer = new MutationObserver( function () {
+					if ( fieldRef.current ) {
+						syncAdvancedPanelDom( fieldRef.current );
 					}
 				} );
-			} );
+				if ( target ) {
+					observer.observe( target, { childList: true, subtree: true } );
+				}
+				return function () {
+					window.cancelAnimationFrame( raf );
+					observer.disconnect();
+				};
+			}, [ props.clientId, props.isSelected ] );
 
 			function setClasses( nextArr, toggledName, added ) {
 				var unique = [];
@@ -341,10 +432,10 @@
 				Fragment,
 				null,
 				el( BlockEdit, props ),
-				InspectorAdvancedControls && el(
+				InspectorAdvancedControls && enableAutocomplete && el(
 					InspectorAdvancedControls,
 					null,
-					enableAutocomplete && el(
+					el(
 						'div',
 						{ className: 'utilfoge-lexicon-field utilfoge-order-top', ref: fieldRef },
 						el( 'label', { className: 'utilfoge-lexicon-label' }, 'Additional CSS Class(es)' ),
@@ -416,8 +507,12 @@
 								);
 							} )
 						)
-					),
-					enableAttrs && el(
+					)
+				),
+				InspectorAdvancedControls && enableAttrs && el(
+					InspectorAdvancedControls,
+					null,
+					el(
 						'div',
 						{ className: 'utilfoge-custom-attrs utilfoge-order-bottom' },
 						el( 'label', { className: 'utilfoge-lexicon-label' }, 'Custom Attributes' ),
