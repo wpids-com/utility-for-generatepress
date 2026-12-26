@@ -27,6 +27,14 @@ class UTILFOGE_Core {
 		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-dark-mode.php';
 		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-export-import.php';
 		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-customizer-sync.php';
+		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-snapshot.php';
+		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-foundry.php';
+		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-lexicon-module.php';
+		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-hook-module.php';
+		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-nuance-module.php';
+		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-content-model.php';
+		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-bridge.php';
+		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-abilities-mcp.php';
 		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-settings.php';
 	}
 
@@ -79,6 +87,38 @@ class UTILFOGE_Core {
 		if ( $is_export_import ) {
 			$export_import = new UTILFOGE_Export_Import();
 			$export_import->init();
+		}
+
+		// 6. Foundry Framework (top-level menu: Nuance, Lexicon, Inlay, Archetype, Facet, Settings)
+		$foundry = new UTILFOGE_Foundry();
+		$foundry->init();
+
+		$lexicon_module = new UTILFOGE_Lexicon_Module();
+		$lexicon_module->init();
+
+		// Auto-Fallback sub-modules (yield to GP Premium / GB Pro under Pro-First mode,
+		// or stay active under Foundry Override mode).
+		$hook_module = new UTILFOGE_Hook_Module();
+		$hook_module->init();
+
+		$nuance_module = new UTILFOGE_Nuance_Module();
+		$nuance_module->init();
+
+		// 7. Selective Content Model (Archetype CPT/Taxonomy JSON, Facet Fields, Option Pages, Field Bridge)
+		$content_model = new UTILFOGE_Content_Model();
+		$content_model->init();
+
+		// 8. Connectivity & AI — Relay Bridge & Relay MCP (independent of enable_foundry)
+		$is_bridge = isset( $options['enable_wpids_bridge'] ) ? (bool) $options['enable_wpids_bridge'] : true;
+		if ( $is_bridge ) {
+			$bridge = new UTILFOGE_Bridge();
+			$bridge->init();
+		}
+
+		$is_mcp = isset( $options['enable_mcp_server'] ) ? (bool) $options['enable_mcp_server'] : true;
+		if ( $is_bridge && $is_mcp ) {
+			$mcp = new UTILFOGE_Abilities_MCP();
+			$mcp->init();
 		}
 
 		// Enqueue global assets

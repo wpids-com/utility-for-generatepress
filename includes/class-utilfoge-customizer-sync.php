@@ -301,6 +301,215 @@ class UTILFOGE_Customizer_Sync {
 	}
 
 	/**
+	 * Push Nuance design tokens (colors, typography, spacing) into GenerateBlocks Pro
+	 * `:root` Design Tokens safely without touching user-created tokens outside the sync map.
+	 *
+	 * @param array $nuance_payload Nuance payload containing colors, typography, spacing.
+	 * @return array|WP_Error Sync summary array or WP_Error on failure.
+	 */
+	public function sync_nuance_tokens( $nuance_payload ) {
+		if ( ! self::is_gb_pro_available() ) {
+			return new WP_Error(
+				'utilfoge_gb_pro_unavailable',
+				__( 'GenerateBlocks Pro 2.8.0+ Design Tokens API is not available.', 'utility-for-generatepress' ),
+				array( 'status' => 400 )
+			);
+		}
+
+		if ( self::$syncing ) {
+			return array(
+				'created' => 0,
+				'updated' => 0,
+				'skipped' => 0,
+				'target'  => 'gb_style_tokens',
+			);
+		}
+
+		self::$syncing = true;
+
+		$resolved = GenerateBlocks_Pro_Styles_Root::resolve( true );
+		if ( 'conflict' === $resolved['status'] ) {
+			self::$syncing = false;
+			return new WP_Error(
+				'utilfoge_gb_root_conflict',
+				__( 'GenerateBlocks has more than one :root style. Resolve it in the GenerateBlocks dashboard first.', 'utility-for-generatepress' ),
+				array( 'status' => 409 )
+			);
+		}
+
+		if ( 'absent' === $resolved['status'] ) {
+			$created_root = GenerateBlocks_Pro_Styles_Root::create_for_dashboard();
+			if ( is_wp_error( $created_root ) ) {
+				self::$syncing = false;
+				return $created_root;
+			}
+		}
+
+		$state = GenerateBlocks_Pro_Styles_Root::read_for_dashboard();
+		if ( is_wp_error( $state ) ) {
+			self::$syncing = false;
+			return $state;
+		}
+
+		$styles = is_array( $state['styles'] ) ? $state['styles'] : array();
+		$tokens = is_array( $state['tokens'] ) ? $state['tokens'] : array();
+		$map    = get_option( self::MAP_OPTION, array() );
+		$map    = is_array( $map ) ? $map : array();
+
+		$old_managed = isset( $map['all'] ) && is_array( $map['all'] ) ? $map['all'] : array();
+		$nuance_list = isset( $map['nuance'] ) && is_array( $map['nuance'] ) ? $map['nuance'] : array();
+		$managed_set = array_unique( array_merge( $old_managed, $nuance_list ) );
+
+		$by_name = array();
+		foreach ( $tokens as $i => $token ) {
+			if ( isset( $token['name'] ) ) {
+				$by_name[ $token['name'] ] = $i;
+			}
+		}
+
+		$color_scope = array( 'color', 'backgroundColor', 'borderTopColor', 'borderRightColor', 'borderBottomColor', 'borderLeftColor' );
+		$sources     = array();
+
+		if ( ! empty( $nuance_payload['colors'] ) && is_array( $nuance_payload['colors'] ) ) {
+			foreach ( $nuance_payload['colors'] as $var => $val ) {
+				$name             = 0 === strpos( (string) $var, '--' ) ? (string) $var : '--' . sanitize_key( (string) $var );
+				$sources[ $name ] = array(
+					'value'    => trim( (string) $val ),
+					'type'     => 'color',
+					'label'    => ucwords( str_replace( '-', ' ', ltrim( $name, '-' ) ) ),
+					'scope'    => $color_scope,
+					'category' => 'Nuance Colors',
+				);
+			}
+		}
+
+		if ( ! empty( $nuance_payload['typography'] ) && is_array( $nuance_payload['typography'] ) ) {
+			foreach ( $nuance_payload['typography'] as $var => $val ) {
+				$name             = 0 === strpos( (string) $var, '--' ) ? (string) $var : '--' . sanitize_key( (string) $var );
+				$is_font          = ( false !== strpos( $name, 'font' ) );
+				$sources[ $name ] = array(
+					'value'    => trim( (string) $val ),
+					'type'     => $is_font ? 'fontFamily' : 'unit',
+					'label'    => ucwords( str_replace( '-', ' ', ltrim( $name, '-' ) ) ),
+					'scope'    => $is_font ? array( 'fontFamily' ) : array( 'fontSize' ),
+					'category' => 'Nuance Typography',
+				);
+			}
+		}
+
+		if ( ! empty( $nuance_payload['spacing'] ) && is_array( $nuance_payload['spacing'] ) ) {
+			foreach ( $nuance_payload['spacing'] as $var => $val ) {
+				$name             = 0 === strpos( (string) $var, '--' ) ? (string) $var : '--' . sanitize_key( (string) $var );
+				$sources[ $name ] = array(
+					'value'    => trim( (string) $val ),
+					'type'     => 'unit',
+					'label'    => ucwords( str_replace( '-', ' ', ltrim( $name, '-' ) ) ),
+					'scope'    => array( 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'gap', 'borderRadius' ),
+					'category' => 'Nuance Spacing',
+				);
+			}
+		}
+
+		$created    = 0;
+		$updated    = 0;
+		$skipped    = 0;
+		$new_values = array();
+
+		foreach ( $sources as $name => $src ) {
+			if ( ! GenerateBlocks_Pro_Design_Tokens::is_valid_token_name( $name ) ) {
+				continue;
+			}
+			if ( method_exists( 'GenerateBlocks_Pro_Design_Tokens', 'is_valid_value_for_type' )
+				&& ! GenerateBlocks_Pro_Design_Tokens::is_valid_value_for_type( $src['value'], $src['type'] ) ) {
+				// Skip values rejected by GB Pro validator to keep :root clean.
+				continue;
+			}
+
+			if ( isset( $by_name[ $name ] ) ) {
+				// Never overwrite a user-created token not tracked in our sync map.
+				if ( ! in_array( $name, $managed_set, true ) ) {
+					++$skipped;
+					continue;
+				}
+				if ( ! isset( $styles[ $name ] ) || $styles[ $name ] !== $src['value'] ) {
+					++$updated;
+				}
+			} else {
+				$tokens[]         = $this->build_token( $name, $src );
+				$by_name[ $name ] = count( $tokens ) - 1;
+				++$created;
+			}
+
+			if ( ! in_array( $name, $managed_set, true ) ) {
+				$managed_set[] = $name;
+			}
+			if ( ! in_array( $name, $nuance_list, true ) ) {
+				$nuance_list[] = $name;
+			}
+
+			if ( ! isset( $styles[ $name ] ) || $styles[ $name ] !== $src['value'] ) {
+				$new_values[ $name ] = $src['value'];
+			}
+			$styles[ $name ] = $src['value'];
+		}
+
+		if ( ! empty( $new_values ) || $created > 0 ) {
+			$css   = $this->patch_root_css( (string) $state['css'], $new_values );
+			$saved = GenerateBlocks_Pro_Styles_Root::save( $styles, $css, $state['checksum'], array_values( $tokens ) );
+			if ( is_wp_error( $saved ) ) {
+				self::$syncing = false;
+				return $saved;
+			}
+		}
+
+		$map['all']    = array_values( array_unique( $managed_set ) );
+		$map['nuance'] = array_values( array_unique( $nuance_list ) );
+		update_option( self::MAP_OPTION, $map, false );
+
+		$this->set_status(
+			'ok',
+			sprintf(
+				/* translators: 1: created tokens, 2: updated tokens */
+				__( 'Nuance synced to GB Pro Design Tokens: %1$d created, %2$d updated.', 'utility-for-generatepress' ),
+				$created,
+				$updated
+			),
+			$skipped
+		);
+
+		self::$syncing = false;
+
+		return array(
+			'created' => $created,
+			'updated' => $updated,
+			'skipped' => $skipped,
+			'target'  => 'gb_style_tokens',
+		);
+	}
+
+	/**
+	 * Read live `:root` token map from GenerateBlocks Pro Design Tokens (if available).
+	 *
+	 * @return array<string, string>
+	 */
+	public static function get_live_gb_pro_tokens() {
+		if ( ! self::is_gb_pro_available() ) {
+			return array();
+		}
+		$state = GenerateBlocks_Pro_Styles_Root::read_for_dashboard();
+		if ( is_wp_error( $state ) || empty( $state['styles'] ) || ! is_array( $state['styles'] ) ) {
+			return array();
+		}
+		$out = array();
+		foreach ( $state['styles'] as $key => $val ) {
+			if ( is_string( $key ) && is_string( $val ) && 0 === strpos( $key, '--' ) ) {
+				$out[ $key ] = trim( $val );
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * Build a new token row for GenerateBlocks Pro.
 	 */
 	private function build_token( $name, $src ) {

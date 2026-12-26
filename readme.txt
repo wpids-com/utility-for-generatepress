@@ -1,10 +1,10 @@
-=== Utility for GeneratePress ===
+=== Utilfoge - Utility for GeneratePress ===
 Contributors: wpids
 Tags: generatepress, generateblocks, design tokens, dark mode, fluid typography
 Requires at least: 6.7
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.1.03
+Stable tag: 1.2.0-beta.1
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -63,6 +63,17 @@ A complete backup and migration toolkit for **GeneratePress** and **GenerateBloc
 
 Zero bloat, zero external framework dependencies. Every module is individually toggleable under **Appearance > Utility**, uses native WordPress React components in the admin, and outputs ultra-clean CSS variables on the frontend.
 
+= 🤖 WPIDS Bridge v2, Local MCP Server & Auto-Fallback Modules (2.0 Beta) =
+
+* **Dual-Mode MCP & WordPress Abilities**: Registers native abilities via `wp_register_ability()` (WordPress 6.9+) and exposes a built-in Streamable HTTP JSON-RPC 2.0 MCP endpoint at `/wp-json/utilfoge/v1/mcp` compatible with Antigravity, Claude Code, Codex, and OpenCode.
+* **Pro-First Zero-Conflict Auto-Fallback**: `UTILFOGE_Hook_Module` (Gutenberg-powered GeneratePress Hooks) activates only when GP Premium is inactive; `UTILFOGE_Nuance_Module` (Style Book, Design Tokens & Global Styles) activates only when GenerateBlocks Pro is inactive. Both yield immediately if Pro plugins are activated.
+* **Plugin-Level Safety Snapshots & Pending Approvals**: Every mutating REST/MCP call captures a pre-write snapshot (`{prefix}utilfoge_snapshots`) with one-click rollback. Publish requests from non-admin tokens are saved as drafts and queued in **Appearance > Utility** for admin approval.
+* **Selective Content Model**: Config-as-Code CPTs & Taxonomies, lightweight Option Pages, Site Conversion Profile (`wpids_site_profile`), and Field Bridge for ACF/SCF, Meta Box, and native `post_meta`.
+
+= 🌐 External Services & Privacy Disclosure =
+
+This plugin makes **zero** automatic outbound HTTP requests and sends **no** background telemetry. When the **WPIDS Bridge v2** or **Local MCP Server** module is enabled by an administrator, the plugin exposes authenticated REST endpoints on your own WordPress site so you can optionally connect your own AI coding agent (Antigravity, Claude Code, Codex, OpenCode) or the optional [My WPIDS](https://my.wpids.com) control plane ([Privacy Policy](https://wpids.com/privacy-policy/)). Your site continues operating 100% independently if any external client is disconnected.
+
 == Installation ==
 
 1. Upload the plugin files to the `/wp-content/plugins/utility-for-generatepress` directory, or install the plugin through the WordPress Plugins screen directly.
@@ -92,6 +103,9 @@ Instead of creating separate dark classes for every block, our Dark Mode engine 
 = How does the Gradient Palette builder integrate with Gutenberg? =
 The **Gradient Palette** module provides a drag-and-drop multi-stop gradient builder in the Customizer and automatically registers your presets into WordPress's native `theme.json` palette (`--wp--preset--gradient--*`) as well as `.has-{slug}-gradient-text` and `.has-{slug}-gradient-border` utility classes.
 
+= How do the Local MCP Server and Pending Approvals work? =
+When **WPIDS Bridge v2** and **Local MCP Server & WordPress Abilities** are enabled under **Appearance > Utility**, your site exposes `/wp-json/utilfoge/v1/mcp` protected by a high-entropy bearer token with rate limiting. Every mutating tool automatically creates a pre-write database snapshot before writing, defaults new content to `draft`, and stages any non-admin `publish` request in the **Pending Publish Approvals** queue in WP Admin. You can disable MCP independently of the Bridge at any time.
+
 == Screenshots ==
 
 1. Utility for GeneratePress Dashboard - Toggle modules, run Customizer Sync, and manage GP & GenerateBlocks Export/Import.
@@ -110,6 +124,32 @@ The **Gradient Palette** module provides a drag-and-drop multi-stop gradient bui
 14. Mobile Responsive Design Preview - Fluid typography scaling across desktop, tablet, and mobile viewports.
 
 == Changelog ==
+
+= 1.2.0-beta.1 =
+* Beta Promotion: Promoted Utilfoge 1.2.0 to **Beta 1** after passing PHP 7.4/8.2 syntax lint, 4 `adapter_mode` matrix checks, Foundry Override verification, Lexicon attribute safety tests, 1.1.x backward-compatibility checks, and Relay Bridge/MCP harness verification.
+
+= 1.2.0-alpha.1 =
+* Rebranding: Repositioned plugin as **Utilfoge - Utility for GeneratePress** ("Class-First Developer Framework & AI Companion for GeneratePress + GenerateBlocks"), keeping slug & text-domain `utility-for-generatepress` and 100% backward compatibility with all `1.1.x` option keys.
+* Feature: Grouped modules into 3 clear sections on **Appearance > Utility**:
+  * **Utilities**: `Chroma` (`enable_color_manager`), `Luster` (`enable_gradient_palette`), `Cadence` (`enable_typography`), `Dusk` (`enable_dark_mode`), `Align` (`enable_editor_sync`), `Parcel` (`enable_export_import`).
+  * **Framework**: `Foundry` (`enable_foundry`) — adds a top-level **Foundry** WP Admin menu with 6 sub-menus: `Nuance`, `Lexicon`, `Inlay`, `Archetype`, `Facet`, and `Settings`.
+  * **Connectivity & AI** (independent of Foundry): `Relay Bridge` (`enable_wpids_bridge`) and `Relay MCP` (`enable_mcp_server`).
+* Feature: Added **Lexicon** (`UTILFOGE_Lexicon_Module`) — Custom Attributes UI for GenerateBlocks blocks (safe `WP_HTML_Tag_Processor` rendering without `on*` handlers), searchable **Additional CSS Class(es)** autocomplete picker pulling from Nuance/Lexicon/GB Styles, and CSS Mode / Class Generator sync.
+* Feature: Added **Foundry Settings** toggle between **Pro-First (Auto-Yield)** (default) and **Foundry Override** mode, plus combined Config-as-Code JSON export/import.
+* Feature: Enhanced **Inlay** (`UTILFOGE_Hook_Module`) with Block/HTML/CSS/JS hook types and file-based PHP hook template guidance (zero `eval()`).
+* Feature: Added **Facet** lightweight typed custom field groups (10 core types: text, textarea, number, url, email, image, select, toggle, color, simple group) via Config-as-Code JSON alongside the existing Field Bridge (ACF/SCF, Meta Box, `post_meta`).
+* Security: Preserved fail-closed pre-write snapshots, draft-first mutations, and Pending Publish Approvals queue for non-admin MCP/Bridge calls.
+
+= 2.0.0-beta.1 =
+* Feature: Added WPIDS Bridge v2 REST API (`/wp-json/utilfoge/v1/*`: `/verify`, `/probe`, `/site-tree`, `/intervene`, `/snapshot`, `/rollback`, `/site-profile`) with strict CORS + OPTIONS preflight handling and `?studio_mode=1` iframe support.
+* Feature: Added Dual-Mode Local MCP Server (`/wp-json/utilfoge/v1/mcp`) and native WordPress Abilities API (`wp_register_ability()`) with 14 atomic read/write tools and independent Bridge / MCP module toggles.
+* Feature: Added plugin-level Pre-Write Safety Snapshots (`{prefix}utilfoge_snapshots`) with retention pruning, one-click rollback (restoring pre-existing posts/options and cleanly trashing newly created posts), and Pending Publish Approvals queue.
+* Feature: Added Pro-First Auto-Fallback `UTILFOGE_Hook_Module` (Gutenberg-powered GeneratePress Hooks with CPT singular/archive display conditions) and `UTILFOGE_Nuance_Module` (visual Style Book, Design Tokens, Global Styles, and JSON editor).
+* Feature: Added Pro-Native `sync_nuance` routing to GenerateBlocks Pro Design Tokens (`2.8.0+`) without touching user-created tokens, plus real live drift detection in `/probe` against GP Customizer and GB Pro tokens.
+* Feature: Added `update_menu` intervention and MCP tool with semantic CSS classes (no positional `:nth-child()` assumptions) and root-relative internal URLs.
+* Feature: Added Selective Content Model (`UTILFOGE_Content_Model`) with WP Admin JSON manager for CPTs/Taxonomies, Option Pages, Site Conversion Profile (`wpids_site_profile`), and typed Field Bridge (ACF/SCF, Meta Box, native `post_meta`).
+* Security: Added masked Bridge/MCP token display with Show/Hide toggle, rotation confirmation prompt, copy-ready snippets for Antigravity, Claude Code, Codex (`config.toml`), and OpenCode (`opencode.json`), and brute-force rate limiting on token auth.
+* Cleanup: Removed 21 unused legacy `utilgp-*` PHP, CSS, and JS files for WordPress.org compliance.
 
 = 1.1.03 =
 * Feature: New Customizer Sync module (evolves Editor CSS Sync). Syncs GeneratePress Global Colors two-way with GenerateBlocks Pro Design Tokens (2.8.0+), and exposes Color Management variants and Fluid Typography steps as tokens.

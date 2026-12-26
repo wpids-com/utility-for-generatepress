@@ -1,15 +1,17 @@
-# Utility for GeneratePress
+# Utility for GeneratePress (`v2.0.0-beta.1`)
 
-**Utility for GeneratePress** is a complete **GeneratePress Utility** and **GenerateBlocks** design system companion for WordPress. It connects the **GeneratePress Customizer** with **GenerateBlocks Pro Design Tokens** and **Global Styles**, while adding **Color Management**, automatic **Color Shades**, a **Gradient Palette** builder, **Fluid Typography**, **Dark Mode**, and **GP / GenerateBlocks Export & Import** migration tools.
+**Utility for GeneratePress (`Utilfoge`)** is a complete **GeneratePress Utility**, **GenerateBlocks** design system companion, and **Local MCP Server + WordPress Abilities Adapter** for WordPress. It works Pro-first with **GP Premium** and **GenerateBlocks Pro**, automatically falls back without conflict on Free setups, and lets AI coding agents (**Antigravity**, **Claude Code**, **Codex**, **OpenCode**) or [My WPIDS](https://my.wpids.com) collaborate safely via pre-write snapshots and publish approvals.
 
 ## ✨ Key Features
 
-- **Customizer Sync & Design Token Sync**: Two-way synchronization between GeneratePress Global Colors and GenerateBlocks Pro Design Tokens (`2.8.0+`), plus one-way token export for Color Shades/Variants and Fluid Typography `clamp()` steps, and Gutenberg Editor CSS Sync for Child Theme & Additional CSS.
-- **Color Management & Color Shades**: Automatically generate 9-step lightness scales (`10–90`), Complementary/Triadic/Analogous harmonies, and bulk-import `:root` CSS variables into GeneratePress Global Colors.
-- **Gradient Palette**: Visual drag-and-drop linear and radial gradient builder with native `theme.json` preset registration (`--wp--preset--gradient--*`) and text/border gradient utility classes.
-- **Fluid Typography**: Dynamic responsive scaling using CSS `clamp()` with modular scale ratios and a real-time visualization wizard.
-- **Dynamic Dark Mode**: High-performance dark mode switching with mathematical HSL contrast boosting, `.dark` CSS variable overrides, and desktop/mobile/sticky dark mode logo replacement.
-- **GP Export / GP Import & GenerateBlocks Export / Import**: Backup and migrate GeneratePress settings, GP Elements (`gp_elements`), GenerateBlocks Global Styles, Design Tokens, Style Categories, Local Patterns, Asset Library SVGs/Icons, Forms, Display Conditions, and Overlay Panels.
+- **WPIDS Bridge v2 & Local MCP Server (`/wp-json/utilfoge/v1`)**: Dual-mode WordPress Abilities API (`wp_register_ability()`) + Streamable HTTP JSON-RPC 2.0 MCP endpoint (`/mcp`) with constant-time bearer auth, brute-force rate limiting, strict CORS, and independent Bridge / MCP toggles.
+- **Safety Snapshots, Draft-First & Pending Approvals**: Every mutating REST/MCP call automatically captures a pre-write snapshot (`{prefix}utilfoge_snapshots`) with one-click rollback. Non-admin `publish` requests are staged as `draft` and queued in WP Admin for explicit approval.
+- **Auto-Fallback GP Hooks & Style Book (Nuance)**:
+  - **GP Hooks (`UTILFOGE_Hook_Module`)**: Activates automatically when GP Premium is inactive; immediately yields when `GP_PREMIUM_VERSION` is active.
+  - **Style Book & Nuance (`UTILFOGE_Nuance_Module`)**: Visual Design Tokens, Global Styles, and Style Book UI when GB Pro is inactive; immediately yields when `GENERATEBLOCKS_PRO_VERSION` is active and routes `sync_nuance` to GB Pro Design Tokens.
+- **Selective Content Model & Field Bridge**: Config-as-Code CPTs & Taxonomies, lightweight Option Pages, Site Conversion Profile (`wpids_site_profile`), and typed Field Bridge for ACF/SCF, Meta Box, and native `post_meta`.
+- **Customizer Sync & Design Token Sync**: Two-way synchronization between GeneratePress Global Colors and GenerateBlocks Pro Design Tokens (`2.8.0+`), plus one-way token export for Color Shades/Variants and Fluid Typography `clamp()` steps, and Gutenberg Editor CSS Sync.
+- **Color Management, Gradient Palette, Fluid Typography, Dark Mode & Export/Import**: Full GeneratePress & GenerateBlocks visual toolkit with zero vendor lock-in.
 
 ## 🚀 Installation
 
@@ -25,7 +27,7 @@
 
 ## 📄 License
 
-This project is licensed under the GPL-2.0 License.
+This project is licensed under the GPL-2.0+ License.
 
 ---
 *Created and maintained by [WPIDS](https://wpids.com).*

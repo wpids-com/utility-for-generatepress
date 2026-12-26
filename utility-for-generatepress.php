@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name:       Utility for GeneratePress
+ * Plugin Name:       Utilfoge - Utility for GeneratePress
  * Plugin URI:        https://wpids.com/utility-for-generatepress
- * Description:       The complete GeneratePress Utility & GenerateBlocks companion: Customizer Sync & Design Token Sync, Color Management & Color Shades, Gradient Palette, Fluid Typography, Dark Mode, Global Styles, and GP / GenerateBlocks Export & Import.
- * Version:           1.1.03
+ * Description:       Class-First Developer Framework & AI Companion for GeneratePress + GenerateBlocks: Chroma, Luster, Cadence, Dusk, Align, Parcel, Foundry (Nuance, Lexicon, Inlay, Archetype, Facet), and Relay Bridge/MCP.
+ * Version:           1.2.0-beta.1
  * Author:            WPIDS
  * Author URI:        https://wpids.com
  * License:           GPL-2.0+
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'UTILFOGE_VERSION', '1.1.03' );
+define( 'UTILFOGE_VERSION', '1.2.0-beta.1' );
 define( 'UTILFOGE_FILE', __FILE__ );
 define( 'UTILFOGE_PLUGIN_DIR', plugin_dir_path( UTILFOGE_FILE ) );
 define( 'UTILFOGE_PLUGIN_URL', plugin_dir_url( UTILFOGE_FILE ) );
