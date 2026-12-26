@@ -761,25 +761,36 @@
 					el(
 						PanelBody,
 						{ title: 'Blocks Elements', initialOpen: true },
-						componentsList.map( function ( comp ) {
-							return el(
+						componentsList.length === 0
+							? el(
 								'div',
-								{ key: comp.slug, className: 'utilfoge-sidebar-item' },
-								el(
-									'div',
-									null,
-									el( 'strong', null, comp.label ),
-									el( 'span', { className: 'utilfoge-sidebar-meta' }, comp.category )
-								),
+								null,
+								el( 'p', { style: { fontSize: '12px', color: '#646970', marginTop: 0 } }, 'No unsynced Blocks Elements yet.' ),
 								el(
 									Button,
-									{ variant: 'secondary', isSmall: true, onClick: function () { insertComponent( comp ); } },
-									'Insert'
+									{ variant: 'primary', isSmall: true, href: config.addElementUrl, target: '_blank' },
+									'+ Add Blocks Elements'
 								)
-							);
-						} ),
+							)
+							: componentsList.map( function ( comp ) {
+								return el(
+									'div',
+									{ key: comp.slug, className: 'utilfoge-sidebar-item' },
+									el(
+										'div',
+										null,
+										el( 'strong', null, comp.label ),
+										el( 'span', { className: 'utilfoge-sidebar-meta' }, comp.category )
+									),
+									el(
+										Button,
+										{ variant: 'secondary', isSmall: true, onClick: function () { insertComponent( comp ); } },
+										'Insert'
+									)
+								);
+							} ),
 						el( 'p', { style: { marginTop: '10px', marginBottom: 0 } },
-							el( Button, { variant: 'link', isSmall: true, href: config.nuanceUrl, target: '_blank' }, 'Open Nuance Library' )
+							el( Button, { variant: 'link', isSmall: true, href: config.nuanceUrl, target: '_blank' }, 'Open Nuance Workbench' )
 						)
 					),
 					el(

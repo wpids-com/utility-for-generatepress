@@ -21,6 +21,7 @@ class UTILFOGE_Nuance_Module {
 
 	const OPTION_KEY        = 'wpids_nuance_config';
 	const COMPONENTS_OPTION = 'utilfoge_nuance_components';
+	const ELEMENT_META_KEY  = '_utilfoge_blocks_element';
 	const CHILD_MARKER      = '.utilfoge-child';
 
 	/**
@@ -236,16 +237,187 @@ class UTILFOGE_Nuance_Module {
 	}
 
 	/**
-	 * Load saved components merged with defaults.
+	 * Load site-owned unsynced Blocks Elements (`wp_block` CPT with
+	 * `wp_pattern_sync_status = 'unsynced'` and `_utilfoge_blocks_element = '1'`).
+	 * Starts empty on a new site so the Workbench shows a clean empty state.
+	 *
+	 * @return array<int, array>
+	 */
+	public static function get_blocks_elements() {
+		$posts = get_posts(
+			array(
+				'post_type'      => 'wp_block',
+				'post_status'    => array( 'publish', 'draft' ),
+				'posts_per_page' => 100,
+				'orderby'        => 'date',
+				'order'          => 'DESC',
+				'meta_query'     => array(
+					array(
+						'key'   => self::ELEMENT_META_KEY,
+						'value' => '1',
+					),
+				),
+				'no_found_rows'  => true,
+			)
+		);
+
+		$elements = array();
+		foreach ( $posts as $post ) {
+			$category = (string) get_post_meta( $post->ID, '_utilfoge_element_category', true );
+			$desc     = (string) get_post_meta( $post->ID, '_utilfoge_element_desc', true );
+			$rendered = function_exists( 'do_blocks' ) ? do_blocks( $post->post_content ) : $post->post_content;
+
+			$elements[] = array(
+				'id'          => (int) $post->ID,
+				'slug'        => $post->post_name ?: ( 'element-' . (int) $post->ID ),
+				'label'       => $post->post_title ?: __( 'Untitled Element', 'utility-for-generatepress' ),
+				'category'    => '' !== $category ? $category : 'Element',
+				'description' => $desc,
+				'status'      => $post->post_status,
+				'sync_status' => 'unsynced',
+				'blocks'      => $post->post_content,
+				'rendered'    => $rendered,
+				'edit_url'    => admin_url( 'post.php?post=' . (int) $post->ID . '&action=edit' ),
+			);
+		}
+
+		return $elements;
+	}
+
+	/**
+	 * Load saved components (delegates to live unsynced Blocks Elements).
 	 *
 	 * @return array<int, array>
 	 */
 	public static function get_components() {
-		$saved = get_option( self::COMPONENTS_OPTION, array() );
-		if ( ! is_array( $saved ) || empty( $saved ) ) {
-			return self::get_default_components();
+		return self::get_blocks_elements();
+	}
+
+	/**
+	 * Create starter unsynced `wp_block` Blocks Elements on explicit user request.
+	 *
+	 * @return array<int, array> Updated Blocks Elements list.
+	 */
+	public static function install_starter_elements() {
+		$starters = array_slice( self::get_default_components(), 0, 6 );
+		foreach ( $starters as $item ) {
+			$existing = get_posts(
+				array(
+					'post_type'      => 'wp_block',
+					'post_status'    => array( 'publish', 'draft' ),
+					'name'           => sanitize_title( $item['slug'] ),
+					'posts_per_page' => 1,
+					'meta_key'       => self::ELEMENT_META_KEY,
+					'meta_value'     => '1',
+					'fields'         => 'ids',
+				)
+			);
+			if ( ! empty( $existing ) ) {
+				continue;
+			}
+			$pid = wp_insert_post(
+				array(
+					'post_type'    => 'wp_block',
+					'post_status'  => 'publish',
+					'post_title'   => sanitize_text_field( $item['label'] ),
+					'post_name'    => sanitize_title( $item['slug'] ),
+					'post_content' => wp_slash( (string) $item['blocks'] ),
+				)
+			);
+			if ( $pid && ! is_wp_error( $pid ) ) {
+				update_post_meta( $pid, 'wp_pattern_sync_status', 'unsynced' );
+				update_post_meta( $pid, self::ELEMENT_META_KEY, '1' );
+				update_post_meta( $pid, '_utilfoge_element_category', sanitize_text_field( $item['category'] ) );
+				update_post_meta( $pid, '_utilfoge_element_desc', sanitize_text_field( $item['description'] ) );
+			}
 		}
-		return array_values( $saved );
+		return self::get_blocks_elements();
+	}
+
+	/**
+	 * Resolve live preview URLs & Inlay override status for Classic GeneratePress Theme Templates.
+	 *
+	 * @return array<int, array>
+	 */
+	public static function get_theme_template_previews() {
+		$home_url = home_url( '/' );
+
+		$latest_post = get_posts( array( 'post_type' => 'post', 'post_status' => 'publish', 'posts_per_page' => 1, 'fields' => 'ids' ) );
+		$post_url    = ! empty( $latest_post ) ? get_permalink( $latest_post[0] ) : $home_url;
+
+		$front_id    = (int) get_option( 'page_on_front', 0 );
+		$sample_page = get_posts(
+			array(
+				'post_type'      => 'page',
+				'post_status'    => 'publish',
+				'posts_per_page' => 1,
+				'post__not_in'   => $front_id ? array( $front_id ) : array(),
+				'fields'         => 'ids',
+			)
+		);
+		$page_url = ! empty( $sample_page ) ? get_permalink( $sample_page[0] ) : $home_url;
+
+		$blog_id     = (int) get_option( 'page_for_posts', 0 );
+		$archive_url = $blog_id ? get_permalink( $blog_id ) : '';
+		if ( ! $archive_url ) {
+			$cats        = get_categories( array( 'number' => 1 ) );
+			$archive_url = ( ! empty( $cats ) && ! is_wp_error( $cats ) ) ? get_category_link( $cats[0]->term_id ) : $home_url;
+		}
+
+		$search_url = add_query_arg( 's', 'a', $home_url );
+		$not_found  = home_url( '/utilfoge-preview-404-template/' );
+
+		$url_map = array(
+			'front-page'  => $home_url,
+			'page'        => $page_url,
+			'single-post' => $post_url,
+			'archive'     => $archive_url,
+			'search'      => $search_url,
+			'404'         => $not_found,
+			'site-header' => $home_url,
+			'site-footer' => $home_url,
+			'sidebar'     => $post_url,
+		);
+
+		$active_inlays = array();
+		if ( class_exists( 'UTILFOGE_Hook_Module' ) ) {
+			$inlay_posts = get_posts(
+				array(
+					'post_type'      => UTILFOGE_Hook_Module::POST_TYPE,
+					'post_status'    => 'publish',
+					'posts_per_page' => 50,
+					'no_found_rows'  => true,
+				)
+			);
+			foreach ( $inlay_posts as $ip ) {
+				$hk = (string) get_post_meta( $ip->ID, '_utilfoge_hook_name', true );
+				if ( '' !== $hk && ! isset( $active_inlays[ $hk ] ) ) {
+					$active_inlays[ $hk ] = (int) $ip->ID;
+				}
+			}
+		}
+
+		$out = array();
+		foreach ( self::get_theme_templates() as $tpl ) {
+			$hook_key   = $tpl['hook'];
+			$inlay_id   = $active_inlays[ $hook_key ] ?? 0;
+			$preview    = $url_map[ $tpl['slug'] ] ?? $home_url;
+			$action_url = $inlay_id
+				? admin_url( 'post.php?post=' . $inlay_id . '&action=edit' )
+				: admin_url( 'post-new.php?post_type=' . UTILFOGE_Hook_Module::POST_TYPE . '&inlay_type=block' );
+
+			$out[] = array_merge(
+				$tpl,
+				array(
+					'preview_url'   => add_query_arg( 'utilfoge_preview', '1', $preview ),
+					'display_url'   => preg_replace( '#^https?://#i', '', $preview ),
+					'has_inlay'     => $inlay_id > 0,
+					'inlay_id'      => $inlay_id,
+					'customize_url' => $action_url,
+				)
+			);
+		}
+		return $out;
 	}
 
 	/**
@@ -462,6 +634,8 @@ class UTILFOGE_Nuance_Module {
 		}
 
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_workbench_assets' ) );
+		add_action( 'rest_api_init', array( $this, 'register_rest_routes' ) );
+		add_action( 'wp_insert_post', array( $this, 'tag_new_blocks_element' ), 10, 3 );
 		add_action( 'admin_post_utilfoge_save_nuance', array( $this, 'handle_admin_save' ) );
 		add_action( 'admin_post_utilfoge_build_child_theme', array( $this, 'handle_build_child_theme' ) );
 		add_action( 'admin_post_utilfoge_download_child_theme', array( $this, 'handle_download_child_theme' ) );
@@ -471,7 +645,93 @@ class UTILFOGE_Nuance_Module {
 	}
 
 	/**
-	 * Enqueue Nuance Workbench assets on Design System tab and Media Library on Child Theme tab.
+	 * Automatically mark new `wp_block` created from "+ Add Blocks Elements" as
+	 * strictly unsynced (`wp_pattern_sync_status = 'unsynced'`) and owned by Nuance.
+	 *
+	 * @param int     $post_id Post ID.
+	 * @param WP_Post $post    Post object.
+	 * @param bool    $update  Whether this is an update.
+	 */
+	public function tag_new_blocks_element( $post_id, $post, $update ) {
+		if ( $update || ! $post || 'wp_block' !== $post->post_type || ! is_admin() ) {
+			return;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( isset( $_GET['utilfoge_element'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['utilfoge_element'] ) ) ) {
+			update_post_meta( $post_id, 'wp_pattern_sync_status', 'unsynced' );
+			update_post_meta( $post_id, self::ELEMENT_META_KEY, '1' );
+		}
+	}
+
+	/**
+	 * Register REST endpoints for Nuance Workbench Blocks Elements actions.
+	 */
+	public function register_rest_routes() {
+		register_rest_route(
+			UTILFOGE_Bridge::REST_NAMESPACE,
+			'/nuance/load-starters',
+			array(
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( $this, 'rest_load_starters' ),
+					'permission_callback' => array( 'UTILFOGE_Lexicon_Module', 'rest_can_edit' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			UTILFOGE_Bridge::REST_NAMESPACE,
+			'/nuance/delete-element',
+			array(
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( $this, 'rest_delete_element' ),
+					'permission_callback' => array( 'UTILFOGE_Lexicon_Module', 'rest_can_edit' ),
+				),
+			)
+		);
+	}
+
+	/**
+	 * REST handler: install starter unsynced `wp_block` Blocks Elements.
+	 *
+	 * @return WP_REST_Response
+	 */
+	public function rest_load_starters() {
+		$elements = self::install_starter_elements();
+		return rest_ensure_response(
+			array(
+				'success'  => true,
+				'elements' => $elements,
+			)
+		);
+	}
+
+	/**
+	 * REST handler: delete a Blocks Element `wp_block` post cleanly.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function rest_delete_element( $request ) {
+		$params = $request->get_json_params();
+		$pid    = absint( is_array( $params ) ? ( $params['id'] ?? 0 ) : 0 );
+		$post   = $pid ? get_post( $pid ) : null;
+		if ( ! $post || 'wp_block' !== $post->post_type || '1' !== (string) get_post_meta( $pid, self::ELEMENT_META_KEY, true ) ) {
+			return new WP_Error( 'invalid_element', __( 'Blocks Element not found.', 'utility-for-generatepress' ), array( 'status' => 404 ) );
+		}
+		wp_trash_post( $pid );
+		return rest_ensure_response(
+			array(
+				'success'  => true,
+				'elements' => self::get_blocks_elements(),
+			)
+		);
+	}
+
+	/**
+	 * Enqueue Nuance Workbench assets on Workbench tabs (Design System, Blocks Elements,
+	 * Theme Templates) and Media Library on Child Theme tab.
 	 *
 	 * @param string $hook Current admin screen hook.
 	 */
@@ -485,7 +745,7 @@ class UTILFOGE_Nuance_Module {
 			wp_enqueue_media();
 			return;
 		}
-		if ( 'design_system' !== $tab ) {
+		if ( ! in_array( $tab, array( 'design_system', 'blocks_elements', 'theme_templates' ), true ) ) {
 			return;
 		}
 
@@ -512,21 +772,26 @@ class UTILFOGE_Nuance_Module {
 			'utilfoge-nuance-workbench',
 			'utilfogeNuanceWorkbenchData',
 			array(
-				'classes'        => class_exists( 'UTILFOGE_Lexicon_Module' ) ? UTILFOGE_Lexicon_Module::get_autocomplete_classes() : array(),
-				'tokens'         => array(
+				'initialLens'       => $tab,
+				'classes'           => class_exists( 'UTILFOGE_Lexicon_Module' ) ? UTILFOGE_Lexicon_Module::get_autocomplete_classes() : array(),
+				'tokens'            => array(
 					'colors'     => $cfg['colors'],
 					'typography' => $cfg['typography'],
 					'spacing'    => $cfg['spacing'],
 				),
-				'components'     => self::get_components(),
-				'rules'          => $cfg['anti_slop_rules'],
-				'nuanceHash'     => $cfg['nuance_hash'] ?: self::compute_hash( $cfg ),
-				'sitePreviewUrl' => add_query_arg( 'utilfoge_preview', '1', $site_url ),
-				'siteDisplayUrl' => $display_url,
-				'restRoot'       => esc_url_raw( rest_url() ),
-				'saveStylePath'  => UTILFOGE_Bridge::REST_NAMESPACE . '/lexicon/save-style',
-				'saveTokensPath' => UTILFOGE_Bridge::REST_NAMESPACE . '/lexicon/save-tokens',
-				'restNonce'      => wp_create_nonce( 'wp_rest' ),
+				'elements'          => self::get_blocks_elements(),
+				'themeTemplates'    => self::get_theme_template_previews(),
+				'addElementUrl'     => admin_url( 'post-new.php?post_type=wp_block&utilfoge_element=1' ),
+				'rules'             => $cfg['anti_slop_rules'],
+				'nuanceHash'        => $cfg['nuance_hash'] ?: self::compute_hash( $cfg ),
+				'sitePreviewUrl'    => add_query_arg( 'utilfoge_preview', '1', $site_url ),
+				'siteDisplayUrl'    => $display_url,
+				'restRoot'          => esc_url_raw( rest_url() ),
+				'saveStylePath'     => UTILFOGE_Bridge::REST_NAMESPACE . '/lexicon/save-style',
+				'saveTokensPath'    => UTILFOGE_Bridge::REST_NAMESPACE . '/lexicon/save-tokens',
+				'loadStartersPath'  => UTILFOGE_Bridge::REST_NAMESPACE . '/nuance/load-starters',
+				'deleteElementPath' => UTILFOGE_Bridge::REST_NAMESPACE . '/nuance/delete-element',
+				'restNonce'         => wp_create_nonce( 'wp_rest' ),
 			)
 		);
 	}
@@ -828,7 +1093,7 @@ class UTILFOGE_Nuance_Module {
 		$is_readonly = ( defined( 'DISALLOW_FILE_MODS' ) && DISALLOW_FILE_MODS );
 		$theme       = wp_get_theme();
 
-		if ( 'design_system' === $tab ) :
+		if ( in_array( $tab, array( 'design_system', 'blocks_elements', 'theme_templates' ), true ) ) :
 			$site_display = preg_replace( '#^https?://#i', '', home_url( '/' ) );
 			?>
 			<div class="uf-wb-shell">
@@ -839,9 +1104,10 @@ class UTILFOGE_Nuance_Module {
 							<?php esc_html_e( 'Nuance', 'utility-for-generatepress' ); ?>
 						</h1>
 						<nav class="uf-wb-nav" aria-label="<?php esc_attr_e( 'Nuance navigation', 'utility-for-generatepress' ); ?>">
-							<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-nuance&tab=design_system' ) ); ?>" class="is-active"><?php esc_html_e( 'Design System', 'utility-for-generatepress' ); ?></a>
-							<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-nuance&tab=blocks_elements' ) ); ?>"><?php esc_html_e( 'Blocks Elements', 'utility-for-generatepress' ); ?></a>
-							<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-nuance&tab=theme_templates' ) ); ?>"><?php esc_html_e( 'Theme Templates', 'utility-for-generatepress' ); ?></a>
+							<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-nuance&tab=design_system' ) ); ?>" data-wb-lens="design_system" class="<?php echo 'design_system' === $tab ? 'is-active' : ''; ?>"><?php esc_html_e( 'Design System', 'utility-for-generatepress' ); ?></a>
+							<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-nuance&tab=blocks_elements' ) ); ?>" data-wb-lens="blocks_elements" class="<?php echo 'blocks_elements' === $tab ? 'is-active' : ''; ?>"><?php esc_html_e( 'Blocks Elements', 'utility-for-generatepress' ); ?></a>
+							<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-nuance&tab=theme_templates' ) ); ?>" data-wb-lens="theme_templates" class="<?php echo 'theme_templates' === $tab ? 'is-active' : ''; ?>"><?php esc_html_e( 'Theme Templates', 'utility-for-generatepress' ); ?></a>
+							<span class="uf-wb-nav-sep" aria-hidden="true"></span>
 							<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-nuance&tab=json' ) ); ?>"><?php esc_html_e( 'JSON', 'utility-for-generatepress' ); ?></a>
 							<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-nuance&tab=child_theme' ) ); ?>"><?php esc_html_e( 'Child Theme', 'utility-for-generatepress' ); ?></a>
 							<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-foundry' ) ); ?>"><?php esc_html_e( '← Foundry', 'utility-for-generatepress' ); ?></a>
@@ -849,7 +1115,7 @@ class UTILFOGE_Nuance_Module {
 					</div>
 					<div class="uf-wb-topbar__right">
 						<div class="uf-wb-segmented" role="group" aria-label="<?php esc_attr_e( 'Canvas mode', 'utility-for-generatepress' ); ?>">
-							<button type="button" id="uf-wb-mode-stylebook" class="is-active"><?php esc_html_e( 'Style Book', 'utility-for-generatepress' ); ?></button>
+							<button type="button" id="uf-wb-mode-nuance" class="is-active"><?php esc_html_e( 'Nuance', 'utility-for-generatepress' ); ?></button>
 							<button type="button" id="uf-wb-mode-site"><?php esc_html_e( 'Site Preview', 'utility-for-generatepress' ); ?></button>
 						</div>
 						<button type="button" class="components-button is-primary uf-wb-save-btn" id="uf-wb-top-save">
@@ -864,7 +1130,7 @@ class UTILFOGE_Nuance_Module {
 						<div class="uf-wb-browser" id="uf-wb-browser">
 							<div class="uf-wb-browser__bar">
 								<div class="uf-wb-browser__dots" aria-hidden="true"><span></span><span></span><span></span></div>
-								<div class="uf-wb-browser__url" id="uf-wb-browser-url"><?php echo esc_html( $site_display . ' (Style Book)' ); ?></div>
+								<div class="uf-wb-browser__url" id="uf-wb-browser-url"><?php echo esc_html( $site_display . ' (Nuance)' ); ?></div>
 								<div class="uf-wb-viewport-btns" role="group" aria-label="<?php esc_attr_e( 'Responsive viewport', 'utility-for-generatepress' ); ?>">
 									<button type="button" data-viewport="desktop" class="is-active" title="<?php esc_attr_e( 'Desktop', 'utility-for-generatepress' ); ?>">
 										<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
@@ -877,8 +1143,10 @@ class UTILFOGE_Nuance_Module {
 									</button>
 								</div>
 							</div>
+							<div id="uf-wb-subbar" class="uf-wb-subbar" hidden></div>
 							<div class="uf-wb-browser__frames">
-								<iframe id="uf-wb-stylebook-frame" class="uf-wb-frame" title="<?php esc_attr_e( 'Nuance Style Book Preview', 'utility-for-generatepress' ); ?>"></iframe>
+								<iframe id="uf-wb-nuance-frame" class="uf-wb-frame" title="<?php esc_attr_e( 'Nuance Workbench Preview', 'utility-for-generatepress' ); ?>"></iframe>
+								<iframe id="uf-wb-template-frame" class="uf-wb-frame" title="<?php esc_attr_e( 'Theme Template Preview', 'utility-for-generatepress' ); ?>" hidden></iframe>
 								<iframe id="uf-wb-site-frame" class="uf-wb-frame" title="<?php esc_attr_e( 'Live Site Preview', 'utility-for-generatepress' ); ?>" hidden></iframe>
 							</div>
 						</div>
@@ -923,100 +1191,7 @@ class UTILFOGE_Nuance_Module {
 					<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'Invalid JSON payload. Nothing was changed.', 'utility-for-generatepress' ); ?></p></div>
 				<?php endif; ?>
 
-				<?php if ( 'blocks_elements' === $tab ) : ?>
-					<div class="utilfoge-card">
-						<div class="utilfoge-card__header">
-							<div>
-								<h2><?php esc_html_e( 'Blocks Elements Library', 'utility-for-generatepress' ); ?></h2>
-								<p><?php esc_html_e( 'Class-first UI library components ready for one-click insert inside the Block Editor Nuance sidebar.', 'utility-for-generatepress' ); ?></p>
-							</div>
-						</div>
-						<div class="utilfoge-card__body">
-							<div class="utilfoge-table-wrap">
-								<table class="widefat striped">
-									<thead>
-										<tr>
-											<th><?php esc_html_e( 'Component', 'utility-for-generatepress' ); ?></th>
-											<th><?php esc_html_e( 'Slug', 'utility-for-generatepress' ); ?></th>
-											<th><?php esc_html_e( 'Category', 'utility-for-generatepress' ); ?></th>
-											<th><?php esc_html_e( 'Description', 'utility-for-generatepress' ); ?></th>
-										</tr>
-									</thead>
-									<tbody>
-										<?php foreach ( $components as $comp ) : ?>
-											<tr>
-												<td><strong><?php echo esc_html( $comp['label'] ); ?></strong></td>
-												<td><code><?php echo esc_html( $comp['slug'] ); ?></code></td>
-												<td><span class="utilfoge-pill utilfoge-pill--muted"><?php echo esc_html( $comp['category'] ); ?></span></td>
-												<td><?php echo esc_html( $comp['description'] ); ?></td>
-											</tr>
-										<?php endforeach; ?>
-									</tbody>
-								</table>
-							</div>
-						</div>
-					</div>
-
-					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="utilfoge-card">
-						<input type="hidden" name="action" value="utilfoge_save_nuance" />
-						<input type="hidden" name="save_mode" value="components" />
-						<input type="hidden" name="return_tab" value="blocks_elements" />
-						<?php wp_nonce_field( 'utilfoge_save_nuance_nonce' ); ?>
-						<div class="utilfoge-card__header">
-							<div>
-								<h2><?php esc_html_e( 'Customize Component Catalog (JSON)', 'utility-for-generatepress' ); ?></h2>
-								<p><?php esc_html_e( 'Add, update, or export your class-first block templates as JSON.', 'utility-for-generatepress' ); ?></p>
-							</div>
-						</div>
-						<div class="utilfoge-card__body">
-							<textarea name="components_json" rows="16" class="utilfoge-snippet-area"><?php echo esc_textarea( (string) wp_json_encode( $components, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) ); ?></textarea>
-							<div class="utilfoge-form-footer">
-								<button type="submit" class="components-button is-primary"><?php esc_html_e( 'Save Components', 'utility-for-generatepress' ); ?></button>
-							</div>
-						</div>
-					</form>
-
-				<?php elseif ( 'theme_templates' === $tab ) : ?>
-					<div class="utilfoge-card">
-						<div class="utilfoge-card__header">
-							<div>
-								<h2><?php esc_html_e( 'Classic Theme Templates', 'utility-for-generatepress' ); ?></h2>
-								<p><?php esc_html_e( 'Create classic GeneratePress template overrides backed by Inlay Blocks and native GP hooks.', 'utility-for-generatepress' ); ?></p>
-							</div>
-						</div>
-						<div class="utilfoge-card__body">
-							<div class="utilfoge-table-wrap">
-								<table class="widefat striped">
-									<thead>
-										<tr>
-											<th><?php esc_html_e( 'Template', 'utility-for-generatepress' ); ?></th>
-											<th><?php esc_html_e( 'Recommended Hook', 'utility-for-generatepress' ); ?></th>
-											<th><?php esc_html_e( 'Location', 'utility-for-generatepress' ); ?></th>
-											<th><?php esc_html_e( 'Purpose', 'utility-for-generatepress' ); ?></th>
-											<th><?php esc_html_e( 'Action', 'utility-for-generatepress' ); ?></th>
-										</tr>
-									</thead>
-									<tbody>
-										<?php foreach ( $templates as $tpl ) : ?>
-											<tr>
-												<td><strong><?php echo esc_html( $tpl['label'] ); ?></strong></td>
-												<td><code><?php echo esc_html( $tpl['hook'] ); ?></code></td>
-												<td><span class="utilfoge-pill utilfoge-pill--info"><?php echo esc_html( $tpl['location'] ); ?></span></td>
-												<td><?php echo esc_html( $tpl['desc'] ); ?></td>
-												<td>
-													<a class="components-button is-secondary" href="<?php echo esc_url( admin_url( 'post-new.php?post_type=' . UTILFOGE_Hook_Module::POST_TYPE . '&inlay_type=block' ) ); ?>">
-														<?php esc_html_e( 'Create Inlay Block', 'utility-for-generatepress' ); ?>
-													</a>
-												</td>
-											</tr>
-										<?php endforeach; ?>
-									</tbody>
-								</table>
-							</div>
-						</div>
-					</div>
-
-				<?php elseif ( 'json' === $tab ) : ?>
+				<?php if ( 'json' === $tab ) : ?>
 					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="utilfoge-card">
 						<input type="hidden" name="action" value="utilfoge_save_nuance" />
 						<input type="hidden" name="save_mode" value="json" />

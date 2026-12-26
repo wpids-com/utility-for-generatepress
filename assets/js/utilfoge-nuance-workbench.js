@@ -7,7 +7,8 @@
 	}
 
 	var state = {
-		canvasMode: 'stylebook', // 'stylebook' | 'site'
+		canvasMode: 'nuance',    // 'nuance' | 'site'
+		lens: data.initialLens || 'design_system', // 'design_system' | 'blocks_elements' | 'theme_templates'
 		viewport: 'desktop',     // 'desktop' | 'tablet' | 'mobile'
 		sidebarTab: 'styles',    // 'styles' | 'tokens'
 		editorMode: 'css',       // 'visual' | 'css'
@@ -19,13 +20,23 @@
 			typography: Object.assign( {}, ( data.tokens && data.tokens.typography ) || {} ),
 			spacing: Object.assign( {}, ( data.tokens && data.tokens.spacing ) || {} ),
 		},
-		components: Array.isArray( data.components ) ? data.components : [],
+		elements: Array.isArray( data.elements ) ? data.elements : [],
+		themeTemplates: Array.isArray( data.themeTemplates ) ? data.themeTemplates : [],
+		activeTemplateSlug: ( Array.isArray( data.themeTemplates ) && data.themeTemplates.length > 0 ) ? data.themeTemplates[ 0 ].slug : 'front-page',
 		rules: Array.isArray( data.rules ) ? data.rules : [],
 		nuanceHash: data.nuanceHash || '',
 		editing: null,
 		dirtyTokens: false,
 		dirtyStyle: false,
 		siteLoaded: false,
+		// Clean Design Tokens UI state
+		tokenFilter: 'all',        // 'all' | 'colors' | 'values'
+		tokenSearchOpen: false,
+		tokenSearch: '',
+		tokenRawMode: false,
+		expandedToken: '',         // e.g. 'colors:--accent'
+		collapsedGroups: {},
+		addingToken: false,
 	};
 
 	function escHtml( str ) {
@@ -73,7 +84,7 @@
 		return css;
 	}
 
-	function buildStyleBookDoc() {
+	function buildDesignSystemDoc() {
 		var colorSwatches = Object.keys( state.tokens.colors ).map( function ( k ) {
 			var v = state.tokens.colors[ k ];
 			return '<button type="button" class="sb-swatch" data-token="' + escHtml( k ) + '">'
@@ -81,13 +92,6 @@
 				+ '<span class="sb-swatch__key">' + escHtml( k ) + '</span>'
 				+ '<span class="sb-swatch__val">' + escHtml( v ) + '</span>'
 				+ '</button>';
-		} ).join( '' );
-
-		var componentsHtml = state.components.slice( 0, 6 ).map( function ( comp ) {
-			return '<div class="sb-comp-card">'
-				+ '<div class="sb-comp-card__meta"><strong>' + escHtml( comp.label ) + '</strong><span>' + escHtml( comp.category ) + '</span></div>'
-				+ '<div class="sb-comp-card__stage">' + ( comp.blocks || '' ) + '</div>'
-				+ '</div>';
 		} ).join( '' );
 
 		var rulesList = state.rules.map( function ( r ) {
@@ -119,10 +123,6 @@
 			+ '.sb-swatch__key{display:block;font-size:12px;font-family:monospace;color:#111827;font-weight:600;}'
 			+ '.sb-swatch__val{display:block;font-size:11px;color:#6b7280;font-family:monospace;}'
 			+ '.sb-btn-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:20px;}'
-			+ '.sb-comp-card{border:1px solid #e5e7eb;border-radius:8px;margin-bottom:16px;overflow:hidden;background:#fff;}'
-			+ '.sb-comp-card__meta{display:flex;justify-content:space-between;padding:10px 14px;background:#f9fafb;border-bottom:1px solid #e5e7eb;font-size:12px;}'
-			+ '.sb-comp-card__meta span{color:#6b7280;font-size:11px;}'
-			+ '.sb-comp-card__stage{padding:18px;}'
 			+ '.sb-rules summary{cursor:pointer;font-weight:600;font-size:13px;color:#374151;}'
 			+ '.sb-rules ol{margin:10px 0 0;padding-left:20px;font-size:13px;color:#4b5563;line-height:1.65;}'
 			+ '</style>'
@@ -149,18 +149,17 @@
 			+   '<div class="sb-swatches">' + colorSwatches + '</div>'
 			+ '</div>'
 			+ '<div class="sb-section">'
-			+   '<div class="sb-section__head"><span>COMPONENTS &amp; ELEMENTS</span><span>LIVE CLASSES</span></div>'
+			+   '<div class="sb-section__head"><span>UI PRIMITIVES</span><span>LIVE CLASSES</span></div>'
 			+   '<div class="sb-btn-row">'
 			+     '<a href="#primary" class="wpids-btn-primary" onclick="return false;">Primary Button</a>'
 			+     '<a href="#ghost" class="wpids-btn-ghost" onclick="return false;">Ghost Button</a>'
 			+     '<span class="wpids-badge">Badge Pill</span>'
 			+   '</div>'
-			+   '<div class="wpids-grid-3" style="margin-bottom:24px;">'
+			+   '<div class="wpids-grid-3">'
 			+     '<div class="wpids-card"><h3 style="margin-top:0;">Surface Card</h3><p style="margin-bottom:0;">Styled by .wpids-card using shared radius and surface tokens.</p></div>'
-			+     '<div class="wpids-card"><h3 style="margin-top:0;">Token Sync</h3><p style="margin-bottom:0;">Edits in Lexicon update Style Book and Site Preview instantly.</p></div>'
+			+     '<div class="wpids-card"><h3 style="margin-top:0;">Token Sync</h3><p style="margin-bottom:0;">Edits in Lexicon update Nuance and Site Preview instantly.</p></div>'
 			+     '<div class="wpids-card"><h3 style="margin-top:0;">Zero Lock-in</h3><p style="margin-bottom:0;">Canonical schema compatible with GenerateBlocks Global Styles.</p></div>'
 			+   '</div>'
-			+   componentsHtml
 			+ '</div>'
 			+ '<div class="sb-section sb-rules">'
 			+   '<details><summary>Anti-Slop Pipeline Rules (' + state.rules.length + ' rules, hash: ' + escHtml( state.nuanceHash.slice( 0, 18 ) ) + '...)</summary>'
@@ -177,9 +176,96 @@
 			+ '</body></html>';
 	}
 
+	function buildBlocksElementsDoc() {
+		var baseStyle = '*,*::before,*::after{box-sizing:border-box;}'
+			+ 'body{margin:0;font-family:var(--font-sans,system-ui,-apple-system,sans-serif);color:var(--contrast,#111827);background:#ffffff;line-height:1.55;}'
+			+ '.be-empty{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:48px 24px;text-align:center;}'
+			+ '.be-empty__inner{max-width:440px;}'
+			+ '.be-empty__icon{width:56px;height:56px;margin:0 auto 18px;border-radius:14px;background:#f3f4f6;border:1px solid #e5e7eb;display:flex;align-items:center;justify-content:center;color:#3858e9;}'
+			+ '.be-empty h2{margin:0 0 8px;font-size:20px;font-weight:700;color:#111827;}'
+			+ '.be-empty p{margin:0 0 22px;font-size:14px;color:#6b7280;line-height:1.6;}'
+			+ '.be-empty__actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;}'
+			+ '.be-btn-primary{border:0;background:#3858e9;color:#fff;font-size:13px;font-weight:600;padding:10px 20px;border-radius:999px;cursor:pointer;font-family:inherit;}'
+			+ '.be-btn-primary:hover{filter:brightness(0.92);}'
+			+ '.be-btn-ghost{border:1px solid #d1d5db;background:#fff;color:#374151;font-size:13px;font-weight:500;padding:10px 18px;border-radius:999px;cursor:pointer;font-family:inherit;}'
+			+ '.be-btn-ghost:hover{background:#f9fafb;color:#111827;}'
+			+ '.be-list{padding:28px 32px 56px;display:grid;gap:22px;}'
+			+ '.be-card{border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 1px 4px rgba(15,23,42,0.04);}'
+			+ '.be-card__head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;background:#f9fafb;border-bottom:1px solid #e5e7eb;flex-wrap:wrap;}'
+			+ '.be-card__title{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}'
+			+ '.be-card__title strong{font-size:14px;color:#111827;}'
+			+ '.be-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;}'
+			+ '.be-pill--unsynced{background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;}'
+			+ '.be-pill--cat{background:#f3f4f6;border:1px solid #e5e7eb;color:#4b5563;}'
+			+ '.be-card__btns{display:flex;gap:6px;flex-wrap:wrap;}'
+			+ '.be-sm-btn{border:1px solid #d1d5db;background:#fff;color:#374151;font-size:12px;font-weight:500;padding:5px 10px;border-radius:5px;cursor:pointer;font-family:inherit;}'
+			+ '.be-sm-btn:hover{border-color:#9ca3af;background:#f9fafb;}'
+			+ '.be-sm-btn--primary{border-color:#3858e9;color:#3858e9;}'
+			+ '.be-sm-btn--danger{color:#dc2626;}'
+			+ '.be-card__stage{padding:22px;}';
+
+		if ( state.elements.length === 0 ) {
+			return '<!doctype html><html><head><meta charset="utf-8">'
+				+ '<style>' + baseStyle + '</style>'
+				+ '<style id="uf-wb-live-css">' + compileLiveCss() + '</style>'
+				+ '</head><body>'
+				+ '<div class="be-empty"><div class="be-empty__inner">'
+				+   '<div class="be-empty__icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 17.5h7M17.5 14v7"/></svg></div>'
+				+   '<h2>No Blocks Elements yet</h2>'
+				+   '<p>Blocks Elements are unsynced reusable components built in the Block Editor. Each insert detaches cleanly so per-page edits stay isolated.</p>'
+				+   '<div class="be-empty__actions">'
+				+     '<button type="button" class="be-btn-primary" data-action="add">+ Add Blocks Elements</button>'
+				+     '<button type="button" class="be-btn-ghost" data-action="starters">Load Starter Elements</button>'
+				+   '</div>'
+				+ '</div></div>'
+				+ '<script>'
+				+ 'document.addEventListener("click", function(e){'
+				+ '  var btn = e.target.closest("[data-action]");'
+				+ '  if (!btn) return;'
+				+ '  var act = btn.getAttribute("data-action");'
+				+ '  if (act === "add") window.parent.postMessage({ type: "uf_wb_add_element" }, "*");'
+				+ '  if (act === "starters") window.parent.postMessage({ type: "uf_wb_load_starters" }, "*");'
+				+ '});'
+				+ '</script>'
+				+ '</body></html>';
+		}
+
+		var cards = state.elements.map( function ( el ) {
+			return '<div class="be-card">'
+				+ '<div class="be-card__head">'
+				+   '<div class="be-card__title">'
+				+     '<strong>' + escHtml( el.label ) + '</strong>'
+				+     '<span class="be-pill be-pill--unsynced">Unsynced</span>'
+				+     '<span class="be-pill be-pill--cat">' + escHtml( el.category || 'Element' ) + '</span>'
+				+   '</div>'
+				+   '<div class="be-card__btns">'
+				+     '<button type="button" class="be-sm-btn be-sm-btn--primary" data-el-action="edit" data-el-id="' + escHtml( el.id ) + '">Edit in Editor</button>'
+				+     '<button type="button" class="be-sm-btn" data-el-action="copy" data-el-id="' + escHtml( el.id ) + '">Copy Markup</button>'
+				+     '<button type="button" class="be-sm-btn be-sm-btn--danger" data-el-action="delete" data-el-id="' + escHtml( el.id ) + '">Delete</button>'
+				+   '</div>'
+				+ '</div>'
+				+ '<div class="be-card__stage">' + ( el.rendered || el.blocks || '' ) + '</div>'
+				+ '</div>';
+		} ).join( '' );
+
+		return '<!doctype html><html><head><meta charset="utf-8">'
+			+ '<style>' + baseStyle + '</style>'
+			+ '<style id="uf-wb-live-css">' + compileLiveCss() + '</style>'
+			+ '</head><body>'
+			+ '<div class="be-list">' + cards + '</div>'
+			+ '<script>'
+			+ 'document.addEventListener("click", function(e){'
+			+ '  var btn = e.target.closest("[data-el-action]");'
+			+ '  if (!btn) return;'
+			+ '  window.parent.postMessage({ type: "uf_wb_element_action", action: btn.getAttribute("data-el-action"), id: Number(btn.getAttribute("data-el-id")) }, "*");'
+			+ '});'
+			+ '</script>'
+			+ '</body></html>';
+	}
+
 	function pushLiveCssToFrames() {
 		var css = compileLiveCss();
-		[ 'uf-wb-stylebook-frame', 'uf-wb-site-frame' ].forEach( function ( id ) {
+		[ 'uf-wb-nuance-frame', 'uf-wb-template-frame', 'uf-wb-site-frame' ].forEach( function ( id ) {
 			var frame = document.getElementById( id );
 			if ( ! frame ) return;
 			try {
@@ -198,10 +284,123 @@
 		} );
 	}
 
+	function getActiveTemplate() {
+		for ( var i = 0; i < state.themeTemplates.length; i++ ) {
+			if ( state.themeTemplates[ i ].slug === state.activeTemplateSlug ) {
+				return state.themeTemplates[ i ];
+			}
+		}
+		return state.themeTemplates[ 0 ] || null;
+	}
+
+	function renderCanvasLens() {
+		var nuanceFrame = document.getElementById( 'uf-wb-nuance-frame' );
+		var tplFrame = document.getElementById( 'uf-wb-template-frame' );
+		var siteFrame = document.getElementById( 'uf-wb-site-frame' );
+		var subbar = document.getElementById( 'uf-wb-subbar' );
+		var urlBar = document.getElementById( 'uf-wb-browser-url' );
+		var modeNuance = document.getElementById( 'uf-wb-mode-nuance' );
+		var modeSite = document.getElementById( 'uf-wb-mode-site' );
+
+		if ( modeNuance ) modeNuance.classList.toggle( 'is-active', state.canvasMode === 'nuance' );
+		if ( modeSite ) modeSite.classList.toggle( 'is-active', state.canvasMode === 'site' );
+
+		document.querySelectorAll( '[data-wb-lens]' ).forEach( function ( link ) {
+			link.classList.toggle( 'is-active', link.getAttribute( 'data-wb-lens' ) === state.lens );
+		} );
+
+		if ( state.canvasMode === 'site' ) {
+			if ( nuanceFrame ) nuanceFrame.hidden = true;
+			if ( tplFrame ) tplFrame.hidden = true;
+			if ( subbar ) subbar.hidden = true;
+			if ( siteFrame ) {
+				siteFrame.hidden = false;
+				if ( ! state.siteLoaded ) {
+					state.siteLoaded = true;
+					siteFrame.src = data.sitePreviewUrl;
+				}
+			}
+			if ( urlBar ) urlBar.textContent = data.siteDisplayUrl;
+			return;
+		}
+
+		if ( siteFrame ) siteFrame.hidden = true;
+
+		if ( state.lens === 'theme_templates' ) {
+			if ( nuanceFrame ) nuanceFrame.hidden = true;
+			if ( tplFrame ) tplFrame.hidden = false;
+			renderThemeTemplatesSubbar( subbar );
+			var activeTpl = getActiveTemplate();
+			if ( activeTpl && tplFrame ) {
+				if ( tplFrame.getAttribute( 'data-loaded-url' ) !== activeTpl.preview_url ) {
+					tplFrame.setAttribute( 'data-loaded-url', activeTpl.preview_url );
+					tplFrame.src = activeTpl.preview_url;
+				}
+				if ( urlBar ) urlBar.textContent = activeTpl.display_url + ' (' + activeTpl.label + ')';
+			}
+			return;
+		}
+
+		if ( tplFrame ) tplFrame.hidden = true;
+		if ( nuanceFrame ) nuanceFrame.hidden = false;
+
+		if ( state.lens === 'blocks_elements' ) {
+			if ( subbar ) {
+				if ( state.elements.length > 0 ) {
+					subbar.hidden = false;
+					var countLabel = state.elements.length + ( state.elements.length === 1 ? ' unsynced element' : ' unsynced elements' );
+					subbar.innerHTML = ''
+						+ '<div class="uf-wb-subbar__chips"><span class="uf-wb-status-pill is-active">' + escHtml( countLabel ) + '</span></div>'
+						+ '<div class="uf-wb-subbar__actions">'
+						+   '<a class="components-button is-primary" href="' + escHtml( data.addElementUrl ) + '">+ Add Blocks Elements</a>'
+						+ '</div>';
+				} else {
+					subbar.hidden = true;
+				}
+			}
+			if ( nuanceFrame ) nuanceFrame.srcdoc = buildBlocksElementsDoc();
+			if ( urlBar ) urlBar.textContent = data.siteDisplayUrl + ' (Blocks Elements)';
+			return;
+		}
+
+		// Default: Design System lens
+		if ( subbar ) subbar.hidden = true;
+		if ( nuanceFrame ) nuanceFrame.srcdoc = buildDesignSystemDoc();
+		if ( urlBar ) urlBar.textContent = data.siteDisplayUrl + ' (Nuance)';
+	}
+
+	function renderThemeTemplatesSubbar( subbar ) {
+		if ( ! subbar ) return;
+		var activeTpl = getActiveTemplate();
+		var chips = state.themeTemplates.map( function ( tpl ) {
+			var cls = 'uf-wb-tpl-chip' + ( activeTpl && tpl.slug === activeTpl.slug ? ' is-active' : '' );
+			return '<button type="button" class="' + cls + '" data-tpl-slug="' + escHtml( tpl.slug ) + '">' + escHtml( tpl.label ) + '</button>';
+		} ).join( '' );
+
+		var statusHtml = activeTpl
+			? '<span class="uf-wb-status-pill ' + ( activeTpl.has_inlay ? 'is-active' : 'is-muted' ) + '">' + ( activeTpl.has_inlay ? 'Inlay Active' : 'GP Default' ) + '</span>'
+				+ '<a class="components-button is-secondary" href="' + escHtml( activeTpl.customize_url ) + '" target="_blank" rel="noopener">Customize with Inlay</a>'
+			: '';
+
+		subbar.hidden = false;
+		subbar.innerHTML = ''
+			+ '<div class="uf-wb-subbar__chips">' + chips + '</div>'
+			+ '<div class="uf-wb-subbar__actions">' + statusHtml + '</div>';
+
+		subbar.querySelectorAll( '[data-tpl-slug]' ).forEach( function ( btn ) {
+			btn.addEventListener( 'click', function () {
+				state.activeTemplateSlug = btn.getAttribute( 'data-tpl-slug' );
+				renderCanvasLens();
+			} );
+		} );
+	}
+
 	function refreshStyleBookFrame() {
-		var frame = document.getElementById( 'uf-wb-stylebook-frame' );
-		if ( ! frame ) return;
-		frame.srcdoc = buildStyleBookDoc();
+		if ( state.canvasMode === 'nuance' && state.lens === 'design_system' ) {
+			renderCanvasLens();
+		} else {
+			pushLiveCssToFrames();
+		}
 	}
 
 	function showToast( msg, isError ) {
@@ -417,8 +616,8 @@
 			+   '<span>Lexicon <strong>' + lexCount + '</strong></span>'
 			+   '<span>Nuance <strong>' + nuaCount + '</strong></span>'
 			+ '</div>'
-			+ '<div class="uf-wb-new-row">'
-			+   '<button type="button" class="components-button is-primary" id="uf-wb-new-style">New style</button>'
+			+ '<div class="uf-wb-new-row uf-wb-new-row--single">'
+			+   '<button type="button" class="components-button is-primary uf-wb-pill-btn" id="uf-wb-new-style">New style</button>'
 			+ '</div>'
 			+ '<div class="uf-wb-style-list">'
 			+   ( rows || '<p class="description">No matching styles.</p>' )
@@ -578,142 +777,399 @@
 		document.getElementById( 'uf-wb-ed-delete' ).addEventListener( 'click', deleteActiveStyle );
 	}
 
+	function parseNumericUnit( val ) {
+		var m = String( val || '' ).trim().match( /^(-?\d+(?:\.\d+)?)(px|rem|em|%|vw|vh|ch)$/ );
+		return m ? { num: m[ 1 ], unit: m[ 2 ] } : null;
+	}
+
 	function renderTokensSidebar( body ) {
-		var colorRows = Object.keys( state.tokens.colors ).map( function ( k ) {
-			var v = state.tokens.colors[ k ];
-			var hex = /^#[0-9a-fA-F]{6}$/.test( v ) ? v : '#2563eb';
-			return '<div class="uf-wb-token-row" data-group="colors" data-key="' + escHtml( k ) + '">'
-				+ '<input type="color" value="' + escHtml( hex ) + '" class="uf-tok-picker" />'
-				+ '<input type="text" value="' + escHtml( k ) + '" class="uf-tok-key" />'
-				+ '<input type="text" value="' + escHtml( v ) + '" class="uf-tok-val" />'
-				+ '<button type="button" class="uf-wb-token-del" title="Remove">&times;</button>'
-				+ '</div>';
-		} ).join( '' );
+		var groups = [
+			{ id: 'colors', label: 'Colors', isColor: true },
+			{ id: 'typography', label: 'Typography', isColor: false },
+			{ id: 'spacing', label: 'Spacing & Radius', isColor: false },
+		];
 
-		var typoRows = Object.keys( state.tokens.typography ).map( function ( k ) {
-			return '<div class="uf-wb-token-row uf-wb-token-row--text" data-group="typography" data-key="' + escHtml( k ) + '">'
-				+ '<input type="text" value="' + escHtml( k ) + '" class="uf-tok-key" />'
-				+ '<input type="text" value="' + escHtml( state.tokens.typography[ k ] ) + '" class="uf-tok-val" />'
-				+ '<button type="button" class="uf-wb-token-del" title="Remove">&times;</button>'
-				+ '</div>';
-		} ).join( '' );
-
-		var spaceRows = Object.keys( state.tokens.spacing ).map( function ( k ) {
-			return '<div class="uf-wb-token-row uf-wb-token-row--text" data-group="spacing" data-key="' + escHtml( k ) + '">'
-				+ '<input type="text" value="' + escHtml( k ) + '" class="uf-tok-key" />'
-				+ '<input type="text" value="' + escHtml( state.tokens.spacing[ k ] ) + '" class="uf-tok-val" />'
-				+ '<button type="button" class="uf-wb-token-del" title="Remove">&times;</button>'
-				+ '</div>';
-		} ).join( '' );
-
-		body.innerHTML = ''
-			+ '<div class="uf-wb-token-group">'
-			+   '<div class="uf-wb-token-group__head"><h3>Colors</h3><button type="button" class="components-button is-secondary" data-add-tok="colors">+ Add</button></div>'
-			+   colorRows
-			+ '</div>'
-			+ '<div class="uf-wb-token-group">'
-			+   '<div class="uf-wb-token-group__head"><h3>Typography</h3><button type="button" class="components-button is-secondary" data-add-tok="typography">+ Add</button></div>'
-			+   typoRows
-			+ '</div>'
-			+ '<div class="uf-wb-token-group">'
-			+   '<div class="uf-wb-token-group__head"><h3>Spacing &amp; Radius</h3><button type="button" class="components-button is-secondary" data-add-tok="spacing">+ Add</button></div>'
-			+   spaceRows
-			+ '</div>'
-			+ '<div class="uf-wb-editor-actions">'
-			+   '<button type="button" class="components-button is-primary" id="uf-wb-save-tokens" style="width:100%;">Save Design Tokens</button>'
-			+ '</div>';
-
-		function rebuildTokenGroup( group ) {
-			var next = {};
-			body.querySelectorAll( '.uf-wb-token-row[data-group="' + group + '"]' ).forEach( function ( row ) {
-				var k = ( row.querySelector( '.uf-tok-key' ).value || '' ).trim();
-				var v = ( row.querySelector( '.uf-tok-val' ).value || '' ).trim();
-				if ( k && v ) {
-					next[ k.indexOf( '--' ) === 0 ? k : '--' + k ] = v;
-				}
-			} );
-			state.tokens[ group ] = next;
-			state.dirtyTokens = true;
-			pushLiveCssToFrames();
-			updateSaveBtn();
-		}
-
-		body.querySelectorAll( '.uf-wb-token-row' ).forEach( function ( row ) {
-			var group = row.getAttribute( 'data-group' );
-			var picker = row.querySelector( '.uf-tok-picker' );
-			var valInp = row.querySelector( '.uf-tok-val' );
-			var keyInp = row.querySelector( '.uf-tok-key' );
-			var delBtn = row.querySelector( '.uf-wb-token-del' );
-
-			if ( picker && valInp ) {
-				picker.addEventListener( 'input', function () {
-					valInp.value = picker.value;
-					rebuildTokenGroup( group );
-				} );
-			}
-			if ( valInp ) {
-				valInp.addEventListener( 'input', function () {
-					if ( picker && /^#[0-9a-fA-F]{6}$/.test( valInp.value ) ) picker.value = valInp.value;
-					rebuildTokenGroup( group );
-				} );
-			}
-			if ( keyInp ) {
-				keyInp.addEventListener( 'change', function () { rebuildTokenGroup( group ); } );
-			}
-			if ( delBtn ) {
-				delBtn.addEventListener( 'click', function () {
-					row.remove();
-					rebuildTokenGroup( group );
-				} );
-			}
+		var visibleGroups = groups.filter( function ( g ) {
+			if ( state.tokenFilter === 'colors' ) return g.isColor;
+			if ( state.tokenFilter === 'values' ) return ! g.isColor;
+			return true;
 		} );
 
-		body.querySelectorAll( '[data-add-tok]' ).forEach( function ( btn ) {
+		var allCollapsed = visibleGroups.every( function ( g ) { return !!state.collapsedGroups[ g.id ]; } );
+
+		var toolbarHtml = ''
+			+ '<div class="uf-tok-toolbar">'
+			+   '<div class="uf-tok-toolbar__icons">'
+			+     '<button type="button" class="uf-tok-icon-btn" id="uf-tok-toggle-all" title="' + ( allCollapsed ? 'Expand all' : 'Collapse all' ) + '">'
+			+       '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="' + ( allCollapsed ? '6 9 12 15 18 9' : '18 15 12 9 6 15' ) + '"/></svg>'
+			+     '</button>'
+			+     '<button type="button" class="uf-tok-icon-btn' + ( state.tokenSearchOpen ? ' is-active' : '' ) + '" id="uf-tok-toggle-search" title="Search tokens">'
+			+       '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>'
+			+     '</button>'
+			+     '<button type="button" class="uf-tok-icon-btn' + ( state.tokenRawMode ? ' is-active' : '' ) + '" id="uf-tok-toggle-raw" title="Toggle CSS :root preview">'
+			+       '<span style="font-family:monospace;font-size:12px;font-weight:700;">{}</span>'
+			+     '</button>'
+			+   '</div>'
+			+   '<div class="uf-tok-filter-pills">'
+			+     '<button type="button" data-tok-filter="all" class="' + ( state.tokenFilter === 'all' ? 'is-active' : '' ) + '">All</button>'
+			+     '<button type="button" data-tok-filter="colors" class="' + ( state.tokenFilter === 'colors' ? 'is-active' : '' ) + '">Colors</button>'
+			+     '<button type="button" data-tok-filter="values" class="' + ( state.tokenFilter === 'values' ? 'is-active' : '' ) + '">Values</button>'
+			+   '</div>'
+			+ '</div>';
+
+		var searchHtml = state.tokenSearchOpen
+			? '<div class="uf-tok-search-box"><input type="text" id="uf-tok-search-inp" placeholder="Filter tokens..." value="' + escHtml( state.tokenSearch ) + '" /></div>'
+			: '';
+
+		var ctaHtml = ''
+			+ '<div class="uf-wb-new-row">'
+			+   '<button type="button" class="components-button is-primary uf-wb-pill-btn" id="uf-tok-new-btn">New token</button>'
+			+   '<button type="button" class="uf-wb-ghost-link" id="uf-tok-save-inline">Save tokens</button>'
+			+ '</div>';
+
+		var newDrawerHtml = '';
+		if ( state.addingToken ) {
+			newDrawerHtml = ''
+				+ '<div class="uf-tok-item is-open" style="margin-bottom:14px;">'
+				+   '<div class="uf-tok-drawer" style="border-top:0;">'
+				+     '<div><label>Group</label><select id="uf-new-tok-group"><option value="colors">Colors</option><option value="typography">Typography</option><option value="spacing">Spacing &amp; Radius</option></select></div>'
+				+     '<div><label>Token Name</label><input type="text" id="uf-new-tok-name" placeholder="--brand-primary" /></div>'
+				+     '<div><label>Value</label><input type="text" id="uf-new-tok-val" placeholder="#3858e9 or 1.5rem" /></div>'
+				+     '<div class="uf-tok-drawer__foot">'
+				+       '<button type="button" class="components-button is-primary" id="uf-new-tok-confirm">Add Token</button>'
+				+       '<button type="button" class="uf-tok-copy-btn" id="uf-new-tok-cancel">Cancel</button>'
+				+     '</div>'
+				+   '</div>'
+				+ '</div>';
+		}
+
+		if ( state.tokenRawMode ) {
+			var rootLines = [];
+			groups.forEach( function ( g ) {
+				var map = state.tokens[ g.id ] || {};
+				Object.keys( map ).forEach( function ( k ) {
+					rootLines.push( '  ' + k + ': ' + map[ k ] + ';' );
+				} );
+			} );
+			body.innerHTML = toolbarHtml + ctaHtml
+				+ '<div class="uf-tok-raw-box"><textarea readonly>:root {\n' + escHtml( rootLines.join( '\n' ) ) + '\n}</textarea></div>';
+			bindTokenToolbar( body, visibleGroups, allCollapsed );
+			return;
+		}
+
+		var q = ( state.tokenSearch || '' ).toLowerCase();
+		var groupsHtml = visibleGroups.map( function ( g ) {
+			var map = state.tokens[ g.id ] || {};
+			var keys = Object.keys( map ).filter( function ( k ) {
+				if ( ! q ) return true;
+				return k.toLowerCase().indexOf( q ) !== -1 || String( map[ k ] ).toLowerCase().indexOf( q ) !== -1;
+			} );
+
+			var itemsHtml = keys.map( function ( k ) {
+				var val = map[ k ];
+				var uid = g.id + ':' + k;
+				var isOpen = state.expandedToken === uid;
+				var displayName = k.replace( /^--/, '' );
+				var rightHtml = '';
+
+				if ( g.isColor ) {
+					var hex = /^#[0-9a-fA-F]{6}$/.test( val ) ? val : '#2563eb';
+					rightHtml = '<span class="uf-tok-swatch-wrap" style="background:' + escHtml( val ) + ';" title="' + escHtml( val ) + '">'
+						+ '<input type="color" value="' + escHtml( hex ) + '" class="uf-tok-swatch-input" data-group="' + g.id + '" data-key="' + escHtml( k ) + '" />'
+						+ '</span>';
+				} else {
+					var parsed = parseNumericUnit( val );
+					if ( parsed ) {
+						rightHtml = '<span class="uf-tok-unit-pill" onclick="event.stopPropagation();">'
+							+ '<input type="text" value="' + escHtml( parsed.num ) + '" class="uf-tok-num-input" data-group="' + g.id + '" data-key="' + escHtml( k ) + '" data-unit="' + escHtml( parsed.unit ) + '" />'
+							+ '<span>' + escHtml( parsed.unit ) + '</span>'
+							+ '</span>';
+					} else {
+						rightHtml = '<span class="uf-tok-preview-text" title="' + escHtml( val ) + '">' + escHtml( val ) + '</span>';
+					}
+				}
+
+				var drawerHtml = '';
+				if ( isOpen ) {
+					drawerHtml = ''
+						+ '<div class="uf-tok-drawer">'
+						+   '<div><label>CSS Variable</label><input type="text" class="uf-tok-edit-key" data-group="' + g.id + '" data-orig="' + escHtml( k ) + '" value="' + escHtml( k ) + '" /></div>'
+						+   '<div><label>Value</label><input type="text" class="uf-tok-edit-val" data-group="' + g.id + '" data-key="' + escHtml( k ) + '" value="' + escHtml( val ) + '" /></div>'
+						+   '<div class="uf-tok-drawer__foot">'
+						+     '<button type="button" class="uf-tok-copy-btn" data-copy-var="var(' + escHtml( k ) + ')">Copy var()</button>'
+						+     '<button type="button" class="uf-tok-del-link" data-del-group="' + g.id + '" data-del-key="' + escHtml( k ) + '">Delete</button>'
+						+   '</div>'
+						+ '</div>';
+				}
+
+				return '<div class="uf-tok-item' + ( isOpen ? ' is-open' : '' ) + '" data-uid="' + escHtml( uid ) + '">'
+					+ '<div class="uf-tok-row" data-toggle-uid="' + escHtml( uid ) + '">'
+					+   '<span class="uf-tok-name">' + escHtml( displayName ) + '</span>'
+					+   '<span class="uf-tok-right">' + rightHtml + '</span>'
+					+ '</div>'
+					+ drawerHtml
+					+ '</div>';
+			} ).join( '' );
+
+			var collapsedCls = state.collapsedGroups[ g.id ] ? ' is-collapsed' : '';
+			return '<div class="uf-tok-group' + collapsedCls + '" data-group-wrap="' + g.id + '">'
+				+ '<button type="button" class="uf-tok-group__toggle" data-group-toggle="' + g.id + '">'
+				+   '<span class="uf-tok-group__title">'
+				+     '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>'
+				+     escHtml( g.label )
+				+   '</span>'
+				+ '</button>'
+				+ '<div class="uf-tok-list">' + ( itemsHtml || '<p class="description" style="padding:4px 8px;margin:0;font-size:12px;">No tokens.</p>' ) + '</div>'
+				+ '</div>';
+		} ).join( '' );
+
+		body.innerHTML = toolbarHtml + searchHtml + ctaHtml + newDrawerHtml + groupsHtml;
+		bindTokenToolbar( body, visibleGroups, allCollapsed );
+
+		// Bind group collapse toggles
+		body.querySelectorAll( '[data-group-toggle]' ).forEach( function ( btn ) {
 			btn.addEventListener( 'click', function () {
-				var g = btn.getAttribute( 'data-add-tok' );
-				var idx = Object.keys( state.tokens[ g ] ).length + 1;
-				if ( g === 'colors' ) state.tokens.colors[ '--brand-' + idx ] = '#3858e9';
-				else if ( g === 'typography' ) state.tokens.typography[ '--fs-custom-' + idx ] = '1.125rem';
-				else state.tokens.spacing[ '--space-' + idx ] = '2rem';
-				state.dirtyTokens = true;
+				var gid = btn.getAttribute( 'data-group-toggle' );
+				state.collapsedGroups[ gid ] = ! state.collapsedGroups[ gid ];
 				renderTokensSidebar( body );
+			} );
+		} );
+
+		// Bind click-to-expand token rows
+		body.querySelectorAll( '[data-toggle-uid]' ).forEach( function ( row ) {
+			row.addEventListener( 'click', function ( e ) {
+				if ( e.target.closest( '.uf-tok-swatch-wrap' ) || e.target.closest( '.uf-tok-unit-pill' ) ) return;
+				var uid = row.getAttribute( 'data-toggle-uid' );
+				state.expandedToken = ( state.expandedToken === uid ) ? '' : uid;
+				renderTokensSidebar( body );
+			} );
+		} );
+
+		// Bind circular color swatches (instant live update)
+		body.querySelectorAll( '.uf-tok-swatch-input' ).forEach( function ( inp ) {
+			inp.addEventListener( 'click', function ( e ) { e.stopPropagation(); } );
+			inp.addEventListener( 'input', function () {
+				var g = inp.getAttribute( 'data-group' );
+				var k = inp.getAttribute( 'data-key' );
+				state.tokens[ g ][ k ] = inp.value;
+				inp.parentElement.style.background = inp.value;
+				var item = inp.closest( '.uf-tok-item' );
+				var drawerVal = item ? item.querySelector( '.uf-tok-edit-val' ) : null;
+				if ( drawerVal ) drawerVal.value = inp.value;
+				state.dirtyTokens = true;
 				pushLiveCssToFrames();
 				updateSaveBtn();
 			} );
 		} );
 
-		var saveBtn = document.getElementById( 'uf-wb-save-tokens' );
-		if ( saveBtn ) saveBtn.addEventListener( 'click', saveAllTokens );
+		// Bind inline numeric+unit split inputs (instant live update)
+		body.querySelectorAll( '.uf-tok-num-input' ).forEach( function ( inp ) {
+			inp.addEventListener( 'input', function () {
+				var g = inp.getAttribute( 'data-group' );
+				var k = inp.getAttribute( 'data-key' );
+				var unit = inp.getAttribute( 'data-unit' );
+				var nextVal = inp.value.trim() ? ( inp.value.trim() + unit ) : '';
+				if ( nextVal ) {
+					state.tokens[ g ][ k ] = nextVal;
+					state.dirtyTokens = true;
+					pushLiveCssToFrames();
+					updateSaveBtn();
+				}
+			} );
+		} );
+
+		// Bind expanded drawer value/key editing, copy & delete
+		body.querySelectorAll( '.uf-tok-edit-val' ).forEach( function ( inp ) {
+			inp.addEventListener( 'input', function () {
+				var g = inp.getAttribute( 'data-group' );
+				var k = inp.getAttribute( 'data-key' );
+				state.tokens[ g ][ k ] = inp.value.trim();
+				var item = inp.closest( '.uf-tok-item' );
+				var swatch = item ? item.querySelector( '.uf-tok-swatch-wrap' ) : null;
+				if ( swatch ) swatch.style.background = inp.value.trim();
+				var preview = item ? item.querySelector( '.uf-tok-preview-text' ) : null;
+				if ( preview ) preview.textContent = inp.value.trim();
+				state.dirtyTokens = true;
+				pushLiveCssToFrames();
+				updateSaveBtn();
+			} );
+		} );
+
+		body.querySelectorAll( '.uf-tok-edit-key' ).forEach( function ( inp ) {
+			inp.addEventListener( 'change', function () {
+				var g = inp.getAttribute( 'data-group' );
+				var orig = inp.getAttribute( 'data-orig' );
+				var raw = inp.value.trim();
+				if ( ! raw ) return;
+				var nextKey = raw.indexOf( '--' ) === 0 ? raw : '--' + raw;
+				if ( nextKey === orig ) return;
+				var nextMap = {};
+				Object.keys( state.tokens[ g ] ).forEach( function ( k ) {
+					nextMap[ k === orig ? nextKey : k ] = state.tokens[ g ][ k ];
+				} );
+				state.tokens[ g ] = nextMap;
+				state.expandedToken = g + ':' + nextKey;
+				state.dirtyTokens = true;
+				pushLiveCssToFrames();
+				updateSaveBtn();
+				renderTokensSidebar( body );
+			} );
+		} );
+
+		body.querySelectorAll( '[data-copy-var]' ).forEach( function ( btn ) {
+			btn.addEventListener( 'click', function () {
+				var text = btn.getAttribute( 'data-copy-var' );
+				if ( navigator.clipboard ) navigator.clipboard.writeText( text );
+				showToast( 'Copied ' + text );
+			} );
+		} );
+
+		body.querySelectorAll( '[data-del-key]' ).forEach( function ( btn ) {
+			btn.addEventListener( 'click', function () {
+				var g = btn.getAttribute( 'data-del-group' );
+				var k = btn.getAttribute( 'data-del-key' );
+				delete state.tokens[ g ][ k ];
+				state.expandedToken = '';
+				state.dirtyTokens = true;
+				pushLiveCssToFrames();
+				updateSaveBtn();
+				renderTokensSidebar( body );
+			} );
+		} );
+	}
+
+	function bindTokenToolbar( body, visibleGroups, allCollapsed ) {
+		var toggleAll = document.getElementById( 'uf-tok-toggle-all' );
+		if ( toggleAll ) {
+			toggleAll.addEventListener( 'click', function () {
+				visibleGroups.forEach( function ( g ) {
+					state.collapsedGroups[ g.id ] = ! allCollapsed;
+				} );
+				renderTokensSidebar( body );
+			} );
+		}
+
+		var toggleSearch = document.getElementById( 'uf-tok-toggle-search' );
+		if ( toggleSearch ) {
+			toggleSearch.addEventListener( 'click', function () {
+				state.tokenSearchOpen = ! state.tokenSearchOpen;
+				if ( ! state.tokenSearchOpen ) state.tokenSearch = '';
+				renderTokensSidebar( body );
+				var inp = document.getElementById( 'uf-tok-search-inp' );
+				if ( inp ) inp.focus();
+			} );
+		}
+
+		var searchInp = document.getElementById( 'uf-tok-search-inp' );
+		if ( searchInp ) {
+			searchInp.addEventListener( 'input', function ( e ) {
+				state.tokenSearch = e.target.value;
+				renderTokensSidebar( body );
+				var re = document.getElementById( 'uf-tok-search-inp' );
+				if ( re ) {
+					re.focus();
+					re.setSelectionRange( re.value.length, re.value.length );
+				}
+			} );
+		}
+
+		var toggleRaw = document.getElementById( 'uf-tok-toggle-raw' );
+		if ( toggleRaw ) {
+			toggleRaw.addEventListener( 'click', function () {
+				state.tokenRawMode = ! state.tokenRawMode;
+				renderTokensSidebar( body );
+			} );
+		}
+
+		body.querySelectorAll( '[data-tok-filter]' ).forEach( function ( btn ) {
+			btn.addEventListener( 'click', function () {
+				state.tokenFilter = btn.getAttribute( 'data-tok-filter' );
+				state.tokenRawMode = false;
+				renderTokensSidebar( body );
+			} );
+		} );
+
+		var newBtn = document.getElementById( 'uf-tok-new-btn' );
+		if ( newBtn ) {
+			newBtn.addEventListener( 'click', function () {
+				state.tokenRawMode = false;
+				state.addingToken = ! state.addingToken;
+				renderTokensSidebar( body );
+				var nameInp = document.getElementById( 'uf-new-tok-name' );
+				if ( nameInp ) nameInp.focus();
+			} );
+		}
+
+		var saveInline = document.getElementById( 'uf-tok-save-inline' );
+		if ( saveInline ) saveInline.addEventListener( 'click', saveAllTokens );
+
+		var confirmAdd = document.getElementById( 'uf-new-tok-confirm' );
+		var cancelAdd = document.getElementById( 'uf-new-tok-cancel' );
+		if ( cancelAdd ) {
+			cancelAdd.addEventListener( 'click', function () {
+				state.addingToken = false;
+				renderTokensSidebar( body );
+			} );
+		}
+		if ( confirmAdd ) {
+			confirmAdd.addEventListener( 'click', function () {
+				var g = document.getElementById( 'uf-new-tok-group' ).value;
+				var rawName = ( document.getElementById( 'uf-new-tok-name' ).value || '' ).trim();
+				var rawVal = ( document.getElementById( 'uf-new-tok-val' ).value || '' ).trim();
+				if ( ! rawName || ! rawVal ) {
+					showToast( 'Enter both token name and value.', true );
+					return;
+				}
+				var key = rawName.indexOf( '--' ) === 0 ? rawName : '--' + rawName.replace( /[^a-zA-Z0-9_-]/g, '-' ).toLowerCase();
+				state.tokens[ g ][ key ] = rawVal;
+				state.addingToken = false;
+				state.expandedToken = g + ':' + key;
+				state.collapsedGroups[ g ] = false;
+				state.dirtyTokens = true;
+				pushLiveCssToFrames();
+				updateSaveBtn();
+				renderTokensSidebar( body );
+			} );
+		}
 	}
 
 	function bindTopBar() {
-		var modeSb = document.getElementById( 'uf-wb-mode-stylebook' );
+		var modeNuance = document.getElementById( 'uf-wb-mode-nuance' );
 		var modeSite = document.getElementById( 'uf-wb-mode-site' );
-		var sbFrame = document.getElementById( 'uf-wb-stylebook-frame' );
+		var tplFrame = document.getElementById( 'uf-wb-template-frame' );
 		var siteFrame = document.getElementById( 'uf-wb-site-frame' );
-		var urlBar = document.getElementById( 'uf-wb-browser-url' );
 		var browser = document.getElementById( 'uf-wb-browser' );
 
-		function setCanvasMode( mode ) {
-			state.canvasMode = mode;
-			if ( modeSb ) modeSb.classList.toggle( 'is-active', mode === 'stylebook' );
-			if ( modeSite ) modeSite.classList.toggle( 'is-active', mode === 'site' );
-			if ( sbFrame ) sbFrame.hidden = ( mode !== 'stylebook' );
-			if ( siteFrame ) {
-				siteFrame.hidden = ( mode !== 'site' );
-				if ( mode === 'site' && ! state.siteLoaded ) {
-					state.siteLoaded = true;
-					siteFrame.src = data.sitePreviewUrl;
+		document.querySelectorAll( '[data-wb-lens]' ).forEach( function ( link ) {
+			link.addEventListener( 'click', function ( e ) {
+				e.preventDefault();
+				state.lens = link.getAttribute( 'data-wb-lens' );
+				state.canvasMode = 'nuance';
+				if ( window.history && window.history.replaceState ) {
+					window.history.replaceState( {}, '', link.getAttribute( 'href' ) );
 				}
-			}
-			if ( urlBar ) {
-				urlBar.textContent = mode === 'site' ? data.siteDisplayUrl : ( data.siteDisplayUrl + ' (Style Book)' );
-			}
+				renderCanvasLens();
+			} );
+		} );
+
+		if ( modeNuance ) {
+			modeNuance.addEventListener( 'click', function () {
+				state.canvasMode = 'nuance';
+				renderCanvasLens();
+			} );
+		}
+		if ( modeSite ) {
+			modeSite.addEventListener( 'click', function () {
+				state.canvasMode = 'site';
+				renderCanvasLens();
+			} );
 		}
 
-		if ( modeSb ) modeSb.addEventListener( 'click', function () { setCanvasMode( 'stylebook' ); } );
-		if ( modeSite ) modeSite.addEventListener( 'click', function () { setCanvasMode( 'site' ); } );
-
+		if ( tplFrame ) {
+			tplFrame.addEventListener( 'load', function () {
+				pushLiveCssToFrames();
+			} );
+		}
 		if ( siteFrame ) {
 			siteFrame.addEventListener( 'load', function () {
 				pushLiveCssToFrames();
@@ -781,11 +1237,53 @@
 				}
 			} else if ( e.data.type === 'uf_wb_focus_token' && e.data.token ) {
 				state.sidebarTab = 'tokens';
+				state.tokenFilter = 'all';
+				state.tokenRawMode = false;
+				state.collapsedGroups.colors = false;
+				state.expandedToken = 'colors:' + e.data.token;
 				renderSidebar();
-				var row = document.querySelector( '.uf-wb-token-row[data-key="' + e.data.token.replace( /"/g, '' ) + '"] input.uf-tok-val' );
-				if ( row ) {
-					row.focus();
-					row.select();
+				var inp = document.querySelector( '.uf-tok-edit-val[data-key="' + e.data.token.replace( /"/g, '' ) + '"]' );
+				if ( inp ) {
+					inp.focus();
+					inp.select();
+				}
+			} else if ( e.data.type === 'uf_wb_add_element' ) {
+				window.location.href = data.addElementUrl;
+			} else if ( e.data.type === 'uf_wb_load_starters' ) {
+				apiPost( data.loadStartersPath, {} ).then( function ( res ) {
+					if ( res && res.success ) {
+						state.elements = res.elements || [];
+						renderCanvasLens();
+						showToast( 'Starter Blocks Elements created (unsynced).' );
+					} else {
+						showToast( 'Could not load starter elements.', true );
+					}
+				} );
+			} else if ( e.data.type === 'uf_wb_element_action' ) {
+				var targetEl = null;
+				for ( var i = 0; i < state.elements.length; i++ ) {
+					if ( Number( state.elements[ i ].id ) === Number( e.data.id ) ) {
+						targetEl = state.elements[ i ];
+						break;
+					}
+				}
+				if ( ! targetEl ) return;
+				if ( e.data.action === 'edit' ) {
+					window.location.href = targetEl.edit_url;
+				} else if ( e.data.action === 'copy' ) {
+					if ( navigator.clipboard ) navigator.clipboard.writeText( targetEl.blocks || '' );
+					showToast( 'Copied ' + targetEl.label + ' block markup.' );
+				} else if ( e.data.action === 'delete' ) {
+					if ( ! window.confirm( 'Move "' + targetEl.label + '" to Trash?' ) ) return;
+					apiPost( data.deleteElementPath, { id: targetEl.id } ).then( function ( res ) {
+						if ( res && res.success ) {
+							state.elements = res.elements || [];
+							renderCanvasLens();
+							showToast( 'Blocks Element moved to Trash.' );
+						} else {
+							showToast( 'Could not delete element.', true );
+						}
+					} );
 				}
 			}
 		} );
@@ -795,6 +1293,6 @@
 		document.body.classList.add( 'uf-workbench-mode' );
 		bindTopBar();
 		renderSidebar();
-		refreshStyleBookFrame();
+		renderCanvasLens();
 	} );
 } )();

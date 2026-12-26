@@ -695,6 +695,7 @@ class UTILFOGE_Lexicon_Module {
 				),
 				'components'              => $components,
 				'themeTemplates'          => $templates,
+				'addElementUrl'           => admin_url( 'post-new.php?post_type=wp_block&utilfoge_element=1' ),
 				'combinedCss'             => self::build_combined_preview_css(),
 				'saveStyleUrl'            => '/' . UTILFOGE_Bridge::REST_NAMESPACE . '/lexicon/save-style',
 				'saveTokensUrl'           => '/' . UTILFOGE_Bridge::REST_NAMESPACE . '/lexicon/save-tokens',
