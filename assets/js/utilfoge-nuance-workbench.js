@@ -350,9 +350,9 @@
 					subbar.hidden = false;
 					var countLabel = state.elements.length + ( state.elements.length === 1 ? ' unsynced element' : ' unsynced elements' );
 					subbar.innerHTML = ''
-						+ '<div class="uf-wb-subbar__chips"><span class="uf-wb-status-pill is-active">' + escHtml( countLabel ) + '</span></div>'
+						+ '<div class="uf-wb-subbar__chips"><span class="uf-wb-subbar__count">' + escHtml( countLabel ) + '</span></div>'
 						+ '<div class="uf-wb-subbar__actions">'
-						+   '<a class="components-button is-primary" href="' + escHtml( data.addElementUrl ) + '">+ Add Blocks Elements</a>'
+						+   '<a class="components-button is-primary" href="' + escHtml( data.addElementUrl ) + '">Add element</a>'
 						+ '</div>';
 				} else {
 					subbar.hidden = true;

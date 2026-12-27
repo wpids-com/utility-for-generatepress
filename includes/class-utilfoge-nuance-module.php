@@ -1125,7 +1125,6 @@ class UTILFOGE_Nuance_Module {
 							<span class="uf-wb-nav-sep" aria-hidden="true"></span>
 							<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-nuance&tab=json' ) ); ?>"><?php esc_html_e( 'JSON', 'utility-for-generatepress' ); ?></a>
 							<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-nuance&tab=child_theme' ) ); ?>"><?php esc_html_e( 'Child Theme', 'utility-for-generatepress' ); ?></a>
-							<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-foundry' ) ); ?>"><?php esc_html_e( '← Foundry', 'utility-for-generatepress' ); ?></a>
 						</nav>
 					</div>
 					<div class="uf-wb-topbar__right">
@@ -1181,120 +1180,113 @@ class UTILFOGE_Nuance_Module {
 			return;
 		endif;
 		?>
-		<div class="utilfoge-dashboard-header">
-			<div class="utilfoge-dashboard-header__title">
-				<h1>
-					<?php echo UTILFOGE_Core::get_brand_icon_svg(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static trusted SVG. ?>
-					<?php esc_html_e( 'Nuance', 'utility-for-generatepress' ); ?>
-				</h1>
-			</div>
-			<div class="utilfoge-dashboard-header__nav">
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-nuance&tab=design_system' ) ); ?>" class="<?php echo 'design_system' === $tab ? 'utilfoge-active' : ''; ?>"><?php esc_html_e( 'Design System', 'utility-for-generatepress' ); ?></a>
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-nuance&tab=blocks_elements' ) ); ?>" class="<?php echo 'blocks_elements' === $tab ? 'utilfoge-active' : ''; ?>"><?php esc_html_e( 'Blocks Elements', 'utility-for-generatepress' ); ?></a>
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-nuance&tab=theme_templates' ) ); ?>" class="<?php echo 'theme_templates' === $tab ? 'utilfoge-active' : ''; ?>"><?php esc_html_e( 'Theme Templates', 'utility-for-generatepress' ); ?></a>
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-nuance&tab=json' ) ); ?>" class="<?php echo 'json' === $tab ? 'utilfoge-active' : ''; ?>"><?php esc_html_e( 'JSON', 'utility-for-generatepress' ); ?></a>
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-nuance&tab=child_theme' ) ); ?>" class="<?php echo 'child_theme' === $tab ? 'utilfoge-active' : ''; ?>"><?php esc_html_e( 'Child Theme', 'utility-for-generatepress' ); ?></a>
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-foundry' ) ); ?>"><?php esc_html_e( '← Foundry', 'utility-for-generatepress' ); ?></a>
-			</div>
-		</div>
-
-		<div class="wrap" style="margin-top:0;">
-			<div class="utilfoge-dashboard-content">
+		<div class="gp-admin-page">
+			<?php
+			UTILFOGE_Admin_UI::render_page_header(
+				__( 'Nuance', 'utility-for-generatepress' ),
+				array(
+					array( 'key' => 'design_system', 'label' => __( 'Design System', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-nuance&tab=design_system' ) ),
+					array( 'key' => 'blocks_elements', 'label' => __( 'Blocks Elements', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-nuance&tab=blocks_elements' ) ),
+					array( 'key' => 'theme_templates', 'label' => __( 'Theme Templates', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-nuance&tab=theme_templates' ) ),
+					array( 'key' => 'json', 'label' => __( 'JSON', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-nuance&tab=json' ) ),
+					array( 'key' => 'child_theme', 'label' => __( 'Child Theme', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-nuance&tab=child_theme' ) ),
+				),
+				$tab
+			);
+			?>
+			<main class="gp-admin-page__main">
 				<?php if ( 'saved' === $status ) : ?>
-					<div class="utilfoge-notice-success"><p><?php esc_html_e( 'Nuance configuration saved and compiled.', 'utility-for-generatepress' ); ?></p></div>
+					<div class="uf-notice-bar"><?php esc_html_e( 'Nuance configuration saved and compiled.', 'utility-for-generatepress' ); ?></div>
 				<?php elseif ( 'invalid' === $status ) : ?>
-					<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'Invalid JSON payload. Nothing was changed.', 'utility-for-generatepress' ); ?></p></div>
+					<div class="uf-notice-bar uf-notice-bar--error"><?php esc_html_e( 'Invalid JSON payload. Nothing was changed.', 'utility-for-generatepress' ); ?></div>
 				<?php endif; ?>
 
 				<?php if ( 'json' === $tab ) : ?>
-					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="utilfoge-card">
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="gp-surface uf-editor-card">
 						<input type="hidden" name="action" value="utilfoge_save_nuance" />
 						<input type="hidden" name="save_mode" value="json" />
 						<input type="hidden" name="return_tab" value="json" />
 						<?php wp_nonce_field( 'utilfoge_save_nuance_nonce' ); ?>
-						<div class="utilfoge-card__header">
+						<div class="uf-editor-card__header">
 							<div>
-								<h2><?php esc_html_e( 'Config-as-Code JSON (nuance.json)', 'utility-for-generatepress' ); ?></h2>
-								<p><?php esc_html_e( 'Includes tokens, global styles, and anti-slop pipeline rules synced with Relay and MCP.', 'utility-for-generatepress' ); ?></p>
+								<h2 class="uf-editor-card__title"><?php esc_html_e( 'Config-as-code JSON (nuance.json)', 'utility-for-generatepress' ); ?></h2>
+								<p class="uf-editor-hint" style="margin-top:4px;"><?php esc_html_e( 'Includes tokens, global styles, and anti-slop pipeline rules synced with Relay and MCP.', 'utility-for-generatepress' ); ?></p>
 							</div>
+							<button type="submit" class="gp-button gp-button--medium gp-button--primary"><?php esc_html_e( 'Save Nuance JSON', 'utility-for-generatepress' ); ?></button>
 						</div>
-						<div class="utilfoge-card__body">
-							<textarea name="nuance_json" rows="22" class="utilfoge-snippet-area"><?php echo esc_textarea( (string) wp_json_encode( $config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) ); ?></textarea>
-							<div class="utilfoge-form-footer">
-								<button type="submit" class="components-button is-primary"><?php esc_html_e( 'Save Nuance JSON', 'utility-for-generatepress' ); ?></button>
-							</div>
-						</div>
+						<textarea name="nuance_json" rows="24" class="uf-editor-code-textarea"><?php echo esc_textarea( (string) wp_json_encode( $config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) ); ?></textarea>
 					</form>
 
 				<?php else : ?>
 					<!-- Tab: Child Theme Builder (Build -> Activate) -->
 					<?php if ( 'activated' === $child_st ) : ?>
-						<div class="utilfoge-notice-success"><p><?php printf( esc_html__( 'Child theme "%s" built and activated! Your parent GeneratePress logo, menus, and Additional CSS were preserved.', 'utility-for-generatepress' ), esc_html( $child_slug ) ); ?></p></div>
+						<div class="uf-notice-bar"><?php printf( esc_html__( 'Child theme "%s" built and activated. Your parent GeneratePress logo, menus, and Additional CSS were preserved.', 'utility-for-generatepress' ), esc_html( $child_slug ) ); ?></div>
 					<?php elseif ( 'built' === $child_st ) : ?>
-						<div class="utilfoge-notice-success"><p><?php printf( esc_html__( 'Child theme "%s" built successfully. Activate it under Appearance > Themes whenever ready.', 'utility-for-generatepress' ), esc_html( $child_slug ) ); ?></p></div>
+						<div class="uf-notice-bar"><?php printf( esc_html__( 'Child theme "%s" built successfully. Activate it under Appearance > Themes whenever ready.', 'utility-for-generatepress' ), esc_html( $child_slug ) ); ?></div>
 					<?php elseif ( 'exists' === $child_st ) : ?>
-						<div class="utilfoge-notice-warning"><p><?php esc_html_e( 'A non-Utilfoge theme folder with that slug already exists. Choose a different slug so existing files are never overwritten.', 'utility-for-generatepress' ); ?></p></div>
+						<div class="uf-notice-bar uf-notice-bar--error"><?php esc_html_e( 'A non-Utilfoge theme folder with that slug already exists. Choose a different slug so existing files are never overwritten.', 'utility-for-generatepress' ); ?></div>
 					<?php elseif ( 'readonly' === $child_st ) : ?>
-						<div class="utilfoge-notice-warning"><p><?php esc_html_e( 'Direct theme writes are disabled or read-only on this server. Use Download .zip instead.', 'utility-for-generatepress' ); ?></p></div>
+						<div class="uf-notice-bar uf-notice-bar--error"><?php esc_html_e( 'Direct theme writes are disabled or read-only on this server. Use Download .zip instead.', 'utility-for-generatepress' ); ?></div>
 					<?php elseif ( 'invalid' === $child_st ) : ?>
-						<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'Enter a valid Theme Name and unique Slug (cannot be "generatepress").', 'utility-for-generatepress' ); ?></p></div>
+						<div class="uf-notice-bar uf-notice-bar--error"><?php esc_html_e( 'Enter a valid Theme Name and unique Slug (cannot be "generatepress").', 'utility-for-generatepress' ); ?></div>
 					<?php endif; ?>
 
-					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="utilfoge-card" id="uf-child-theme-form">
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="gp-surface uf-editor-card" id="uf-child-theme-form">
 						<input type="hidden" name="action" value="utilfoge_build_child_theme" id="uf-child-form-action" />
 						<?php wp_nonce_field( 'utilfoge_build_child_theme' ); ?>
-						<div class="utilfoge-card__header">
+						<div class="uf-editor-card__header">
 							<div>
-								<h2><?php esc_html_e( 'GeneratePress Child Theme Builder', 'utility-for-generatepress' ); ?></h2>
-								<p><?php printf( esc_html__( 'Active theme: %s. Build and activate a clean GeneratePress child theme with utilfoge-hooks/ ready for file-based PHP hooks.', 'utility-for-generatepress' ), esc_html( $theme->get( 'Name' ) . ( is_child_theme() ? ' (Child Theme)' : ' (Parent)' ) ) ); ?></p>
+								<h2 class="uf-editor-card__title"><?php esc_html_e( 'GeneratePress child theme builder', 'utility-for-generatepress' ); ?></h2>
+								<p class="uf-editor-hint" style="margin-top:4px;"><?php printf( esc_html__( 'Active theme: %s. Build and activate a clean GeneratePress child theme with utilfoge-hooks/ ready for file-based PHP hooks.', 'utility-for-generatepress' ), esc_html( $theme->get( 'Name' ) . ( is_child_theme() ? ' (Child Theme)' : ' (Parent)' ) ) ); ?></p>
 							</div>
 						</div>
-						<div class="utilfoge-card__body">
-							<div class="utilfoge-form-grid">
-								<div class="utilfoge-field">
-									<label for="uf_child_name"><?php esc_html_e( 'Theme Name', 'utility-for-generatepress' ); ?></label>
-									<input id="uf_child_name" type="text" name="child_name" value="GeneratePress Child" required />
-								</div>
-								<div class="utilfoge-field">
-									<label for="uf_child_slug"><?php esc_html_e( 'Folder Slug', 'utility-for-generatepress' ); ?></label>
-									<input id="uf_child_slug" type="text" name="child_slug" value="gp-brand-child" required />
-								</div>
-								<div class="utilfoge-field">
-									<label for="uf_child_author"><?php esc_html_e( 'Author', 'utility-for-generatepress' ); ?></label>
-									<input id="uf_child_author" type="text" name="child_author" value="WPIDS" />
-								</div>
-								<div class="utilfoge-field">
-									<label for="uf_child_author_uri"><?php esc_html_e( 'Author URI', 'utility-for-generatepress' ); ?></label>
-									<input id="uf_child_author_uri" type="url" name="child_author_uri" placeholder="https://example.com" />
-								</div>
-								<div class="utilfoge-field">
-									<label for="uf_child_version"><?php esc_html_e( 'Version', 'utility-for-generatepress' ); ?></label>
-									<input id="uf_child_version" type="text" name="child_version" value="1.0.0" />
-								</div>
-								<div class="utilfoge-field">
-									<label><?php esc_html_e( 'Theme Screenshot (optional)', 'utility-for-generatepress' ); ?></label>
-									<div style="display:flex;gap:8px;align-items:center;">
-										<input type="hidden" name="child_screenshot_id" id="uf_child_screenshot_id" value="0" />
-										<button type="button" class="components-button is-secondary" id="uf-pick-screenshot-btn"><?php esc_html_e( 'Select Image', 'utility-for-generatepress' ); ?></button>
-										<span id="uf-screenshot-label" class="description"><?php esc_html_e( 'Recommended 1200x900 PNG', 'utility-for-generatepress' ); ?></span>
-									</div>
+						<div class="uf-editor-row-2">
+							<div class="uf-editor-field">
+								<label class="uf-editor-label" for="uf_child_name"><?php esc_html_e( 'Theme name', 'utility-for-generatepress' ); ?></label>
+								<input id="uf_child_name" type="text" name="child_name" class="uf-editor-input" value="GeneratePress Child" required />
+							</div>
+							<div class="uf-editor-field">
+								<label class="uf-editor-label" for="uf_child_slug"><?php esc_html_e( 'Folder slug', 'utility-for-generatepress' ); ?></label>
+								<input id="uf_child_slug" type="text" name="child_slug" class="uf-editor-input uf-gb-metabox__mono" value="gp-brand-child" required />
+							</div>
+							<div class="uf-editor-field">
+								<label class="uf-editor-label" for="uf_child_author"><?php esc_html_e( 'Author', 'utility-for-generatepress' ); ?></label>
+								<input id="uf_child_author" type="text" name="child_author" class="uf-editor-input" value="WPIDS" />
+							</div>
+							<div class="uf-editor-field">
+								<label class="uf-editor-label" for="uf_child_author_uri"><?php esc_html_e( 'Author URI', 'utility-for-generatepress' ); ?></label>
+								<input id="uf_child_author_uri" type="url" name="child_author_uri" class="uf-editor-input" placeholder="https://example.com" />
+							</div>
+							<div class="uf-editor-field">
+								<label class="uf-editor-label" for="uf_child_version"><?php esc_html_e( 'Version', 'utility-for-generatepress' ); ?></label>
+								<input id="uf_child_version" type="text" name="child_version" class="uf-editor-input" value="1.0.0" />
+							</div>
+							<div class="uf-editor-field">
+								<label class="uf-editor-label"><?php esc_html_e( 'Theme screenshot (optional)', 'utility-for-generatepress' ); ?></label>
+								<div style="display:flex;gap:10px;align-items:center;">
+									<input type="hidden" name="child_screenshot_id" id="uf_child_screenshot_id" value="0" />
+									<button type="button" class="uf-btn-ghost" id="uf-pick-screenshot-btn"><?php esc_html_e( 'Select image', 'utility-for-generatepress' ); ?></button>
+									<span id="uf-screenshot-label" class="uf-editor-hint"><?php esc_html_e( 'Recommended 1200x900 PNG', 'utility-for-generatepress' ); ?></span>
 								</div>
 							</div>
-							<div class="utilfoge-field" style="margin-top:16px;">
-								<label for="uf_child_description"><?php esc_html_e( 'Description', 'utility-for-generatepress' ); ?></label>
-								<textarea id="uf_child_description" name="child_description" rows="2">Custom GeneratePress child theme built with Utilfoge Foundry.</textarea>
-							</div>
+						</div>
+						<div class="uf-editor-field" style="margin-top:14px;">
+							<label class="uf-editor-label" for="uf_child_description"><?php esc_html_e( 'Description', 'utility-for-generatepress' ); ?></label>
+							<textarea id="uf_child_description" name="child_description" class="uf-editor-textarea" rows="2">Custom GeneratePress child theme built with Utilfoge Foundry.</textarea>
+						</div>
 
-							<div style="margin-top:16px;">
-								<label><input type="checkbox" name="activate_now" value="1" checked="checked" /> <?php esc_html_e( 'Activate immediately after building (automatically copies GeneratePress logo, menus, and Additional CSS).', 'utility-for-generatepress' ); ?></label>
-							</div>
+						<div class="uf-editor-divider"></div>
 
-							<div class="utilfoge-form-footer" style="display:flex;gap:10px;flex-wrap:wrap;">
-								<?php if ( ! $is_readonly ) : ?>
-									<button type="submit" class="components-button is-primary" onclick="document.getElementById('uf-child-form-action').value='utilfoge_build_child_theme';"><?php esc_html_e( 'Build & Activate Child Theme', 'utility-for-generatepress' ); ?></button>
-								<?php endif; ?>
-								<button type="submit" class="components-button is-secondary" onclick="document.getElementById('uf-child-form-action').value='utilfoge_download_child_theme';"><?php esc_html_e( 'Download .zip', 'utility-for-generatepress' ); ?></button>
-							</div>
+						<label class="uf-gb-metabox__check">
+							<input type="checkbox" name="activate_now" value="1" checked="checked" />
+							<span><?php esc_html_e( 'Activate immediately after building (copies GeneratePress logo, menus, and Additional CSS).', 'utility-for-generatepress' ); ?></span>
+						</label>
+
+						<div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;">
+							<?php if ( ! $is_readonly ) : ?>
+								<button type="submit" class="gp-button gp-button--medium gp-button--primary" onclick="document.getElementById('uf-child-form-action').value='utilfoge_build_child_theme';"><?php esc_html_e( 'Build & activate child theme', 'utility-for-generatepress' ); ?></button>
+							<?php endif; ?>
+							<button type="submit" class="uf-btn-ghost" onclick="document.getElementById('uf-child-form-action').value='utilfoge_download_child_theme';"><?php esc_html_e( 'Download .zip', 'utility-for-generatepress' ); ?></button>
 						</div>
 					</form>
 
@@ -1332,7 +1324,7 @@ class UTILFOGE_Nuance_Module {
 					})();
 					</script>
 				<?php endif; ?>
-			</div>
+			</main>
 		</div>
 		<?php
 	}

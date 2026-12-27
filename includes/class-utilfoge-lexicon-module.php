@@ -1214,7 +1214,7 @@ class UTILFOGE_Lexicon_Module {
 										<div class="gp-list-row__description"><?php echo esc_html( $sw['desc'] ); ?></div>
 									</div>
 									<div class="gp-list-row__meta">
-										<input type="checkbox" id="<?php echo esc_attr( $sw['id'] ); ?>" name="<?php echo esc_attr( $sw['name'] ); ?>" value="1" <?php checked( $sw['checked'] ); ?> hidden />
+										<input type="checkbox" id="<?php echo esc_attr( $sw['id'] ); ?>" name="<?php echo esc_attr( $sw['name'] ); ?>" value="1" <?php checked( $sw['checked'] ); ?> hidden style="display:none !important;" />
 										<button type="button" class="gp-switch <?php echo $sw['checked'] ? 'is-checked' : ''; ?>" role="switch" aria-checked="<?php echo $sw['checked'] ? 'true' : 'false'; ?>" data-uf-switch="<?php echo esc_attr( $sw['id'] ); ?>">
 											<span class="gp-switch__knob"></span>
 										</button>

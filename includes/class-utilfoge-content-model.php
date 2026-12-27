@@ -1187,74 +1187,73 @@ class UTILFOGE_Content_Model {
 				<?php endif; ?>
 
 				<?php if ( 'option_pages' === $tab ) : ?>
-					<div class="utilfoge-card">
-						<div class="utilfoge-card__header">
+					<div class="gp-surface uf-editor-card">
+						<div class="uf-editor-card__header">
 							<div>
-								<h2><?php esc_html_e( 'Option Pages', 'utility-for-generatepress' ); ?></h2>
-								<p><?php esc_html_e( 'Lightweight site-wide settings pages registered under WordPress Settings.', 'utility-for-generatepress' ); ?></p>
+								<h2 class="uf-editor-card__title"><?php esc_html_e( 'Option pages', 'utility-for-generatepress' ); ?></h2>
+								<p class="uf-editor-hint" style="margin-top:4px;"><?php esc_html_e( 'Lightweight site-wide settings pages registered under WordPress Settings.', 'utility-for-generatepress' ); ?></p>
 							</div>
 						</div>
-						<div class="utilfoge-card__body">
-							<?php if ( empty( $pages ) ) : ?>
-								<p class="description"><?php esc_html_e( 'No option pages defined yet.', 'utility-for-generatepress' ); ?></p>
-							<?php else : ?>
-								<div class="utilfoge-table-wrap">
-									<table class="widefat striped">
-										<thead><tr><th><?php esc_html_e( 'Title', 'utility-for-generatepress' ); ?></th><th><?php esc_html_e( 'Slug', 'utility-for-generatepress' ); ?></th><th><?php esc_html_e( 'Fields', 'utility-for-generatepress' ); ?></th><th><?php esc_html_e( 'Actions', 'utility-for-generatepress' ); ?></th></tr></thead>
-										<tbody>
-											<?php foreach ( $pages as $slug => $pg ) : ?>
-												<tr>
-													<td><strong><?php echo esc_html( $pg['title'] ?? ucfirst( $slug ) ); ?></strong></td>
-													<td><code><?php echo esc_html( $slug ); ?></code></td>
-													<td><?php echo esc_html( (string) count( (array) ( $pg['fields'] ?? array() ) ) ); ?></td>
-													<td style="display:flex;gap:6px;">
-														<a class="components-button is-secondary" href="<?php echo esc_url( add_query_arg( array( 'tab' => 'option_pages', 'edit_page' => $slug ), admin_url( 'admin.php?page=utilfoge-facet' ) ) ); ?>"><?php esc_html_e( 'Edit', 'utility-for-generatepress' ); ?></a>
-														<a class="components-button is-secondary" href="<?php echo esc_url( wp_nonce_url( add_query_arg( array( 'action' => 'utilfoge_delete_option_page', 'slug' => $slug ), admin_url( 'admin-post.php' ) ), 'utilfoge_delete_option_page' ) ); ?>" onclick="return window.confirm('Delete this option page?');"><?php esc_html_e( 'Delete', 'utility-for-generatepress' ); ?></a>
-													</td>
-												</tr>
-											<?php endforeach; ?>
-										</tbody>
-									</table>
-								</div>
-							<?php endif; ?>
-						</div>
+						<?php if ( empty( $pages ) ) : ?>
+							<p class="uf-editor-hint"><?php esc_html_e( 'No option pages defined yet.', 'utility-for-generatepress' ); ?></p>
+						<?php else : ?>
+							<div class="uf-gp-table-wrap">
+								<table class="uf-gp-table">
+									<thead><tr><th><?php esc_html_e( 'Title', 'utility-for-generatepress' ); ?></th><th><?php esc_html_e( 'Slug', 'utility-for-generatepress' ); ?></th><th><?php esc_html_e( 'Fields', 'utility-for-generatepress' ); ?></th><th><?php esc_html_e( 'Actions', 'utility-for-generatepress' ); ?></th></tr></thead>
+									<tbody>
+										<?php foreach ( $pages as $slug => $pg ) : ?>
+											<tr>
+												<td><strong><?php echo esc_html( $pg['title'] ?? ucfirst( $slug ) ); ?></strong></td>
+												<td><code class="uf-code-mono"><?php echo esc_html( $slug ); ?></code></td>
+												<td><?php echo esc_html( (string) count( (array) ( $pg['fields'] ?? array() ) ) ); ?></td>
+												<td style="display:flex;gap:8px;align-items:center;">
+													<a class="uf-btn-ghost" href="<?php echo esc_url( add_query_arg( array( 'tab' => 'option_pages', 'edit_page' => $slug ), admin_url( 'admin.php?page=utilfoge-facet' ) ) ); ?>"><?php esc_html_e( 'Edit', 'utility-for-generatepress' ); ?></a>
+													<a class="uf-btn-danger-text" href="<?php echo esc_url( wp_nonce_url( add_query_arg( array( 'action' => 'utilfoge_delete_option_page', 'slug' => $slug ), admin_url( 'admin-post.php' ) ), 'utilfoge_delete_option_page' ) ); ?>" onclick="return window.confirm('Delete this option page?');"><?php esc_html_e( 'Delete', 'utility-for-generatepress' ); ?></a>
+												</td>
+											</tr>
+										<?php endforeach; ?>
+									</tbody>
+								</table>
+							</div>
+						<?php endif; ?>
 					</div>
 
-					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="utilfoge-card">
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="gp-surface uf-editor-card">
 						<input type="hidden" name="action" value="utilfoge_save_option_page_visual" />
 						<?php wp_nonce_field( 'utilfoge_save_option_page_visual' ); ?>
-						<div class="utilfoge-card__header">
-							<div><h2><?php echo '' !== $edit_op ? esc_html( 'Edit Option Page: ' . $edit_op ) : esc_html__( 'Add Option Page', 'utility-for-generatepress' ); ?></h2></div>
+						<div class="uf-editor-card__header">
+							<h2 class="uf-editor-card__title"><?php echo '' !== $edit_op ? esc_html( 'Edit option page: ' . $edit_op ) : esc_html__( 'Add option page', 'utility-for-generatepress' ); ?></h2>
+							<button type="submit" class="gp-button gp-button--medium gp-button--primary"><?php esc_html_e( 'Save option page', 'utility-for-generatepress' ); ?></button>
 						</div>
-						<div class="utilfoge-card__body">
-							<div class="utilfoge-form-grid">
-								<div class="utilfoge-field">
-									<label for="op_title"><?php esc_html_e( 'Page Title', 'utility-for-generatepress' ); ?></label>
-									<input id="op_title" type="text" name="op_title" value="<?php echo esc_attr( $active_p['title'] ?? '' ); ?>" placeholder="Business Info" required />
-								</div>
-								<div class="utilfoge-field">
-									<label for="op_slug"><?php esc_html_e( 'Slug', 'utility-for-generatepress' ); ?></label>
-									<input id="op_slug" type="text" name="op_slug" value="<?php echo esc_attr( $edit_op ); ?>" placeholder="business_info" required />
-								</div>
+						<div class="uf-editor-row-2">
+							<div class="uf-editor-field">
+								<label class="uf-editor-label" for="op_title"><?php esc_html_e( 'Page title', 'utility-for-generatepress' ); ?></label>
+								<input id="op_title" type="text" name="op_title" class="uf-editor-input" value="<?php echo esc_attr( $active_p['title'] ?? '' ); ?>" placeholder="Business Info" required />
 							</div>
-							<div class="utilfoge-card__section">
-								<h3><?php esc_html_e( 'Fields', 'utility-for-generatepress' ); ?></h3>
-								<div id="uf-op-fields" style="display:grid;gap:8px;margin-bottom:10px;">
-									<?php foreach ( (array) ( $active_p['fields'] ?? array() ) as $opf ) : ?>
-										<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-											<input type="text" name="op_f_key[]" value="<?php echo esc_attr( $opf['key'] ?? '' ); ?>" placeholder="phone" style="width:180px;" />
-											<input type="text" name="op_f_label[]" value="<?php echo esc_attr( $opf['label'] ?? '' ); ?>" placeholder="Phone Number" style="width:200px;" />
-											<select name="op_f_type[]" style="width:130px;">
-												<option value="text" <?php selected( $opf['type'] ?? 'text', 'text' ); ?>>Text</option>
-												<option value="textarea" <?php selected( $opf['type'] ?? 'text', 'textarea' ); ?>>Textarea</option>
-											</select>
-											<button type="button" class="components-button is-secondary" onclick="this.parentNode.remove();">Remove</button>
-										</div>
-									<?php endforeach; ?>
-								</div>
-								<button type="button" class="components-button is-secondary" onclick="ufAddOpField();"><?php esc_html_e( '+ Add Field', 'utility-for-generatepress' ); ?></button>
+							<div class="uf-editor-field">
+								<label class="uf-editor-label" for="op_slug"><?php esc_html_e( 'Slug', 'utility-for-generatepress' ); ?></label>
+								<input id="op_slug" type="text" name="op_slug" class="uf-editor-input uf-gb-metabox__mono" value="<?php echo esc_attr( $edit_op ); ?>" placeholder="business_info" required />
 							</div>
-							<div class="utilfoge-form-footer"><button type="submit" class="components-button is-primary"><?php esc_html_e( 'Save Option Page', 'utility-for-generatepress' ); ?></button></div>
+						</div>
+						<div class="uf-editor-divider"></div>
+						<div class="uf-editor-field">
+							<span class="uf-editor-label"><?php esc_html_e( 'Fields', 'utility-for-generatepress' ); ?></span>
+							<div id="uf-op-fields" class="uf-editor-rule-list" style="margin-bottom:8px;">
+								<?php foreach ( (array) ( $active_p['fields'] ?? array() ) as $opf ) : ?>
+									<div style="display:grid;grid-template-columns:1fr 1fr 140px auto;gap:8px;align-items:center;">
+										<input type="text" name="op_f_key[]" class="uf-editor-input uf-gb-metabox__mono" value="<?php echo esc_attr( $opf['key'] ?? '' ); ?>" placeholder="phone" />
+										<input type="text" name="op_f_label[]" class="uf-editor-input" value="<?php echo esc_attr( $opf['label'] ?? '' ); ?>" placeholder="Phone Number" />
+										<select name="op_f_type[]" class="uf-editor-select">
+											<option value="text" <?php selected( $opf['type'] ?? 'text', 'text' ); ?>>Text</option>
+											<option value="textarea" <?php selected( $opf['type'] ?? 'text', 'textarea' ); ?>>Textarea</option>
+										</select>
+										<button type="button" class="uf-btn-danger-text" onclick="this.parentNode.remove();"><?php esc_html_e( 'Remove', 'utility-for-generatepress' ); ?></button>
+									</div>
+								<?php endforeach; ?>
+							</div>
+							<div>
+								<button type="button" class="uf-btn-ghost" onclick="ufAddOpField();"><?php esc_html_e( '+ Add field', 'utility-for-generatepress' ); ?></button>
+							</div>
 						</div>
 					</form>
 					<script>
@@ -1262,205 +1261,208 @@ class UTILFOGE_Content_Model {
 						var wrap = document.getElementById('uf-op-fields');
 						if (!wrap) return;
 						var row = document.createElement('div');
-						row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;';
-						row.innerHTML = '<input type="text" name="op_f_key[]" placeholder="phone" style="width:180px;" />'
-							+ '<input type="text" name="op_f_label[]" placeholder="Phone Number" style="width:200px;" />'
-							+ '<select name="op_f_type[]" style="width:130px;"><option value="text">Text</option><option value="textarea">Textarea</option></select>'
-							+ '<button type="button" class="components-button is-secondary" onclick="this.parentNode.remove();">Remove</button>';
+						row.style.cssText = 'display:grid;grid-template-columns:1fr 1fr 140px auto;gap:8px;align-items:center;';
+						row.innerHTML = '<input type="text" name="op_f_key[]" class="uf-editor-input uf-gb-metabox__mono" placeholder="phone" />'
+							+ '<input type="text" name="op_f_label[]" class="uf-editor-input" placeholder="Phone Number" />'
+							+ '<select name="op_f_type[]" class="uf-editor-select"><option value="text">Text</option><option value="textarea">Textarea</option></select>'
+							+ '<button type="button" class="uf-btn-danger-text" onclick="this.parentNode.remove();">Remove</button>';
 						wrap.appendChild(row);
 					}
 					</script>
 
 				<?php elseif ( 'site_profile' === $tab ) : ?>
-					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="utilfoge-card">
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="gp-surface uf-editor-card">
 						<input type="hidden" name="action" value="utilfoge_save_content_model" />
 						<input type="hidden" name="section" value="site_profile" />
 						<?php wp_nonce_field( 'utilfoge_save_content_model' ); ?>
-						<div class="utilfoge-card__header">
+						<div class="uf-editor-card__header">
 							<div>
-								<h2><?php esc_html_e( 'Site Conversion & SEO Profile', 'utility-for-generatepress' ); ?></h2>
-								<p><?php esc_html_e( 'Shared with /wp-json/utilfoge/v1/site-profile for AI builders.', 'utility-for-generatepress' ); ?></p>
+								<h2 class="uf-editor-card__title"><?php esc_html_e( 'Site conversion & SEO profile', 'utility-for-generatepress' ); ?></h2>
+								<p class="uf-editor-hint" style="margin-top:4px;"><?php esc_html_e( 'Shared with /wp-json/utilfoge/v1/site-profile for AI builders.', 'utility-for-generatepress' ); ?></p>
 							</div>
+							<button type="submit" class="gp-button gp-button--medium gp-button--primary"><?php esc_html_e( 'Save site profile', 'utility-for-generatepress' ); ?></button>
 						</div>
-						<div class="utilfoge-card__body">
-							<div class="utilfoge-form-grid">
-								<div class="utilfoge-field"><label for="uf_usp"><?php esc_html_e( 'Primary Offer / USP', 'utility-for-generatepress' ); ?></label><input id="uf_usp" type="text" name="profile[primary_offer_usp]" value="<?php echo esc_attr( $profile['primary_offer_usp'] ?? '' ); ?>" /></div>
-								<div class="utilfoge-field"><label for="uf_cta_label"><?php esc_html_e( 'Primary CTA Label', 'utility-for-generatepress' ); ?></label><input id="uf_cta_label" type="text" name="profile[primary_cta_label]" value="<?php echo esc_attr( $profile['primary_cta_label'] ?? '' ); ?>" /></div>
-								<div class="utilfoge-field"><label for="uf_cta_type"><?php esc_html_e( 'CTA Destination Type', 'utility-for-generatepress' ); ?></label><input id="uf_cta_type" type="text" name="profile[cta_destination_type]" value="<?php echo esc_attr( $profile['cta_destination_type'] ?? '' ); ?>" placeholder="whatsapp | form | booking" /></div>
-								<div class="utilfoge-field"><label for="uf_cta_val"><?php esc_html_e( 'CTA Destination Value', 'utility-for-generatepress' ); ?></label><input id="uf_cta_val" type="text" name="profile[cta_destination_value]" value="<?php echo esc_attr( $profile['cta_destination_value'] ?? '' ); ?>" placeholder="https://wa.me/..." /></div>
-								<div class="utilfoge-field"><label for="uf_ga4"><?php esc_html_e( 'GA4 Event Name', 'utility-for-generatepress' ); ?></label><input id="uf_ga4" type="text" name="profile[ga4_event_name]" value="<?php echo esc_attr( $profile['ga4_event_name'] ?? '' ); ?>" /></div>
-								<div class="utilfoge-field"><label for="uf_gads"><?php esc_html_e( 'Google Ads Label', 'utility-for-generatepress' ); ?></label><input id="uf_gads" type="text" name="profile[google_ads_label]" value="<?php echo esc_attr( $profile['google_ads_label'] ?? '' ); ?>" /></div>
-								<div class="utilfoge-field"><label for="uf_meta"><?php esc_html_e( 'Meta Pixel Event', 'utility-for-generatepress' ); ?></label><input id="uf_meta" type="text" name="profile[meta_pixel_event]" value="<?php echo esc_attr( $profile['meta_pixel_event'] ?? '' ); ?>" /></div>
-								<div class="utilfoge-field"><label for="uf_schema"><?php esc_html_e( 'Default Schema Type', 'utility-for-generatepress' ); ?></label><input id="uf_schema" type="text" name="profile[schema_type]" value="<?php echo esc_attr( $profile['schema_type'] ?? '' ); ?>" /></div>
-							</div>
-							<div class="utilfoge-form-footer"><button type="submit" class="components-button is-primary"><?php esc_html_e( 'Save Site Profile', 'utility-for-generatepress' ); ?></button></div>
+						<div class="uf-editor-row-2">
+							<div class="uf-editor-field"><label class="uf-editor-label" for="uf_usp"><?php esc_html_e( 'Primary offer / USP', 'utility-for-generatepress' ); ?></label><input id="uf_usp" type="text" name="profile[primary_offer_usp]" class="uf-editor-input" value="<?php echo esc_attr( $profile['primary_offer_usp'] ?? '' ); ?>" /></div>
+							<div class="uf-editor-field"><label class="uf-editor-label" for="uf_cta_label"><?php esc_html_e( 'Primary CTA label', 'utility-for-generatepress' ); ?></label><input id="uf_cta_label" type="text" name="profile[primary_cta_label]" class="uf-editor-input" value="<?php echo esc_attr( $profile['primary_cta_label'] ?? '' ); ?>" /></div>
+							<div class="uf-editor-field"><label class="uf-editor-label" for="uf_cta_type"><?php esc_html_e( 'CTA destination type', 'utility-for-generatepress' ); ?></label><input id="uf_cta_type" type="text" name="profile[cta_destination_type]" class="uf-editor-input" value="<?php echo esc_attr( $profile['cta_destination_type'] ?? '' ); ?>" placeholder="whatsapp | form | booking" /></div>
+							<div class="uf-editor-field"><label class="uf-editor-label" for="uf_cta_val"><?php esc_html_e( 'CTA destination value', 'utility-for-generatepress' ); ?></label><input id="uf_cta_val" type="text" name="profile[cta_destination_value]" class="uf-editor-input" value="<?php echo esc_attr( $profile['cta_destination_value'] ?? '' ); ?>" placeholder="https://wa.me/..." /></div>
+							<div class="uf-editor-field"><label class="uf-editor-label" for="uf_ga4"><?php esc_html_e( 'GA4 event name', 'utility-for-generatepress' ); ?></label><input id="uf_ga4" type="text" name="profile[ga4_event_name]" class="uf-editor-input uf-gb-metabox__mono" value="<?php echo esc_attr( $profile['ga4_event_name'] ?? '' ); ?>" /></div>
+							<div class="uf-editor-field"><label class="uf-editor-label" for="uf_gads"><?php esc_html_e( 'Google Ads label', 'utility-for-generatepress' ); ?></label><input id="uf_gads" type="text" name="profile[google_ads_label]" class="uf-editor-input uf-gb-metabox__mono" value="<?php echo esc_attr( $profile['google_ads_label'] ?? '' ); ?>" /></div>
+							<div class="uf-editor-field"><label class="uf-editor-label" for="uf_meta"><?php esc_html_e( 'Meta Pixel event', 'utility-for-generatepress' ); ?></label><input id="uf_meta" type="text" name="profile[meta_pixel_event]" class="uf-editor-input uf-gb-metabox__mono" value="<?php echo esc_attr( $profile['meta_pixel_event'] ?? '' ); ?>" /></div>
+							<div class="uf-editor-field"><label class="uf-editor-label" for="uf_schema"><?php esc_html_e( 'Default schema type', 'utility-for-generatepress' ); ?></label><input id="uf_schema" type="text" name="profile[schema_type]" class="uf-editor-input" value="<?php echo esc_attr( $profile['schema_type'] ?? '' ); ?>" /></div>
 						</div>
 					</form>
 
 				<?php elseif ( 'json' === $tab ) : ?>
-					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="utilfoge-card">
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="gp-surface uf-editor-card">
 						<input type="hidden" name="action" value="utilfoge_save_content_model" />
 						<input type="hidden" name="section" value="facet_json" />
 						<?php wp_nonce_field( 'utilfoge_save_content_model' ); ?>
-						<div class="utilfoge-card__header">
+						<div class="uf-editor-card__header">
 							<div>
-								<h2><?php esc_html_e( 'Facet Config-as-Code JSON', 'utility-for-generatepress' ); ?></h2>
-								<p><?php esc_html_e( 'Export or import Field Groups and Option Pages schemas directly.', 'utility-for-generatepress' ); ?></p>
+								<h2 class="uf-editor-card__title"><?php esc_html_e( 'Facet config-as-code JSON', 'utility-for-generatepress' ); ?></h2>
+								<p class="uf-editor-hint" style="margin-top:4px;"><?php esc_html_e( 'Export or import Field Groups and Option Pages schemas directly.', 'utility-for-generatepress' ); ?></p>
 							</div>
+							<button type="submit" class="gp-button gp-button--medium gp-button--primary"><?php esc_html_e( 'Save Facet JSON', 'utility-for-generatepress' ); ?></button>
 						</div>
-						<div class="utilfoge-card__body">
-							<h3 style="margin-top:0;"><?php esc_html_e( 'Field Groups JSON', 'utility-for-generatepress' ); ?></h3>
-							<textarea name="facet_groups_json" rows="12" class="utilfoge-snippet-area"><?php echo esc_textarea( (string) wp_json_encode( $groups, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) ); ?></textarea>
-							<h3 style="margin-top:20px;"><?php esc_html_e( 'Option Pages JSON', 'utility-for-generatepress' ); ?></h3>
-							<textarea name="option_pages_json" rows="10" class="utilfoge-snippet-area"><?php echo esc_textarea( (string) wp_json_encode( $pages, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) ); ?></textarea>
-							<div class="utilfoge-form-footer"><button type="submit" class="components-button is-primary"><?php esc_html_e( 'Save Facet JSON', 'utility-for-generatepress' ); ?></button></div>
+						<div class="uf-editor-field">
+							<label class="uf-editor-label" for="uf_fg_json"><?php esc_html_e( 'Field groups JSON', 'utility-for-generatepress' ); ?></label>
+							<textarea id="uf_fg_json" name="facet_groups_json" rows="12" class="uf-editor-code-textarea" style="min-height:220px;"><?php echo esc_textarea( (string) wp_json_encode( $groups, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) ); ?></textarea>
+						</div>
+						<div class="uf-editor-divider"></div>
+						<div class="uf-editor-field">
+							<label class="uf-editor-label" for="uf_op_json"><?php esc_html_e( 'Option pages JSON', 'utility-for-generatepress' ); ?></label>
+							<textarea id="uf_op_json" name="option_pages_json" rows="10" class="uf-editor-code-textarea" style="min-height:180px;"><?php echo esc_textarea( (string) wp_json_encode( $pages, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) ); ?></textarea>
 						</div>
 					</form>
 
 				<?php else : ?>
 					<!-- Field Bridge Status -->
-					<div class="utilfoge-card">
-						<div class="utilfoge-card__header">
+					<div class="gp-surface uf-editor-card">
+						<div class="uf-editor-card__header" style="margin-bottom:0;padding-bottom:0;border-bottom:0;">
 							<div>
-								<h2><?php esc_html_e( 'Field Bridge Status', 'utility-for-generatepress' ); ?></h2>
-								<p><?php esc_html_e( 'Facet covers 10 core field types natively. Complex repeaters or relations delegate automatically to ACF/SCF or Meta Box when installed.', 'utility-for-generatepress' ); ?></p>
+								<h2 class="uf-editor-card__title"><?php esc_html_e( 'Field bridge status', 'utility-for-generatepress' ); ?></h2>
+								<p class="uf-editor-hint" style="margin-top:4px;"><?php esc_html_e( 'Facet covers 10 core field types natively. Complex repeaters or relations delegate automatically to ACF/SCF or Meta Box when installed.', 'utility-for-generatepress' ); ?></p>
 							</div>
-							<div class="utilfoge-pill-group">
-								<span class="utilfoge-pill <?php echo $has_acf ? 'utilfoge-pill--success' : 'utilfoge-pill--muted'; ?>">ACF/SCF: <?php echo $has_acf ? 'detected' : 'inactive'; ?></span>
-								<span class="utilfoge-pill <?php echo $has_mb ? 'utilfoge-pill--success' : 'utilfoge-pill--muted'; ?>">Meta Box: <?php echo $has_mb ? 'detected' : 'inactive'; ?></span>
+							<div style="display:flex;gap:8px;flex-wrap:wrap;">
+								<span class="uf-status-pill <?php echo $has_acf ? 'uf-status-pill--publish' : ''; ?>">ACF/SCF: <?php echo $has_acf ? 'detected' : 'inactive'; ?></span>
+								<span class="uf-status-pill <?php echo $has_mb ? 'uf-status-pill--publish' : ''; ?>">Meta Box: <?php echo $has_mb ? 'detected' : 'inactive'; ?></span>
 							</div>
 						</div>
 					</div>
 
 					<!-- Visual Field Groups List -->
-					<div class="utilfoge-card">
-						<div class="utilfoge-card__header">
-							<div><h2><?php esc_html_e( 'Field Groups', 'utility-for-generatepress' ); ?></h2></div>
+					<div class="gp-surface uf-editor-card">
+						<div class="uf-editor-card__header">
+							<h2 class="uf-editor-card__title"><?php esc_html_e( 'Field groups', 'utility-for-generatepress' ); ?></h2>
 						</div>
-						<div class="utilfoge-card__body">
-							<?php if ( empty( $groups ) ) : ?>
-								<p class="description"><?php esc_html_e( 'No field groups created yet. Use the form below to attach custom fields to Pages, Posts, or CPTs.', 'utility-for-generatepress' ); ?></p>
-							<?php else : ?>
-								<div class="utilfoge-table-wrap">
-									<table class="widefat striped">
-										<thead><tr><th><?php esc_html_e( 'Title', 'utility-for-generatepress' ); ?></th><th><?php esc_html_e( 'Key', 'utility-for-generatepress' ); ?></th><th><?php esc_html_e( 'Target Post Types', 'utility-for-generatepress' ); ?></th><th><?php esc_html_e( 'Fields', 'utility-for-generatepress' ); ?></th><th><?php esc_html_e( 'Actions', 'utility-for-generatepress' ); ?></th></tr></thead>
-										<tbody>
-											<?php foreach ( $groups as $gk => $gr ) : ?>
-												<tr>
-													<td><strong><?php echo esc_html( $gr['title'] ?? ucfirst( $gk ) ); ?></strong></td>
-													<td><code><?php echo esc_html( $gk ); ?></code></td>
-													<td><?php echo esc_html( implode( ', ', (array) ( $gr['post_types'] ?? array( 'page' ) ) ) . ( ! empty( $gr['specific_ids'] ) ? ' (IDs: ' . $gr['specific_ids'] . ')' : '' ) ); ?></td>
-													<td><?php echo esc_html( (string) count( (array) ( $gr['fields'] ?? array() ) ) ); ?></td>
-													<td style="display:flex;gap:6px;">
-														<a class="components-button is-secondary" href="<?php echo esc_url( add_query_arg( array( 'tab' => 'facet_groups', 'edit_group' => $gk ), admin_url( 'admin.php?page=utilfoge-facet' ) ) ); ?>"><?php esc_html_e( 'Edit', 'utility-for-generatepress' ); ?></a>
-														<a class="components-button is-secondary" href="<?php echo esc_url( wp_nonce_url( add_query_arg( array( 'action' => 'utilfoge_delete_facet_group', 'key' => $gk ), admin_url( 'admin-post.php' ) ), 'utilfoge_delete_facet_group' ) ); ?>" onclick="return window.confirm('Delete this field group?');"><?php esc_html_e( 'Delete', 'utility-for-generatepress' ); ?></a>
-													</td>
-												</tr>
-											<?php endforeach; ?>
-										</tbody>
-									</table>
-								</div>
-							<?php endif; ?>
-						</div>
+						<?php if ( empty( $groups ) ) : ?>
+							<p class="uf-editor-hint"><?php esc_html_e( 'No field groups created yet. Use the form below to attach custom fields to Pages, Posts, or CPTs.', 'utility-for-generatepress' ); ?></p>
+						<?php else : ?>
+							<div class="uf-gp-table-wrap">
+								<table class="uf-gp-table">
+									<thead><tr><th><?php esc_html_e( 'Title', 'utility-for-generatepress' ); ?></th><th><?php esc_html_e( 'Key', 'utility-for-generatepress' ); ?></th><th><?php esc_html_e( 'Target post types', 'utility-for-generatepress' ); ?></th><th><?php esc_html_e( 'Fields', 'utility-for-generatepress' ); ?></th><th><?php esc_html_e( 'Actions', 'utility-for-generatepress' ); ?></th></tr></thead>
+									<tbody>
+										<?php foreach ( $groups as $gk => $gr ) : ?>
+											<tr>
+												<td><strong><?php echo esc_html( $gr['title'] ?? ucfirst( $gk ) ); ?></strong></td>
+												<td><code class="uf-code-mono"><?php echo esc_html( $gk ); ?></code></td>
+												<td><?php echo esc_html( implode( ', ', (array) ( $gr['post_types'] ?? array( 'page' ) ) ) . ( ! empty( $gr['specific_ids'] ) ? ' (IDs: ' . $gr['specific_ids'] . ')' : '' ) ); ?></td>
+												<td><?php echo esc_html( (string) count( (array) ( $gr['fields'] ?? array() ) ) ); ?></td>
+												<td style="display:flex;gap:8px;align-items:center;">
+													<a class="uf-btn-ghost" href="<?php echo esc_url( add_query_arg( array( 'tab' => 'facet_groups', 'edit_group' => $gk ), admin_url( 'admin.php?page=utilfoge-facet' ) ) ); ?>"><?php esc_html_e( 'Edit', 'utility-for-generatepress' ); ?></a>
+													<a class="uf-btn-danger-text" href="<?php echo esc_url( wp_nonce_url( add_query_arg( array( 'action' => 'utilfoge_delete_facet_group', 'key' => $gk ), admin_url( 'admin-post.php' ) ), 'utilfoge_delete_facet_group' ) ); ?>" onclick="return window.confirm('Delete this field group?');"><?php esc_html_e( 'Delete', 'utility-for-generatepress' ); ?></a>
+												</td>
+											</tr>
+										<?php endforeach; ?>
+									</tbody>
+								</table>
+							</div>
+						<?php endif; ?>
 					</div>
 
 					<!-- Visual Add/Edit Field Group Form -->
-					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="utilfoge-card">
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="gp-surface uf-editor-card">
 						<input type="hidden" name="action" value="utilfoge_save_facet_group_visual" />
 						<?php wp_nonce_field( 'utilfoge_save_facet_group_visual' ); ?>
-						<div class="utilfoge-card__header">
-							<div>
-								<h2><?php echo '' !== $edit_fg ? esc_html( 'Edit Field Group: ' . $edit_fg ) : esc_html__( 'Add New Field Group', 'utility-for-generatepress' ); ?></h2>
+						<div class="uf-editor-card__header">
+							<h2 class="uf-editor-card__title"><?php echo '' !== $edit_fg ? esc_html( 'Edit field group: ' . $edit_fg ) : esc_html__( 'Add new field group', 'utility-for-generatepress' ); ?></h2>
+							<div style="display:flex;gap:8px;align-items:center;">
+								<?php if ( '' !== $edit_fg ) : ?>
+									<a class="uf-btn-ghost" href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-facet&tab=facet_groups' ) ); ?>"><?php esc_html_e( '+ New field group', 'utility-for-generatepress' ); ?></a>
+								<?php endif; ?>
+								<button type="submit" class="gp-button gp-button--medium gp-button--primary"><?php esc_html_e( 'Save field group', 'utility-for-generatepress' ); ?></button>
 							</div>
-							<?php if ( '' !== $edit_fg ) : ?>
-								<a class="components-button is-secondary" href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-facet&tab=facet_groups' ) ); ?>"><?php esc_html_e( '+ New Field Group', 'utility-for-generatepress' ); ?></a>
-							<?php endif; ?>
 						</div>
-						<div class="utilfoge-card__body">
-							<div class="utilfoge-form-grid">
-								<div class="utilfoge-field">
-									<label for="fg_title"><?php esc_html_e( 'Group Title', 'utility-for-generatepress' ); ?></label>
-									<input id="fg_title" type="text" name="fg_title" value="<?php echo esc_attr( $active_g['title'] ?? '' ); ?>" placeholder="Hero Details" required />
-								</div>
-								<div class="utilfoge-field">
-									<label for="fg_key"><?php esc_html_e( 'Group Key', 'utility-for-generatepress' ); ?></label>
-									<input id="fg_key" type="text" name="fg_key" value="<?php echo esc_attr( $edit_fg ); ?>" placeholder="hero_details" required />
+						<div class="uf-editor-row-2">
+							<div class="uf-editor-field">
+								<label class="uf-editor-label" for="fg_title"><?php esc_html_e( 'Group title', 'utility-for-generatepress' ); ?></label>
+								<input id="fg_title" type="text" name="fg_title" class="uf-editor-input" value="<?php echo esc_attr( $active_g['title'] ?? '' ); ?>" placeholder="Hero Details" required />
+							</div>
+							<div class="uf-editor-field">
+								<label class="uf-editor-label" for="fg_key"><?php esc_html_e( 'Group key', 'utility-for-generatepress' ); ?></label>
+								<input id="fg_key" type="text" name="fg_key" class="uf-editor-input uf-gb-metabox__mono" value="<?php echo esc_attr( $edit_fg ); ?>" placeholder="hero_details" required />
+							</div>
+						</div>
+
+						<div class="uf-editor-row-2" style="margin-top:14px;">
+							<div class="uf-editor-field">
+								<span class="uf-editor-label"><?php esc_html_e( 'Assign to post types', 'utility-for-generatepress' ); ?></span>
+								<div style="display:flex;flex-wrap:wrap;gap:8px;">
+									<?php
+									$sel_pts = ! empty( $active_g['post_types'] ) && is_array( $active_g['post_types'] ) ? $active_g['post_types'] : array( 'page' );
+									foreach ( $all_pts as $pt_slug => $pt_obj ) :
+										if ( 'attachment' === $pt_slug ) {
+											continue;
+										}
+										?>
+										<label class="uf-editor-check-item" style="padding:6px 10px;">
+											<input type="checkbox" name="fg_post_types[]" value="<?php echo esc_attr( $pt_slug ); ?>" <?php checked( in_array( $pt_slug, $sel_pts, true ) ); ?> />
+											<span><?php echo esc_html( $pt_obj->labels->name ); ?></span>
+										</label>
+									<?php endforeach; ?>
 								</div>
 							</div>
+							<div class="uf-editor-field">
+								<label class="uf-editor-label" for="fg_specific_ids"><?php esc_html_e( 'Specific page / post IDs (optional)', 'utility-for-generatepress' ); ?></label>
+								<input id="fg_specific_ids" type="text" name="fg_specific_ids" class="uf-editor-input" value="<?php echo esc_attr( $active_g['specific_ids'] ?? '' ); ?>" placeholder="e.g. 12, 45 (leave blank for all)" />
+							</div>
+						</div>
 
-							<div class="utilfoge-form-grid" style="margin-top:16px;">
-								<div class="utilfoge-field">
-									<label><?php esc_html_e( 'Assign to Post Types', 'utility-for-generatepress' ); ?></label>
-									<div class="utilfoge-checkbox-group">
-										<?php
-										$sel_pts = ! empty( $active_g['post_types'] ) && is_array( $active_g['post_types'] ) ? $active_g['post_types'] : array( 'page' );
-										foreach ( $all_pts as $pt_slug => $pt_obj ) :
-											if ( 'attachment' === $pt_slug ) {
-												continue;
+						<div class="uf-editor-divider"></div>
+
+						<div class="uf-editor-field">
+							<span class="uf-editor-label"><?php esc_html_e( 'Fields (10 core types)', 'utility-for-generatepress' ); ?></span>
+							<div class="uf-gp-table-wrap">
+								<table class="uf-gp-table" id="uf-facet-fields-table">
+									<thead>
+										<tr>
+											<th><?php esc_html_e( 'Label', 'utility-for-generatepress' ); ?></th>
+											<th><?php esc_html_e( 'Field key', 'utility-for-generatepress' ); ?></th>
+											<th style="width:140px;"><?php esc_html_e( 'Type', 'utility-for-generatepress' ); ?></th>
+											<th><?php esc_html_e( 'Choices (select) / Sub-fields (group)', 'utility-for-generatepress' ); ?></th>
+											<th style="width:120px;"><?php esc_html_e( 'Order', 'utility-for-generatepress' ); ?></th>
+										</tr>
+									</thead>
+									<tbody>
+										<?php foreach ( (array) ( $active_g['fields'] ?? array() ) as $fld ) :
+											$ft    = (string) ( $fld['type'] ?? 'text' );
+											$extra = '';
+											if ( 'select' === $ft && ! empty( $fld['choices'] ) ) {
+												$extra = implode( ', ', (array) $fld['choices'] );
+											} elseif ( 'group' === $ft && ! empty( $fld['sub_fields'] ) ) {
+												$pairs = array();
+												foreach ( (array) $fld['sub_fields'] as $sf ) {
+													$pairs[] = ( $sf['key'] ?? '' ) . ':' . ( $sf['label'] ?? '' );
+												}
+												$extra = implode( ', ', $pairs );
 											}
 											?>
-											<label><input type="checkbox" name="fg_post_types[]" value="<?php echo esc_attr( $pt_slug ); ?>" <?php checked( in_array( $pt_slug, $sel_pts, true ) ); ?> /> <?php echo esc_html( $pt_obj->labels->name ); ?></label>
-										<?php endforeach; ?>
-									</div>
-								</div>
-								<div class="utilfoge-field">
-									<label for="fg_specific_ids"><?php esc_html_e( 'Specific Page / Post IDs (optional)', 'utility-for-generatepress' ); ?></label>
-									<input id="fg_specific_ids" type="text" name="fg_specific_ids" value="<?php echo esc_attr( $active_g['specific_ids'] ?? '' ); ?>" placeholder="e.g. 12, 45 (leave blank for all)" />
-								</div>
-							</div>
-
-							<div class="utilfoge-card__section">
-								<h3><?php esc_html_e( 'Fields (10 Core Types)', 'utility-for-generatepress' ); ?></h3>
-								<div class="utilfoge-table-wrap">
-									<table class="widefat striped" id="uf-facet-fields-table">
-										<thead>
 											<tr>
-												<th><?php esc_html_e( 'Label', 'utility-for-generatepress' ); ?></th>
-												<th><?php esc_html_e( 'Field Key', 'utility-for-generatepress' ); ?></th>
-												<th style="width:130px;"><?php esc_html_e( 'Type', 'utility-for-generatepress' ); ?></th>
-												<th><?php esc_html_e( 'Choices (select) / Sub-fields (group)', 'utility-for-generatepress' ); ?></th>
-												<th style="width:130px;"><?php esc_html_e( 'Order', 'utility-for-generatepress' ); ?></th>
+												<td><input type="text" name="f_label[]" class="uf-editor-input" value="<?php echo esc_attr( $fld['label'] ?? '' ); ?>" /></td>
+												<td><input type="text" name="f_key[]" class="uf-editor-input uf-gb-metabox__mono" value="<?php echo esc_attr( $fld['key'] ?? '' ); ?>" /></td>
+												<td>
+													<select name="f_type[]" class="uf-editor-select">
+														<?php foreach ( self::FACET_TYPES as $t ) : ?>
+															<option value="<?php echo esc_attr( $t ); ?>" <?php selected( $ft, $t ); ?>><?php echo esc_html( $t ); ?></option>
+														<?php endforeach; ?>
+													</select>
+												</td>
+												<td><input type="text" name="f_extra[]" class="uf-editor-input" value="<?php echo esc_attr( $extra ); ?>" placeholder="a, b, c  OR  title:Title, url:URL" /></td>
+												<td style="white-space:nowrap;">
+													<button type="button" class="uf-btn-ghost" style="height:28px;padding:0 8px;" onclick="ufMoveRow(this,-1);">&uarr;</button>
+													<button type="button" class="uf-btn-ghost" style="height:28px;padding:0 8px;" onclick="ufMoveRow(this,1);">&darr;</button>
+													<button type="button" class="uf-btn-danger-text" onclick="this.closest('tr').remove();">&times;</button>
+												</td>
 											</tr>
-										</thead>
-										<tbody>
-											<?php foreach ( (array) ( $active_g['fields'] ?? array() ) as $fld ) :
-												$ft    = (string) ( $fld['type'] ?? 'text' );
-												$extra = '';
-												if ( 'select' === $ft && ! empty( $fld['choices'] ) ) {
-													$extra = implode( ', ', (array) $fld['choices'] );
-												} elseif ( 'group' === $ft && ! empty( $fld['sub_fields'] ) ) {
-													$pairs = array();
-													foreach ( (array) $fld['sub_fields'] as $sf ) {
-														$pairs[] = ( $sf['key'] ?? '' ) . ':' . ( $sf['label'] ?? '' );
-													}
-													$extra = implode( ', ', $pairs );
-												}
-												?>
-												<tr>
-													<td><input type="text" name="f_label[]" value="<?php echo esc_attr( $fld['label'] ?? '' ); ?>" style="width:100%;" /></td>
-													<td><input type="text" name="f_key[]" value="<?php echo esc_attr( $fld['key'] ?? '' ); ?>" style="width:100%;font-family:monospace;" /></td>
-													<td>
-														<select name="f_type[]" style="width:100%;">
-															<?php foreach ( self::FACET_TYPES as $t ) : ?>
-																<option value="<?php echo esc_attr( $t ); ?>" <?php selected( $ft, $t ); ?>><?php echo esc_html( $t ); ?></option>
-															<?php endforeach; ?>
-														</select>
-													</td>
-													<td><input type="text" name="f_extra[]" value="<?php echo esc_attr( $extra ); ?>" placeholder="a, b, c  OR  title:Title, url:URL" style="width:100%;" /></td>
-													<td style="white-space:nowrap;">
-														<button type="button" class="button button-small" onclick="ufMoveRow(this,-1);">&uarr;</button>
-														<button type="button" class="button button-small" onclick="ufMoveRow(this,1);">&darr;</button>
-														<button type="button" class="button button-small" onclick="this.closest('tr').remove();">&times;</button>
-													</td>
-												</tr>
-											<?php endforeach; ?>
-										</tbody>
-									</table>
-								</div>
-								<p style="margin-top:10px;"><button type="button" class="components-button is-secondary" onclick="ufAddFacetFieldRow();"><?php esc_html_e( '+ Add Field', 'utility-for-generatepress' ); ?></button></p>
+										<?php endforeach; ?>
+									</tbody>
+								</table>
 							</div>
-
-							<div class="utilfoge-form-footer"><button type="submit" class="components-button is-primary"><?php esc_html_e( 'Save Field Group', 'utility-for-generatepress' ); ?></button></div>
+							<div style="margin-top:8px;">
+								<button type="button" class="uf-btn-ghost" onclick="ufAddFacetFieldRow();"><?php esc_html_e( '+ Add field', 'utility-for-generatepress' ); ?></button>
+							</div>
 						</div>
 					</form>
 
