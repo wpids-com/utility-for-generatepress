@@ -24,7 +24,7 @@ class UTILFOGE_Gradient_Module {
 		add_action( 'customize_register', array( $this, 'register_customizer' ), 997 );
 		add_action( 'customize_controls_enqueue_scripts', array( $this, 'enqueue_customizer_assets' ) );
 
-		// Customizer preview iframe — live CSS updates
+		// Customizer preview iframe - live CSS updates
 		add_action( 'customize_preview_init', array( $this, 'enqueue_preview_assets' ) );
 
 		// WordPress native: inject into theme.json
@@ -112,7 +112,7 @@ class UTILFOGE_Gradient_Module {
 			// Text gradient (background-clip technique)
 			$css .= ".has-{$slug}-gradient-text{background:{$grad};-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;display:inline;}\n";
 
-			// Border gradient — technique depends on radius setting
+			// Border gradient - technique depends on radius setting
 			$radius = self::get_border_radius_css();
 			if ( '0' === $radius ) {
 				// Sharp: border-image (simpler, no border-radius needed)
@@ -165,7 +165,7 @@ class UTILFOGE_Gradient_Module {
 			)
 		);
 
-		// Border settings — saves via Publish button (no separate AJAX needed)
+		// Border settings - saves via Publish button (no separate AJAX needed)
 		$wp_customize->add_setting(
 			'utilfoge_gradient_border_settings',
 			array(

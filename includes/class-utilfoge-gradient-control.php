@@ -1,6 +1,6 @@
 <?php
 /**
- * Gradient Control — GP React Color style UI.
+ * Gradient Control - GP React Color style UI.
  *
  * Renders the palette grid and inline editor shell.
  * All dynamic rendering is handled by utilfoge-gradient-module.js.

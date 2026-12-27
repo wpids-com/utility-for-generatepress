@@ -1,6 +1,6 @@
 <?php
 /**
- * Foundry Mandate — Editor Access Profiles (Part of Foundry — Settings group).
+ * Foundry Mandate - Editor Access Profiles (Part of Foundry - Settings group).
  *
  * Original role & post-type access profile system for the Block Editor:
  * - Shape the editing experience per role and post type (disable Code Editor,
@@ -415,77 +415,90 @@ class UTILFOGE_Mandate_Module {
 
 						<div class="gp-surface uf-editor-card">
 							<div class="uf-editor-card__header">
-								<h2 class="uf-editor-card__title"><?php esc_html_e( 'Target roles & post types', 'utility-for-generatepress' ); ?></h2>
+								<h2 class="uf-editor-card__title"><?php esc_html_e( 'Target roles and post types', 'utility-for-generatepress' ); ?></h2>
 							</div>
-							<div class="uf-editor-row-2">
-								<div class="uf-editor-field">
-									<span class="uf-editor-label"><?php esc_html_e( 'Roles', 'utility-for-generatepress' ); ?></span>
-									<div style="display:flex;flex-wrap:wrap;gap:8px;">
-										<?php foreach ( $all_role as $r_slug => $r_label ) : ?>
-											<label class="uf-editor-check-item" style="padding:6px 10px;">
-												<input type="checkbox" name="roles[]" value="<?php echo esc_attr( $r_slug ); ?>" <?php checked( in_array( $r_slug, $sel_role, true ) ); ?> />
-												<span><?php echo esc_html( translate_user_role( $r_label ) ); ?></span>
-											</label>
-										<?php endforeach; ?>
-									</div>
+							<div class="uf-mandate-scope-grid">
+								<div class="uf-mandate-scope-col">
+									<div class="gp-section-label" style="margin-bottom:8px;"><?php esc_html_e( 'Roles', 'utility-for-generatepress' ); ?></div>
+									<?php foreach ( $all_role as $r_slug => $r_label ) :
+										$is_on = in_array( $r_slug, $sel_role, true );
+										$cb_id = 'uf_role_' . sanitize_key( $r_slug );
+										?>
+										<div class="uf-toggle-row">
+											<span class="uf-toggle-row__label"><?php echo esc_html( translate_user_role( $r_label ) ); ?></span>
+											<input type="checkbox" id="<?php echo esc_attr( $cb_id ); ?>" name="roles[]" value="<?php echo esc_attr( $r_slug ); ?>" <?php checked( $is_on ); ?> hidden style="display:none !important;" />
+											<button type="button" class="gp-switch <?php echo $is_on ? 'is-checked' : ''; ?>" role="switch" aria-checked="<?php echo $is_on ? 'true' : 'false'; ?>" data-uf-switch="<?php echo esc_attr( $cb_id ); ?>">
+												<span class="gp-switch__knob"></span>
+											</button>
+										</div>
+									<?php endforeach; ?>
 								</div>
-								<div class="uf-editor-field">
-									<span class="uf-editor-label"><?php esc_html_e( 'Post types', 'utility-for-generatepress' ); ?></span>
-									<div style="display:flex;flex-wrap:wrap;gap:8px;">
-										<?php foreach ( $all_pt as $pt_slug => $pt_obj ) :
-											if ( 'attachment' === $pt_slug ) {
-												continue;
-											}
-											?>
-											<label class="uf-editor-check-item" style="padding:6px 10px;">
-												<input type="checkbox" name="post_types[]" value="<?php echo esc_attr( $pt_slug ); ?>" <?php checked( in_array( $pt_slug, $sel_pt, true ) ); ?> />
-												<span><?php echo esc_html( $pt_obj->labels->name ); ?></span>
-											</label>
-										<?php endforeach; ?>
-									</div>
+								<div class="uf-mandate-scope-col">
+									<div class="gp-section-label" style="margin-bottom:8px;"><?php esc_html_e( 'Post types', 'utility-for-generatepress' ); ?></div>
+									<?php foreach ( $all_pt as $pt_slug => $pt_obj ) :
+										if ( 'attachment' === $pt_slug ) {
+											continue;
+										}
+										$is_on = in_array( $pt_slug, $sel_pt, true );
+										$cb_id = 'uf_pt_' . sanitize_key( $pt_slug );
+										?>
+										<div class="uf-toggle-row">
+											<span class="uf-toggle-row__label"><?php echo esc_html( $pt_obj->labels->name ); ?></span>
+											<input type="checkbox" id="<?php echo esc_attr( $cb_id ); ?>" name="post_types[]" value="<?php echo esc_attr( $pt_slug ); ?>" <?php checked( $is_on ); ?> hidden style="display:none !important;" />
+											<button type="button" class="gp-switch <?php echo $is_on ? 'is-checked' : ''; ?>" role="switch" aria-checked="<?php echo $is_on ? 'true' : 'false'; ?>" data-uf-switch="<?php echo esc_attr( $cb_id ); ?>">
+												<span class="gp-switch__knob"></span>
+											</button>
+										</div>
+									<?php endforeach; ?>
 								</div>
 							</div>
 						</div>
 
-						<div class="gp-surface uf-editor-card">
-							<div class="uf-editor-card__header">
+						<div class="gp-surface" style="padding:0 28px;">
+							<div style="padding:20px 0 12px;border-bottom:1px solid var(--gp-hairline,#ebebea);">
 								<h2 class="uf-editor-card__title"><?php esc_html_e( 'Restrictions', 'utility-for-generatepress' ); ?></h2>
 							</div>
-							<div style="display:flex;flex-direction:column;gap:12px;">
-								<?php
-								$perm_items = array(
-									'disable_code_editor' => array(
-										'label' => __( 'Disable Code Editor', 'utility-for-generatepress' ),
-										'desc'  => __( 'Prevents switching from Visual Editor to raw block markup.', 'utility-for-generatepress' ),
-									),
-									'disable_block_lock'  => array(
-										'label' => __( 'Disable block locking controls', 'utility-for-generatepress' ),
-										'desc'  => __( 'Keeps locked layout sections protected from accidental unlocks.', 'utility-for-generatepress' ),
-									),
-									'lock_global_styles'  => array(
-										'label' => __( 'Lock Global Styles & Lexicon picker', 'utility-for-generatepress' ),
-										'desc'  => __( 'Hides class/style system controls so editors only update content.', 'utility-for-generatepress' ),
-									),
-									'disable_custom_css'  => array(
-										'label' => __( 'Disable custom CSS panel', 'utility-for-generatepress' ),
-										'desc'  => __( 'Hides per-block Custom CSS controls in the inspector.', 'utility-for-generatepress' ),
-									),
-									'hide_advanced_panel' => array(
-										'label' => __( 'Hide Advanced inspector panel', 'utility-for-generatepress' ),
-										'desc'  => __( 'Keeps the right sidebar uncluttered for content-focused teams.', 'utility-for-generatepress' ),
-									),
-								);
-								foreach ( $perm_items as $p_key => $p_meta ) :
-									?>
-									<label class="uf-editor-check-item" style="justify-content:space-between;padding:12px 14px;">
-										<span style="display:flex;flex-direction:column;gap:2px;">
-											<strong><?php echo esc_html( $p_meta['label'] ); ?></strong>
-											<span class="uf-editor-hint"><?php echo esc_html( $p_meta['desc'] ); ?></span>
-										</span>
-										<input type="checkbox" name="perm_<?php echo esc_attr( $p_key ); ?>" value="1" <?php checked( ! empty( $perms[ $p_key ] ) ); ?> />
-									</label>
-								<?php endforeach; ?>
-							</div>
+							<?php
+							$perm_items = array(
+								'disable_code_editor' => array(
+									'label' => __( 'Disable Code Editor', 'utility-for-generatepress' ),
+									'desc'  => __( 'Prevents switching from Visual Editor to raw block markup.', 'utility-for-generatepress' ),
+								),
+								'disable_block_lock'  => array(
+									'label' => __( 'Disable block locking controls', 'utility-for-generatepress' ),
+									'desc'  => __( 'Keeps locked layout sections protected from accidental unlocks.', 'utility-for-generatepress' ),
+								),
+								'lock_global_styles'  => array(
+									'label' => __( 'Lock Global Styles and Lexicon picker', 'utility-for-generatepress' ),
+									'desc'  => __( 'Hides class and style system controls so editors only update content.', 'utility-for-generatepress' ),
+								),
+								'disable_custom_css'  => array(
+									'label' => __( 'Disable custom CSS panel', 'utility-for-generatepress' ),
+									'desc'  => __( 'Hides per-block Custom CSS controls in the inspector.', 'utility-for-generatepress' ),
+								),
+								'hide_advanced_panel' => array(
+									'label' => __( 'Hide Advanced inspector panel', 'utility-for-generatepress' ),
+									'desc'  => __( 'Keeps the right sidebar uncluttered for content-focused teams.', 'utility-for-generatepress' ),
+								),
+							);
+							$p_idx = 0;
+							foreach ( $perm_items as $p_key => $p_meta ) :
+								$is_on = ! empty( $perms[ $p_key ] );
+								$cb_id = 'uf_perm_' . $p_key;
+								?>
+								<div class="gp-list-row <?php echo 0 === $p_idx ? 'gp-list-row--first' : ''; ?>">
+									<div class="gp-list-row__content">
+										<div class="gp-list-row__title"><?php echo esc_html( $p_meta['label'] ); ?></div>
+										<div class="gp-list-row__description"><?php echo esc_html( $p_meta['desc'] ); ?></div>
+									</div>
+									<div class="gp-switch-row">
+										<input type="checkbox" id="<?php echo esc_attr( $cb_id ); ?>" name="perm_<?php echo esc_attr( $p_key ); ?>" value="1" <?php checked( $is_on ); ?> hidden style="display:none !important;" />
+										<button type="button" class="gp-switch <?php echo $is_on ? 'is-checked' : ''; ?>" role="switch" aria-checked="<?php echo $is_on ? 'true' : 'false'; ?>" data-uf-switch="<?php echo esc_attr( $cb_id ); ?>">
+											<span class="gp-switch__knob"></span>
+										</button>
+									</div>
+								</div>
+								<?php ++$p_idx; endforeach; ?>
 						</div>
 					</div>
 				</main>

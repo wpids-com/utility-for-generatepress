@@ -1,5 +1,5 @@
 /**
- * UTILFOGE Gradient Module — Customizer Control JS
+ * UTILFOGE Gradient Module - Customizer Control JS
  */
 ( function( $ ) {
 	'use strict';
@@ -401,7 +401,7 @@
 	}
 
 	// ─────────────────────────────────────────
-	// BORDER SETTINGS — uses WP Customizer setting (saves via Publish)
+	// BORDER SETTINGS - uses WP Customizer setting (saves via Publish)
 	// ─────────────────────────────────────────
 
 	function getBorderData() {

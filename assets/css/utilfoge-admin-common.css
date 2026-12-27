@@ -1789,3 +1789,71 @@ body.utilfoge-gp-shell select.gp-select__control {
 	appearance: none !important;
 	background-image: none !important;
 }
+
+/* ── Typography Alignment: Follow GenerateBlocks Sans everywhere (zero JetBrains Mono / monospace UI) ── */
+body.utilfoge-gp-shell,
+body.utilfoge-gp-shell .gp-admin-page,
+body.utilfoge-gp-shell .uf-mono,
+body.utilfoge-gp-shell .uf-gb-metabox__mono,
+body.utilfoge-gp-shell .uf-code-mono,
+body.utilfoge-gp-shell .gp-table-row__meta,
+body.utilfoge-gp-shell .gp-table-row__cell,
+body.utilfoge-gp-shell .gp-filter-tabs__count,
+body.utilfoge-gp-shell .uf-swatch-card__meta,
+body.utilfoge-gp-shell input,
+body.utilfoge-gp-shell select,
+body.utilfoge-gp-shell button {
+	font-family: var(--gp-font-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif) !important;
+}
+body.utilfoge-gp-shell .uf-mono,
+body.utilfoge-gp-shell .gp-table-row__cell,
+body.utilfoge-gp-shell .gp-filter-tabs__count {
+	font-variant-numeric: tabular-nums;
+}
+
+/* Consistent header alignment on custom editor pages matching render_page_header() */
+body.utilfoge-gp-shell .gp-page-header {
+	display: flex !important;
+	align-items: center !important;
+	justify-content: space-between !important;
+	min-height: 64px !important;
+	padding: 0 44px !important;
+	background: var(--gp-white, #ffffff) !important;
+	border-bottom: 1px solid var(--gp-hairline, #ebebea) !important;
+	box-sizing: border-box !important;
+}
+@media (max-width: 960px) {
+	body.utilfoge-gp-shell .gp-page-header {
+		padding: 0 20px !important;
+	}
+}
+
+/* Clean Mandate & Toggle-Row Layout (no cluttered bordered checkboxes) */
+.uf-mandate-scope-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 32px;
+}
+@media (max-width: 782px) {
+	.uf-mandate-scope-grid {
+		grid-template-columns: 1fr;
+		gap: 24px;
+	}
+}
+.uf-mandate-scope-col {
+	display: flex;
+	flex-direction: column;
+}
+.uf-toggle-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 12px 0;
+	border-top: 1px solid var(--gp-hairline, #ebebea);
+}
+.uf-toggle-row__label {
+	font-size: 14px;
+	font-weight: 400;
+	color: var(--gp-ink, #111112);
+}

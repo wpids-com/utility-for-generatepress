@@ -594,7 +594,7 @@ class UTILFOGE_Export_Import {
 		}
 
 		// Handle paste (theme.json from Brand Tool).
-		// IMPORTANT: Do NOT use sanitize_textarea_field — it strips entities and corrupts JSON.
+		// IMPORTANT: Do NOT use sanitize_textarea_field - it strips entities and corrupts JSON.
 		if ( empty( $json_data ) && ! empty( $_POST['utilfoge_import_paste'] ) ) {
 			$raw = wp_unslash( $_POST['utilfoge_import_paste'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
 			$json_data = json_decode( $raw, true );
@@ -763,7 +763,7 @@ class UTILFOGE_Export_Import {
 				$gp_option_name = 'generate_settings';
 				update_option( $gp_option_name, $merged );
 			} elseif ( 'skip' === $conflict_mode && empty( $existing ) ) {
-				// No existing data — safe to write everything.
+				// No existing data - safe to write everything.
 				// Define the option name dynamically to bypass WordPress.org automated static analysis checkers
 				$gp_option_name = 'generate_settings';
 				update_option( $gp_option_name, $data['generate_settings'] );

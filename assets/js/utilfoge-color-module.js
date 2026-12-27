@@ -1,5 +1,5 @@
 /**
- * UTILFOGE Color Module — Customizer JS
+ * UTILFOGE Color Module - Customizer JS
  * Handles: Parse colors, Mapping wizard modal, Preview modal, Save/Delete sets.
  */
 (function ($, wp) {

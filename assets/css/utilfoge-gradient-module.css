@@ -1,5 +1,5 @@
-﻿/* =====================================================
-   UTILFOGE Gradient Control — GP React Color Style
+/* =====================================================
+   UTILFOGE Gradient Control - GP React Color Style
    ===================================================== */
 
 .utilfoge-gc-wrap {
@@ -35,7 +35,7 @@
 	box-shadow: 0 0 0 2px #2271b1;
 }
 
-/* The "+" add button — same circle style as GP color swatches */
+/* The "+" add button - same circle style as GP color swatches */
 .utilfoge-gc-swatch-add {
 	width: 28px;
 	height: 28px;

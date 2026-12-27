@@ -139,7 +139,7 @@ class UTILFOGE_Color_Module {
 					// Update hex but preserve the original GP color name
 					$color_map[ $slug ]['color'] = $hex;
 				} else {
-					// New color — append
+					// New color - append
 					$color_map[ $slug ] = array(
 						'name'  => $name,
 						'slug'  => $slug,
@@ -282,7 +282,7 @@ class UTILFOGE_Color_Module {
 	/**
 	 * AJAX: Expand a set of mapped colors using the Math Engine.
 	 * Returns the full CSS variable map + dark counterparts.
-	 * Now also accepts 'gp_replace' flag — true means this slug exists in GP Global Colors.
+	 * Now also accepts 'gp_replace' flag - true means this slug exists in GP Global Colors.
 	 */
 	public function ajax_expand_colors() {
 		check_ajax_referer( 'utilfoge_color_module', 'nonce' );
@@ -385,7 +385,7 @@ class UTILFOGE_Color_Module {
 
 	/**
 	 * Update generate_settings[global_colors] for any color set flagged as gp_replace.
-	 * This makes the import truly replace the GP color at the source —
+	 * This makes the import truly replace the GP color at the source -
 	 * visible in GP's own color picker and output to :root natively by GP.
 	 *
 	 * @param array $expanded Sanitized expanded color sets

@@ -1,6 +1,6 @@
 <?php
 /**
- * Foundry Font Library (Part of Foundry — Design group).
+ * Foundry Font Library (Part of Foundry - Design group).
  *
  * Self-hosted font management compatible with WordPress 6.7+ and GeneratePress /
  * GenerateBlocks Free without relying on GP Premium or WP 7.1+:
@@ -1061,25 +1061,38 @@ class UTILFOGE_Font_Library {
 										<option value="all"><?php esc_html_e( 'All available subsets', 'utility-for-generatepress' ); ?></option>
 									</select>
 								</div>
-								<div class="uf-editor-field" style="justify-content:center;">
-									<label class="uf-gb-metabox__check">
-										<input type="checkbox" name="include_italic" value="1" />
-										<span><?php esc_html_e( 'Include italic variants', 'utility-for-generatepress' ); ?></span>
-									</label>
+								<div class="uf-editor-field" style="justify-content:flex-end;">
+									<div class="uf-toggle-row" style="border-top:0;padding:8px 0;">
+										<span class="uf-toggle-row__label"><?php esc_html_e( 'Include italic variants', 'utility-for-generatepress' ); ?></span>
+										<input type="checkbox" id="uf_g_italic" name="include_italic" value="1" hidden style="display:none !important;" />
+										<button type="button" class="gp-switch" role="switch" aria-checked="false" data-uf-switch="uf_g_italic"><span class="gp-switch__knob"></span></button>
+									</div>
 								</div>
 							</div>
 
 							<div class="uf-editor-divider"></div>
 
-							<div style="display:flex;gap:24px;flex-wrap:wrap;">
-								<label class="uf-gb-metabox__check">
-									<input type="checkbox" name="sync_gp" value="1" checked="checked" />
-									<span><?php esc_html_e( 'Sync to GeneratePress Customizer Font Manager', 'utility-for-generatepress' ); ?></span>
-								</label>
-								<label class="uf-gb-metabox__check">
-									<input type="checkbox" name="preload" value="1" />
-									<span><?php esc_html_e( 'Preload .woff2 in document head', 'utility-for-generatepress' ); ?></span>
-								</label>
+							<div class="uf-toggle-group">
+								<div class="gp-list-row gp-list-row--first">
+									<div class="gp-list-row__content">
+										<div class="gp-list-row__title"><?php esc_html_e( 'Sync to GeneratePress Customizer', 'utility-for-generatepress' ); ?></div>
+										<div class="gp-list-row__description"><?php esc_html_e( 'Registers this family inside Font Manager without querying Google CDN.', 'utility-for-generatepress' ); ?></div>
+									</div>
+									<div class="gp-switch-row">
+										<input type="checkbox" id="uf_g_sync_gp" name="sync_gp" value="1" checked="checked" hidden style="display:none !important;" />
+										<button type="button" class="gp-switch is-checked" role="switch" aria-checked="true" data-uf-switch="uf_g_sync_gp"><span class="gp-switch__knob"></span></button>
+									</div>
+								</div>
+								<div class="gp-list-row">
+									<div class="gp-list-row__content">
+										<div class="gp-list-row__title"><?php esc_html_e( 'Preload font files', 'utility-for-generatepress' ); ?></div>
+										<div class="gp-list-row__description"><?php esc_html_e( 'Adds preload links in the document head for .woff2 files.', 'utility-for-generatepress' ); ?></div>
+									</div>
+									<div class="gp-switch-row">
+										<input type="checkbox" id="uf_g_preload" name="preload" value="1" hidden style="display:none !important;" />
+										<button type="button" class="gp-switch" role="switch" aria-checked="false" data-uf-switch="uf_g_preload"><span class="gp-switch__knob"></span></button>
+									</div>
+								</div>
 							</div>
 						</form>
 					</div>
@@ -1192,11 +1205,12 @@ class UTILFOGE_Font_Library {
 									</select>
 									<span class="uf-editor-hint"><?php esc_html_e( 'Applies to all fonts unless overridden per family.', 'utility-for-generatepress' ); ?></span>
 								</div>
-								<div class="uf-editor-field" style="justify-content:center;">
-									<label class="uf-gb-metabox__check">
-										<input type="checkbox" name="default_sync_gp" value="1" <?php checked( $glyph_settings['default_sync_gp'] ); ?> />
-										<span><?php esc_html_e( 'Enable GeneratePress Customizer sync by default for new fonts', 'utility-for-generatepress' ); ?></span>
-									</label>
+								<div class="uf-editor-field" style="justify-content:flex-end;">
+									<div class="uf-toggle-row" style="border-top:0;padding:8px 0;">
+										<span class="uf-toggle-row__label"><?php esc_html_e( 'Sync new fonts to GP Customizer by default', 'utility-for-generatepress' ); ?></span>
+										<input type="checkbox" id="uf_def_sync_gp" name="default_sync_gp" value="1" <?php checked( $glyph_settings['default_sync_gp'] ); ?> hidden style="display:none !important;" />
+										<button type="button" class="gp-switch <?php echo $glyph_settings['default_sync_gp'] ? 'is-checked' : ''; ?>" role="switch" aria-checked="<?php echo $glyph_settings['default_sync_gp'] ? 'true' : 'false'; ?>" data-uf-switch="uf_def_sync_gp"><span class="gp-switch__knob"></span></button>
+									</div>
 								</div>
 							</div>
 						</form>
@@ -1262,11 +1276,12 @@ class UTILFOGE_Font_Library {
 									</select>
 									<span class="uf-editor-hint"><?php esc_html_e( 'Applies to all fonts unless overridden per family.', 'utility-for-generatepress' ); ?></span>
 								</div>
-								<div class="uf-editor-field" style="justify-content:center;">
-									<label class="uf-gb-metabox__check">
-										<input type="checkbox" name="default_sync_gp" value="1" <?php checked( $glyph_settings['default_sync_gp'] ); ?> />
-										<span><?php esc_html_e( 'Enable GeneratePress Customizer sync by default for new fonts', 'utility-for-generatepress' ); ?></span>
-									</label>
+								<div class="uf-editor-field" style="justify-content:flex-end;">
+									<div class="uf-toggle-row" style="border-top:0;padding:8px 0;">
+										<span class="uf-toggle-row__label"><?php esc_html_e( 'Sync new fonts to GP Customizer by default', 'utility-for-generatepress' ); ?></span>
+										<input type="checkbox" id="uf_def_sync_gp" name="default_sync_gp" value="1" <?php checked( $glyph_settings['default_sync_gp'] ); ?> hidden style="display:none !important;" />
+										<button type="button" class="gp-switch <?php echo $glyph_settings['default_sync_gp'] ? 'is-checked' : ''; ?>" role="switch" aria-checked="<?php echo $glyph_settings['default_sync_gp'] ? 'true' : 'false'; ?>" data-uf-switch="uf_def_sync_gp"><span class="gp-switch__knob"></span></button>
+									</div>
 								</div>
 							</div>
 						</form>
