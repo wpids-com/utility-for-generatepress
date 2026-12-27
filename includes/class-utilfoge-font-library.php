@@ -22,8 +22,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class UTILFOGE_Font_Library {
 
-	const OPTION_KEY = 'utilfoge_font_library';
-	const FONT_DIR   = 'utilfoge-fonts';
+	const OPTION_KEY          = 'utilfoge_font_library';
+	const SETTINGS_OPTION_KEY = 'utilfoge_font_library_settings';
+	const FONT_DIR            = 'utilfoge-fonts';
+	const ALLOWED_DISPLAYS    = array( 'swap', 'auto', 'block', 'fallback', 'optional' );
 
 	/**
 	 * Whether Font Library runtime should activate (strictly tied to Foundry).
@@ -52,6 +54,8 @@ class UTILFOGE_Font_Library {
 		add_action( 'admin_post_utilfoge_font_upload', array( $this, 'handle_upload' ) );
 		add_action( 'admin_post_utilfoge_font_install_google', array( $this, 'handle_install_google' ) );
 		add_action( 'admin_post_utilfoge_font_row_action', array( $this, 'handle_row_action' ) );
+		add_action( 'admin_post_utilfoge_font_save_item', array( $this, 'handle_save_item_settings' ) );
+		add_action( 'admin_post_utilfoge_font_save_settings', array( $this, 'handle_save_settings' ) );
 		add_action( 'admin_post_utilfoge_font_import_wp', array( $this, 'handle_import_wp_font' ) );
 		add_action( 'admin_post_utilfoge_font_export', array( $this, 'handle_export' ) );
 		add_action( 'admin_post_utilfoge_font_import_json', array( $this, 'handle_import_json' ) );
@@ -65,6 +69,107 @@ class UTILFOGE_Font_Library {
 	public static function get_fonts() {
 		$raw = get_option( self::OPTION_KEY, array() );
 		return is_array( $raw ) ? $raw : array();
+	}
+
+	/**
+	 * Retrieve global Glyph settings (`font_display`, `default_sync_gp`).
+	 *
+	 * @return array{font_display: string, default_sync_gp: bool}
+	 */
+	public static function get_settings() {
+		$raw = get_option( self::SETTINGS_OPTION_KEY, array() );
+		$raw = is_array( $raw ) ? $raw : array();
+		$fd  = isset( $raw['font_display'] ) && in_array( (string) $raw['font_display'], self::ALLOWED_DISPLAYS, true ) ? (string) $raw['font_display'] : 'swap';
+		return array(
+			'font_display'    => $fd,
+			'default_sync_gp' => array_key_exists( 'default_sync_gp', $raw ) ? (bool) $raw['default_sync_gp'] : true,
+		);
+	}
+
+	/**
+	 * Curated Google Fonts catalog for live searchable autocomplete dropdown.
+	 *
+	 * @return array<int, array{name: string, category: string}>
+	 */
+	public static function get_google_font_catalog() {
+		return array(
+			array( 'name' => 'Inter', 'category' => 'sans-serif' ),
+			array( 'name' => 'Plus Jakarta Sans', 'category' => 'sans-serif' ),
+			array( 'name' => 'DM Sans', 'category' => 'sans-serif' ),
+			array( 'name' => 'Outfit', 'category' => 'sans-serif' ),
+			array( 'name' => 'Manrope', 'category' => 'sans-serif' ),
+			array( 'name' => 'Poppins', 'category' => 'sans-serif' ),
+			array( 'name' => 'Montserrat', 'category' => 'sans-serif' ),
+			array( 'name' => 'Roboto', 'category' => 'sans-serif' ),
+			array( 'name' => 'Open Sans', 'category' => 'sans-serif' ),
+			array( 'name' => 'Lato', 'category' => 'sans-serif' ),
+			array( 'name' => 'Work Sans', 'category' => 'sans-serif' ),
+			array( 'name' => 'Figtree', 'category' => 'sans-serif' ),
+			array( 'name' => 'Sora', 'category' => 'sans-serif' ),
+			array( 'name' => 'Urbanist', 'category' => 'sans-serif' ),
+			array( 'name' => 'Nunito', 'category' => 'sans-serif' ),
+			array( 'name' => 'Nunito Sans', 'category' => 'sans-serif' ),
+			array( 'name' => 'Rubik', 'category' => 'sans-serif' ),
+			array( 'name' => 'Source Sans 3', 'category' => 'sans-serif' ),
+			array( 'name' => 'IBM Plex Sans', 'category' => 'sans-serif' ),
+			array( 'name' => 'Public Sans', 'category' => 'sans-serif' ),
+			array( 'name' => 'Barlow', 'category' => 'sans-serif' ),
+			array( 'name' => 'Mulish', 'category' => 'sans-serif' ),
+			array( 'name' => 'Raleway', 'category' => 'sans-serif' ),
+			array( 'name' => 'Lexend', 'category' => 'sans-serif' ),
+			array( 'name' => 'Albert Sans', 'category' => 'sans-serif' ),
+			array( 'name' => 'Onest', 'category' => 'sans-serif' ),
+			array( 'name' => 'Bricolage Grotesque', 'category' => 'sans-serif' ),
+			array( 'name' => 'Geist', 'category' => 'sans-serif' ),
+			array( 'name' => 'Archivo', 'category' => 'sans-serif' ),
+			array( 'name' => 'Be Vietnam Pro', 'category' => 'sans-serif' ),
+			array( 'name' => 'Hanken Grotesk', 'category' => 'sans-serif' ),
+			array( 'name' => 'Red Hat Display', 'category' => 'sans-serif' ),
+			array( 'name' => 'Karla', 'category' => 'sans-serif' ),
+			array( 'name' => 'Cabin', 'category' => 'sans-serif' ),
+			array( 'name' => 'Hind', 'category' => 'sans-serif' ),
+			array( 'name' => 'Quicksand', 'category' => 'sans-serif' ),
+			array( 'name' => 'Jost', 'category' => 'sans-serif' ),
+			array( 'name' => 'Instrument Sans', 'category' => 'sans-serif' ),
+			array( 'name' => 'Space Grotesk', 'category' => 'display' ),
+			array( 'name' => 'Syne', 'category' => 'display' ),
+			array( 'name' => 'Fraunces', 'category' => 'serif' ),
+			array( 'name' => 'Instrument Serif', 'category' => 'serif' ),
+			array( 'name' => 'Newsreader', 'category' => 'serif' ),
+			array( 'name' => 'Playfair Display', 'category' => 'serif' ),
+			array( 'name' => 'Merriweather', 'category' => 'serif' ),
+			array( 'name' => 'Lora', 'category' => 'serif' ),
+			array( 'name' => 'Libre Baskerville', 'category' => 'serif' ),
+			array( 'name' => 'Cormorant Garamond', 'category' => 'serif' ),
+			array( 'name' => 'DM Serif Display', 'category' => 'serif' ),
+			array( 'name' => 'Source Serif 4', 'category' => 'serif' ),
+			array( 'name' => 'IBM Plex Serif', 'category' => 'serif' ),
+			array( 'name' => 'Bitter', 'category' => 'serif' ),
+			array( 'name' => 'Crimson Pro', 'category' => 'serif' ),
+			array( 'name' => 'Spectral', 'category' => 'serif' ),
+			array( 'name' => 'EB Garamond', 'category' => 'serif' ),
+			array( 'name' => 'PT Serif', 'category' => 'serif' ),
+			array( 'name' => 'Bodoni Moda', 'category' => 'serif' ),
+			array( 'name' => 'Young Serif', 'category' => 'serif' ),
+			array( 'name' => 'Bebas Neue', 'category' => 'display' ),
+			array( 'name' => 'Oswald', 'category' => 'display' ),
+			array( 'name' => 'Anton', 'category' => 'display' ),
+			array( 'name' => 'Righteous', 'category' => 'display' ),
+			array( 'name' => 'Unbounded', 'category' => 'display' ),
+			array( 'name' => 'Clash Display', 'category' => 'display' ),
+			array( 'name' => 'IBM Plex Mono', 'category' => 'monospace' ),
+			array( 'name' => 'JetBrains Mono', 'category' => 'monospace' ),
+			array( 'name' => 'Fira Code', 'category' => 'monospace' ),
+			array( 'name' => 'Space Mono', 'category' => 'monospace' ),
+			array( 'name' => 'Roboto Mono', 'category' => 'monospace' ),
+			array( 'name' => 'Source Code Pro', 'category' => 'monospace' ),
+			array( 'name' => 'Inconsolata', 'category' => 'monospace' ),
+			array( 'name' => 'Geist Mono', 'category' => 'monospace' ),
+			array( 'name' => 'Caveat', 'category' => 'handwriting' ),
+			array( 'name' => 'Dancing Script', 'category' => 'handwriting' ),
+			array( 'name' => 'Pacifico', 'category' => 'handwriting' ),
+			array( 'name' => 'Kalam', 'category' => 'handwriting' ),
+		);
 	}
 
 	/**
@@ -173,12 +278,15 @@ class UTILFOGE_Font_Library {
 	 * @return string
 	 */
 	public static function build_font_face_css() {
-		$css = '';
+		$css      = '';
+		$settings = self::get_settings();
+		$def_disp = $settings['font_display'];
 		foreach ( self::get_fonts() as $font ) {
 			if ( empty( $font['name'] ) || empty( $font['faces'] ) || ! is_array( $font['faces'] ) ) {
 				continue;
 			}
-			$family = str_replace( array( "'", '"' ), '', (string) $font['name'] );
+			$family  = str_replace( array( "'", '"' ), '', (string) $font['name'] );
+			$display = ! empty( $font['font_display'] ) && in_array( (string) $font['font_display'], self::ALLOWED_DISPLAYS, true ) ? (string) $font['font_display'] : $def_disp;
 			foreach ( $font['faces'] as $face ) {
 				$url = isset( $face['url'] ) ? trim( (string) $face['url'] ) : '';
 				if ( '' === $url ) {
@@ -192,7 +300,7 @@ class UTILFOGE_Font_Library {
 					continue;
 				}
 				$range_css = ! empty( $face['unicode_range'] ) ? 'unicode-range:' . sanitize_text_field( (string) $face['unicode_range'] ) . ';' : '';
-				$css      .= "@font-face{font-family:'{$family}';font-style:{$style};font-weight:{$weight};font-display:swap;src:url('{$safe_u}') format('{$format}');{$range_css}}\n";
+				$css      .= "@font-face{font-family:'{$family}';font-style:{$style};font-weight:{$weight};font-display:{$display};src:url('{$safe_u}') format('{$format}');{$range_css}}\n";
 			}
 		}
 		return $css;
@@ -598,6 +706,59 @@ class UTILFOGE_Font_Library {
 	}
 
 	/**
+	 * Handle saving per-font settings (`font_display`, `category`, `sync_gp`, `preload`).
+	 */
+	public function handle_save_item_settings() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Unauthorized.', 'utility-for-generatepress' ) );
+		}
+		check_admin_referer( 'utilfoge_font_save_item' );
+
+		$slug  = isset( $_POST['slug'] ) ? sanitize_title( wp_unslash( $_POST['slug'] ) ) : '';
+		$fonts = self::get_fonts();
+		if ( isset( $fonts[ $slug ] ) ) {
+			$disp = isset( $_POST['font_display'] ) ? sanitize_key( wp_unslash( $_POST['font_display'] ) ) : '';
+			$fonts[ $slug ]['font_display'] = in_array( $disp, self::ALLOWED_DISPLAYS, true ) ? $disp : '';
+			$cat  = isset( $_POST['font_category'] ) ? sanitize_key( wp_unslash( $_POST['font_category'] ) ) : 'sans-serif';
+			if ( in_array( $cat, array( 'sans-serif', 'serif', 'monospace', 'display', 'handwriting' ), true ) ) {
+				$fonts[ $slug ]['category'] = $cat;
+			}
+			$fonts[ $slug ]['sync_gp'] = ! empty( $_POST['sync_gp'] );
+			$fonts[ $slug ]['preload'] = ! empty( $_POST['preload'] );
+			self::save_fonts( $fonts );
+		}
+
+		wp_safe_redirect( add_query_arg( 'font_status', 'saved', admin_url( 'admin.php?page=utilfoge-fonts' ) ) );
+		exit;
+	}
+
+	/**
+	 * Handle saving global Glyph settings (`font_display` default and `default_sync_gp`).
+	 */
+	public function handle_save_settings() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Unauthorized.', 'utility-for-generatepress' ) );
+		}
+		check_admin_referer( 'utilfoge_font_save_settings' );
+
+		$disp = isset( $_POST['default_font_display'] ) ? sanitize_key( wp_unslash( $_POST['default_font_display'] ) ) : 'swap';
+		if ( ! in_array( $disp, self::ALLOWED_DISPLAYS, true ) ) {
+			$disp = 'swap';
+		}
+		update_option(
+			self::SETTINGS_OPTION_KEY,
+			array(
+				'font_display'    => $disp,
+				'default_sync_gp' => ! empty( $_POST['default_sync_gp'] ),
+			),
+			false
+		);
+
+		wp_safe_redirect( add_query_arg( 'font_status', 'saved', admin_url( 'admin.php?page=utilfoge-fonts&tab=settings' ) ) );
+		exit;
+	}
+
+	/**
 	 * Handle per-row actions (`toggle_gp`, `toggle_preload`, `delete`).
 	 */
 	public function handle_row_action() {
@@ -767,6 +928,8 @@ class UTILFOGE_Font_Library {
 		if ( $has_wp_fonts ) {
 			$tabs[] = array( 'key' => 'wp_fonts', 'label' => __( 'WordPress fonts', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-fonts&tab=wp_fonts' ) );
 		}
+		$tabs[] = array( 'key' => 'settings', 'label' => __( 'Settings', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-fonts&tab=settings' ) );
+		$glyph_settings = self::get_settings();
 		?>
 		<div class="gp-admin-page">
 			<?php UTILFOGE_Admin_UI::render_page_header( __( 'Glyph', 'utility-for-generatepress' ), $tabs, $tab ); ?>
@@ -825,9 +988,12 @@ class UTILFOGE_Font_Library {
 
 							<div class="uf-editor-row-2">
 								<div class="uf-editor-field">
-									<label class="uf-editor-label" for="uf_g_family"><?php esc_html_e( 'Google Font family name', 'utility-for-generatepress' ); ?></label>
-									<input id="uf_g_family" type="text" name="google_family" class="uf-editor-input" placeholder="Plus Jakarta Sans" required />
-									<span class="uf-editor-hint"><?php esc_html_e( 'Enter the exact family name from fonts.google.com.', 'utility-for-generatepress' ); ?></span>
+									<label class="uf-editor-label" for="uf_g_family"><?php esc_html_e( 'Search Google Fonts', 'utility-for-generatepress' ); ?></label>
+									<div class="uf-font-picker">
+										<input id="uf_g_family" type="text" name="google_family" class="uf-editor-input" autocomplete="off" placeholder="<?php esc_attr_e( 'Search or select a font (e.g. Inter, Plus Jakarta Sans)...', 'utility-for-generatepress' ); ?>" required />
+										<div id="uf_g_picker_list" class="uf-font-picker__list" hidden></div>
+									</div>
+									<span class="uf-editor-hint"><?php esc_html_e( 'Pick from the live suggestions or type any exact family name from Google Fonts.', 'utility-for-generatepress' ); ?></span>
 								</div>
 								<div class="uf-editor-field">
 									<label class="uf-editor-label" for="uf_g_cat"><?php esc_html_e( 'Fallback category', 'utility-for-generatepress' ); ?></label>
@@ -840,6 +1006,38 @@ class UTILFOGE_Font_Library {
 									</select>
 								</div>
 							</div>
+							<script>
+							(function(){
+								var catalog = <?php echo wp_json_encode( self::get_google_font_catalog() ); ?>;
+								var input = document.getElementById('uf_g_family');
+								var catSel = document.getElementById('uf_g_cat');
+								var list = document.getElementById('uf_g_picker_list');
+								if (!input || !list) return;
+								function renderList(q) {
+									var term = (q || '').trim().toLowerCase();
+									var matches = catalog.filter(function(f){ return !term || f.name.toLowerCase().indexOf(term) !== -1 || f.category.indexOf(term) !== -1; }).slice(0, 20);
+									if (!matches.length) { list.hidden = true; return; }
+									list.innerHTML = '';
+									matches.forEach(function(f){
+										var btn = document.createElement('button');
+										btn.type = 'button';
+										btn.className = 'uf-font-picker__item';
+										btn.innerHTML = '<span>' + f.name + '</span><span class="uf-font-picker__cat">' + f.category + '</span>';
+										btn.addEventListener('mousedown', function(e){
+											e.preventDefault();
+											input.value = f.name;
+											if (catSel) catSel.value = f.category;
+											list.hidden = true;
+										});
+										list.appendChild(btn);
+									});
+									list.hidden = false;
+								}
+								input.addEventListener('focus', function(){ renderList(input.value); });
+								input.addEventListener('input', function(){ renderList(input.value); });
+								input.addEventListener('blur', function(){ setTimeout(function(){ list.hidden = true; }, 120); });
+							})();
+							</script>
 
 							<div class="uf-editor-field" style="margin-top:14px;">
 								<span class="uf-editor-label"><?php esc_html_e( 'Weights', 'utility-for-generatepress' ); ?></span>
@@ -963,7 +1161,47 @@ class UTILFOGE_Font_Library {
 						<div class="gp-surface uf-editor-card">
 							<?php if ( empty( $wp_families ) ) : ?>
 								<p class="uf-editor-hint"><?php esc_html_e( 'No font families found in WordPress core Font Library.', 'utility-for-generatepress' ); ?></p>
-							<?php else : ?>
+							<?php elseif ( 'settings' === $tab ) : ?>
+					<?php
+					UTILFOGE_Admin_UI::render_hero(
+						array(
+							'eyebrow'  => __( 'Glyph settings', 'utility-for-generatepress' ),
+							'headline' => __( 'Configure font loading and display behavior', 'utility-for-generatepress' ),
+							'lede'     => __( 'Control the default CSS font-display strategy and GeneratePress Customizer synchronization for installed fonts.', 'utility-for-generatepress' ),
+						)
+					);
+					?>
+					<div class="gp-admin-page__sections">
+						<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="gp-surface uf-editor-card">
+							<input type="hidden" name="action" value="utilfoge_font_save_settings" />
+							<?php wp_nonce_field( 'utilfoge_font_save_settings' ); ?>
+							<div class="uf-editor-card__header">
+								<h2 class="uf-editor-card__title"><?php esc_html_e( 'Rendering defaults', 'utility-for-generatepress' ); ?></h2>
+								<button type="submit" class="gp-button gp-button--medium gp-button--primary"><?php esc_html_e( 'Save settings', 'utility-for-generatepress' ); ?></button>
+							</div>
+							<div class="uf-editor-row-2">
+								<div class="uf-editor-field">
+									<label class="uf-editor-label" for="uf_default_display"><?php esc_html_e( 'Default font-display', 'utility-for-generatepress' ); ?></label>
+									<select id="uf_default_display" name="default_font_display" class="uf-editor-select">
+										<option value="swap" <?php selected( $glyph_settings['font_display'], 'swap' ); ?>>swap (recommended, immediate fallback text)</option>
+										<option value="auto" <?php selected( $glyph_settings['font_display'], 'auto' ); ?>>auto (browser default)</option>
+										<option value="block" <?php selected( $glyph_settings['font_display'], 'block' ); ?>>block (short invisible period)</option>
+										<option value="fallback" <?php selected( $glyph_settings['font_display'], 'fallback' ); ?>>fallback (very short block + short swap)</option>
+										<option value="optional" <?php selected( $glyph_settings['font_display'], 'optional' ); ?>>optional (use only if cached/fast)</option>
+									</select>
+									<span class="uf-editor-hint"><?php esc_html_e( 'Applies to all fonts unless overridden per family.', 'utility-for-generatepress' ); ?></span>
+								</div>
+								<div class="uf-editor-field" style="justify-content:center;">
+									<label class="uf-gb-metabox__check">
+										<input type="checkbox" name="default_sync_gp" value="1" <?php checked( $glyph_settings['default_sync_gp'] ); ?> />
+										<span><?php esc_html_e( 'Enable GeneratePress Customizer sync by default for new fonts', 'utility-for-generatepress' ); ?></span>
+									</label>
+								</div>
+							</div>
+						</form>
+					</div>
+
+				<?php else : ?>
 								<div class="uf-gp-table-wrap">
 									<table class="uf-gp-table">
 										<thead><tr><th><?php esc_html_e( 'Family', 'utility-for-generatepress' ); ?></th><th><?php esc_html_e( 'Status', 'utility-for-generatepress' ); ?></th><th></th></tr></thead>
@@ -991,6 +1229,46 @@ class UTILFOGE_Font_Library {
 								</div>
 							<?php endif; ?>
 						</div>
+					</div>
+
+				<?php elseif ( 'settings' === $tab ) : ?>
+					<?php
+					UTILFOGE_Admin_UI::render_hero(
+						array(
+							'eyebrow'  => __( 'Glyph settings', 'utility-for-generatepress' ),
+							'headline' => __( 'Configure font loading and display behavior', 'utility-for-generatepress' ),
+							'lede'     => __( 'Control the default CSS font-display strategy and GeneratePress Customizer synchronization for installed fonts.', 'utility-for-generatepress' ),
+						)
+					);
+					?>
+					<div class="gp-admin-page__sections">
+						<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="gp-surface uf-editor-card">
+							<input type="hidden" name="action" value="utilfoge_font_save_settings" />
+							<?php wp_nonce_field( 'utilfoge_font_save_settings' ); ?>
+							<div class="uf-editor-card__header">
+								<h2 class="uf-editor-card__title"><?php esc_html_e( 'Rendering defaults', 'utility-for-generatepress' ); ?></h2>
+								<button type="submit" class="gp-button gp-button--medium gp-button--primary"><?php esc_html_e( 'Save settings', 'utility-for-generatepress' ); ?></button>
+							</div>
+							<div class="uf-editor-row-2">
+								<div class="uf-editor-field">
+									<label class="uf-editor-label" for="uf_default_display"><?php esc_html_e( 'Default font-display', 'utility-for-generatepress' ); ?></label>
+									<select id="uf_default_display" name="default_font_display" class="uf-editor-select">
+										<option value="swap" <?php selected( $glyph_settings['font_display'], 'swap' ); ?>>swap (recommended, immediate fallback text)</option>
+										<option value="auto" <?php selected( $glyph_settings['font_display'], 'auto' ); ?>>auto (browser default)</option>
+										<option value="block" <?php selected( $glyph_settings['font_display'], 'block' ); ?>>block (short invisible period)</option>
+										<option value="fallback" <?php selected( $glyph_settings['font_display'], 'fallback' ); ?>>fallback (very short block + short swap)</option>
+										<option value="optional" <?php selected( $glyph_settings['font_display'], 'optional' ); ?>>optional (use only if cached/fast)</option>
+									</select>
+									<span class="uf-editor-hint"><?php esc_html_e( 'Applies to all fonts unless overridden per family.', 'utility-for-generatepress' ); ?></span>
+								</div>
+								<div class="uf-editor-field" style="justify-content:center;">
+									<label class="uf-gb-metabox__check">
+										<input type="checkbox" name="default_sync_gp" value="1" <?php checked( $glyph_settings['default_sync_gp'] ); ?> />
+										<span><?php esc_html_e( 'Enable GeneratePress Customizer sync by default for new fonts', 'utility-for-generatepress' ); ?></span>
+									</label>
+								</div>
+							</div>
+						</form>
 					</div>
 
 				<?php else : ?>
@@ -1042,7 +1320,7 @@ class UTILFOGE_Font_Library {
 									<div class="gp-table-row <?php echo 0 === $idx ? 'gp-table-row--first' : ''; ?>" data-uf-row data-uf-tabs="all" data-uf-search-text="<?php echo esc_attr( strtolower( (string) $font['name'] ) ); ?>">
 										<div>
 											<div class="gp-table-row__title" style="font-family:'<?php echo esc_attr( (string) $font['name'] ); ?>',system-ui,sans-serif;"><?php echo esc_html( (string) $font['name'] ); ?></div>
-											<div class="gp-table-row__meta uf-mono"><?php echo esc_html( (string) ( $font['category'] ?? 'sans-serif' ) ); ?><?php echo ! empty( $font['preload'] ) ? ' · preload' : ''; ?></div>
+											<div class="gp-table-row__meta uf-mono"><?php echo esc_html( (string) ( $font['category'] ?? 'sans-serif' ) ); ?> · <?php echo esc_html( ! empty( $font['font_display'] ) ? (string) $font['font_display'] : $glyph_settings['font_display'] ); ?><?php echo ! empty( $font['preload'] ) ? ' · preload' : ''; ?></div>
 										</div>
 										<div class="gp-table-row__cell uf-mono"><?php echo esc_html( $weights_label ); ?></div>
 										<div class="gp-table-row__cell">
@@ -1062,8 +1340,21 @@ class UTILFOGE_Font_Library {
 										</div>
 										<div class="gp-table-row__action">
 											<?php
+											$font_disp = ! empty( $font['font_display'] ) ? (string) $font['font_display'] : '';
 											UTILFOGE_Admin_UI::render_overflow_menu(
 												array(
+													array(
+														'label' => __( 'Font settings', 'utility-for-generatepress' ),
+														'attrs' => array(
+															'data-uf-open-modal' => 'uf-font-settings-modal',
+															'data-uf-font-slug'  => $slug,
+															'data-uf-font-name'  => (string) $font['name'],
+															'data-uf-font-cat'   => (string) ( $font['category'] ?? 'sans-serif' ),
+															'data-uf-font-disp'  => $font_disp,
+															'data-uf-font-sync'  => $synced ? '1' : '0',
+															'data-uf-font-pre'   => ! empty( $font['preload'] ) ? '1' : '0',
+														),
+													),
 													array( 'label' => $synced ? __( 'Disable GP sync', 'utility-for-generatepress' ) : __( 'Sync to GP Customizer', 'utility-for-generatepress' ), 'form_action' => 'utilfoge_font_row_action', 'nonce_action' => 'utilfoge_font_row_action', 'hidden_fields' => array( 'slug' => $slug, 'op' => 'toggle_gp' ) ),
 													array( 'label' => ! empty( $font['preload'] ) ? __( 'Disable preload', 'utility-for-generatepress' ) : __( 'Enable preload', 'utility-for-generatepress' ), 'form_action' => 'utilfoge_font_row_action', 'nonce_action' => 'utilfoge_font_row_action', 'hidden_fields' => array( 'slug' => $slug, 'op' => 'toggle_preload' ) ),
 													array( 'label' => __( 'Delete', 'utility-for-generatepress' ), 'destructive' => true, 'form_action' => 'utilfoge_font_row_action', 'nonce_action' => 'utilfoge_font_row_action', 'hidden_fields' => array( 'slug' => $slug, 'op' => 'delete' ) ),
@@ -1088,6 +1379,69 @@ class UTILFOGE_Font_Library {
 						'utilfoge_font_import_json',
 						__( 'Upload or paste a JSON file exported from Foundry Glyph.', 'utility-for-generatepress' )
 					);
+					?>
+					<div id="uf-font-settings-modal" class="gp-dialog-backdrop uf-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="uf-font-settings-modal-title" hidden>
+						<div class="gp-dialog uf-dialog">
+							<div class="gp-dialog__header">
+								<h2 id="uf-font-settings-modal-title" class="gp-dialog__title"><?php esc_html_e( 'Font settings', 'utility-for-generatepress' ); ?></h2>
+								<button type="button" class="gp-icon-button gp-icon-button--medium" data-uf-modal-close aria-label="<?php esc_attr_e( 'Close', 'utility-for-generatepress' ); ?>">
+									<?php echo UTILFOGE_Admin_UI::icon( 'close' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+								</button>
+							</div>
+							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="uf-dialog__form">
+								<input type="hidden" name="action" value="utilfoge_font_save_item" />
+								<input type="hidden" name="slug" id="uf_fs_slug" value="" />
+								<?php wp_nonce_field( 'utilfoge_font_save_item' ); ?>
+								<div class="gp-dialog__body" style="display:flex;flex-direction:column;gap:14px;">
+									<div class="uf-editor-field">
+										<label class="uf-editor-label" for="uf_fs_display"><?php esc_html_e( 'font-display', 'utility-for-generatepress' ); ?></label>
+										<select id="uf_fs_display" name="font_display" class="uf-editor-select">
+											<option value=""><?php printf( /* translators: %s: default display */ esc_html__( 'Use default (%s)', 'utility-for-generatepress' ), esc_html( $glyph_settings['font_display'] ) ); ?></option>
+											<option value="swap">swap</option>
+											<option value="auto">auto</option>
+											<option value="block">block</option>
+											<option value="fallback">fallback</option>
+											<option value="optional">optional</option>
+										</select>
+									</div>
+									<div class="uf-editor-field">
+										<label class="uf-editor-label" for="uf_fs_cat"><?php esc_html_e( 'Fallback category', 'utility-for-generatepress' ); ?></label>
+										<select id="uf_fs_cat" name="font_category" class="uf-editor-select">
+											<option value="sans-serif">Sans-serif</option>
+											<option value="serif">Serif</option>
+											<option value="display">Display</option>
+											<option value="monospace">Monospace</option>
+											<option value="handwriting">Handwriting</option>
+										</select>
+									</div>
+									<label class="uf-gb-metabox__check">
+										<input type="checkbox" id="uf_fs_sync" name="sync_gp" value="1" />
+										<span><?php esc_html_e( 'Sync to GeneratePress Customizer Font Manager', 'utility-for-generatepress' ); ?></span>
+									</label>
+									<label class="uf-gb-metabox__check">
+										<input type="checkbox" id="uf_fs_pre" name="preload" value="1" />
+										<span><?php esc_html_e( 'Preload .woff2 in document head', 'utility-for-generatepress' ); ?></span>
+									</label>
+								</div>
+								<div class="gp-dialog__actions">
+									<button type="button" class="gp-button gp-button--medium gp-button--quiet" data-uf-modal-close><?php esc_html_e( 'Cancel', 'utility-for-generatepress' ); ?></button>
+									<button type="submit" class="gp-button gp-button--medium gp-button--primary"><?php esc_html_e( 'Save', 'utility-for-generatepress' ); ?></button>
+								</div>
+							</form>
+						</div>
+					</div>
+					<script>
+					document.addEventListener('click', function(e){
+						var btn = e.target.closest('[data-uf-open-modal="uf-font-settings-modal"]');
+						if (!btn) return;
+						document.getElementById('uf-font-settings-modal-title').textContent = (btn.getAttribute('data-uf-font-name') || 'Font') + ' settings';
+						document.getElementById('uf_fs_slug').value = btn.getAttribute('data-uf-font-slug') || '';
+						document.getElementById('uf_fs_display').value = btn.getAttribute('data-uf-font-disp') || '';
+						document.getElementById('uf_fs_cat').value = btn.getAttribute('data-uf-font-cat') || 'sans-serif';
+						document.getElementById('uf_fs_sync').checked = btn.getAttribute('data-uf-font-sync') === '1';
+						document.getElementById('uf_fs_pre').checked = btn.getAttribute('data-uf-font-pre') === '1';
+					});
+					</script>
 					?>
 				<?php endif; ?>
 			</main>

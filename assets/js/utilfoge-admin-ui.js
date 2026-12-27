@@ -17,6 +17,24 @@
 		} );
 	}
 
+	function positionFloatingMenu( toggle, panel ) {
+		panel.style.position = 'fixed';
+		panel.style.right = 'auto';
+		panel.style.bottom = 'auto';
+		panel.style.margin = '0';
+		panel.style.zIndex = '100050';
+		var rect = toggle.getBoundingClientRect();
+		var pw = panel.offsetWidth || 220;
+		var ph = panel.offsetHeight || 140;
+		var left = Math.max( 12, Math.min( rect.right - pw, window.innerWidth - pw - 12 ) );
+		var top = rect.bottom + 6;
+		if ( top + ph > window.innerHeight - 12 && rect.top - ph - 6 > 12 ) {
+			top = rect.top - ph - 6;
+		}
+		panel.style.left = Math.round( left ) + 'px';
+		panel.style.top = Math.round( top ) + 'px';
+	}
+
 	function initMenus() {
 		document.addEventListener( 'click', function ( e ) {
 			var toggle = e.target.closest( '[data-uf-menu-toggle]' );
@@ -32,6 +50,9 @@
 				closeAllMenus( root );
 				panel.hidden = isOpen;
 				toggle.setAttribute( 'aria-expanded', isOpen ? 'false' : 'true' );
+				if ( ! isOpen ) {
+					positionFloatingMenu( toggle, panel );
+				}
 				return;
 			}
 
@@ -45,6 +66,9 @@
 
 			closeAllMenus( null );
 		} );
+
+		window.addEventListener( 'resize', function () { closeAllMenus( null ); } );
+		window.addEventListener( 'scroll', function () { closeAllMenus( null ); }, true );
 	}
 
 	function openModal( id ) {

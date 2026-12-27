@@ -1577,3 +1577,161 @@ body.utilfoge-gp-shell .gp-split-button__toggle svg {
 	flex-shrink: 0 !important;
 	display: block !important;
 }
+
+/* ── Global GB-Authentic Overrides (/unslop) ── */
+
+/* 1. Cursor pointer unconditionally on all overflow/menu/split triggers */
+.gp-overflow-menu__trigger,
+.gp-overflow-menu__trigger svg,
+.gp-overflow-menu__trigger *,
+.uf-popover-item,
+.gp-split-button__primary,
+.gp-split-button__toggle,
+.gp-split-button__toggle svg,
+.gp-filter-tabs__tab,
+.gp-switch {
+	cursor: pointer !important;
+}
+
+/* 2. Replace heavy AI green-border notice box with GB quiet dot-status strip */
+body.utilfoge-gp-shell .uf-notice-bar {
+	display: flex !important;
+	align-items: center !important;
+	gap: 8px !important;
+	background: transparent !important;
+	border: 0 !important;
+	border-bottom: 1px solid var(--gp-hairline, #ebebea) !important;
+	border-radius: 0 !important;
+	box-shadow: none !important;
+	padding: 0 0 14px 0 !important;
+	margin: 0 0 24px 0 !important;
+	font-size: 13px !important;
+	font-weight: 400 !important;
+	color: var(--gp-ink-2, #6e6e73) !important;
+}
+body.utilfoge-gp-shell .uf-notice-bar::before {
+	content: "";
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--gp-status-ok, #00a32a);
+	flex-shrink: 0;
+}
+body.utilfoge-gp-shell .uf-notice-bar.uf-notice-bar--error::before {
+	background: var(--gp-status-error, #d63638);
+}
+
+/* 3. Replace generic green pill badges with GB quiet dot-status line (• Synced / • Published) */
+body.utilfoge-gp-shell .uf-status-pill {
+	display: inline-flex !important;
+	align-items: center !important;
+	gap: 7px !important;
+	padding: 0 !important;
+	background: transparent !important;
+	border: 0 !important;
+	border-radius: 0 !important;
+	font-size: 13px !important;
+	font-weight: 400 !important;
+	color: var(--gp-ink-2, #6e6e73) !important;
+}
+body.utilfoge-gp-shell .uf-status-pill::before {
+	content: "";
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--gp-status-idle, #d2d2d7);
+	flex-shrink: 0;
+}
+body.utilfoge-gp-shell .uf-status-pill--publish {
+	color: var(--gp-ink, #111112) !important;
+}
+body.utilfoge-gp-shell .uf-status-pill--publish::before {
+	background: var(--gp-status-ok, #00a32a);
+}
+
+/* 4. Prevent table overflow clipping when row overflow menu opens */
+body.utilfoge-gp-shell .gp-table {
+	overflow: visible !important;
+}
+
+/* 5. Unified GB-default form fields (fix double caret on <select> everywhere) */
+body.utilfoge-gp-shell .uf-editor-input,
+body.utilfoge-gp-shell .uf-editor-select,
+body.utilfoge-gp-shell .uf-editor-textarea,
+body.utilfoge-gp-shell .gp-select__control {
+	border: 1px solid var(--gp-border-control, #d2d2d7) !important;
+	border-radius: var(--gp-radius-field, 10px) !important;
+	font-size: 14px !important;
+	color: var(--gp-ink, #111112) !important;
+	background-color: var(--gp-white, #ffffff) !important;
+	box-shadow: none !important;
+}
+body.utilfoge-gp-shell .uf-editor-input,
+body.utilfoge-gp-shell .uf-editor-select {
+	height: 40px !important;
+	padding: 0 12px !important;
+}
+body.utilfoge-gp-shell .uf-editor-select {
+	appearance: none !important;
+	-webkit-appearance: none !important;
+	-moz-appearance: none !important;
+	padding-right: 34px !important;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236b6b70' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") !important;
+	background-repeat: no-repeat !important;
+	background-position: right 12px center !important;
+	background-size: 14px 14px !important;
+}
+body.utilfoge-gp-shell .gp-select__control {
+	appearance: none !important;
+	-webkit-appearance: none !important;
+	-moz-appearance: none !important;
+	background-image: none !important;
+}
+body.utilfoge-gp-shell .uf-editor-input:focus,
+body.utilfoge-gp-shell .uf-editor-select:focus,
+body.utilfoge-gp-shell .uf-editor-textarea:focus {
+	outline: none !important;
+	border-color: var(--gp-accent, #3858e9) !important;
+	box-shadow: 0 0 0 1px var(--gp-accent, #3858e9) !important;
+}
+
+/* 6. Live Google Fonts autocomplete dropdown */
+.uf-font-picker {
+	position: relative;
+}
+.uf-font-picker__list {
+	position: absolute;
+	top: calc(100% + 4px);
+	left: 0;
+	right: 0;
+	z-index: 9999;
+	max-height: 260px;
+	overflow-y: auto;
+	background: var(--gp-white, #ffffff);
+	border: 1px solid var(--gp-hairline-strong, #e0e0e2);
+	border-radius: 12px;
+	box-shadow: 0 10px 28px rgba(17, 17, 18, 0.12);
+	padding: 6px;
+}
+.uf-font-picker__item {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	width: 100%;
+	border: 0;
+	background: transparent;
+	padding: 8px 10px;
+	border-radius: 8px;
+	font-size: 13px;
+	color: var(--gp-ink, #111112);
+	text-align: left;
+	cursor: pointer;
+}
+.uf-font-picker__item:hover,
+.uf-font-picker__item.is-active {
+	background: var(--gp-fill, #f5f5f7);
+}
+.uf-font-picker__cat {
+	font-size: 11px;
+	color: var(--gp-ink-3, #6b6b70);
+}
