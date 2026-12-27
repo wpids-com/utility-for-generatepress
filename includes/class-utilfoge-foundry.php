@@ -346,8 +346,8 @@ class UTILFOGE_Foundry {
 
 		add_submenu_page(
 			self::MENU_SLUG,
-			__( 'Font Library', 'utility-for-generatepress' ),
-			__( 'Font Library', 'utility-for-generatepress' ),
+			__( 'Glyph', 'utility-for-generatepress' ),
+			__( 'Glyph', 'utility-for-generatepress' ),
 			'manage_options',
 			'utilfoge-fonts',
 			array( $this, 'render_fonts_submenu' )

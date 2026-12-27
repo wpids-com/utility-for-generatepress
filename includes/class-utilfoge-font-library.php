@@ -528,10 +528,10 @@ class UTILFOGE_Font_Library {
 		}
 		?>
 		<div class="gp-admin-page">
-			<?php UTILFOGE_Admin_UI::render_page_header( __( 'Font Library', 'utility-for-generatepress' ), $tabs, $tab ); ?>
+			<?php UTILFOGE_Admin_UI::render_page_header( __( 'Glyph', 'utility-for-generatepress' ), $tabs, $tab ); ?>
 			<main class="gp-admin-page__main">
 				<?php if ( 'saved' === $status ) : ?>
-					<div class="uf-notice-bar"><?php esc_html_e( 'Font library updated and synced with GeneratePress Customizer.', 'utility-for-generatepress' ); ?></div>
+					<div class="uf-notice-bar"><?php esc_html_e( 'Glyph updated and synced with GeneratePress Customizer.', 'utility-for-generatepress' ); ?></div>
 				<?php elseif ( 'bad_ext' === $status ) : ?>
 					<div class="uf-notice-bar uf-notice-bar--error"><?php esc_html_e( 'Only .woff2 and .woff font files are supported.', 'utility-for-generatepress' ); ?></div>
 				<?php elseif ( 'upload_error' === $status || 'invalid' === $status ) : ?>
@@ -542,7 +542,7 @@ class UTILFOGE_Font_Library {
 					<?php
 					UTILFOGE_Admin_UI::render_hero(
 						array(
-							'eyebrow'  => __( 'Font Library', 'utility-for-generatepress' ),
+							'eyebrow'  => __( 'Glyph', 'utility-for-generatepress' ),
 							'headline' => __( 'Upload self-hosted webfont files', 'utility-for-generatepress' ),
 							'lede'     => __( 'Files are stored in uploads/utilfoge-fonts/ using root-relative URLs and synced directly to GeneratePress Font Manager.', 'utility-for-generatepress' ),
 						)
@@ -650,7 +650,7 @@ class UTILFOGE_Font_Library {
 					<?php
 					UTILFOGE_Admin_UI::render_hero(
 						array(
-							'eyebrow'        => __( 'Font Library', 'utility-for-generatepress' ),
+							'eyebrow'        => __( 'Glyph', 'utility-for-generatepress' ),
 							'headline'       => __( 'Local fonts synced with GeneratePress and GenerateBlocks', 'utility-for-generatepress' ),
 							'lede'           => __( 'Register self-hosted fonts once and use them across the Customizer, Block Editor canvas, and frontend.', 'utility-for-generatepress' ),
 							'overflow_items' => array(
@@ -721,10 +721,10 @@ class UTILFOGE_Font_Library {
 					<?php
 					UTILFOGE_Admin_UI::render_import_modal(
 						'uf-font-import-modal',
-						__( 'Import font library', 'utility-for-generatepress' ),
+						__( 'Import Glyph fonts', 'utility-for-generatepress' ),
 						'utilfoge_font_import_json',
 						'utilfoge_font_import_json',
-						__( 'Upload or paste a JSON file exported from Foundry Font Library.', 'utility-for-generatepress' )
+						__( 'Upload or paste a JSON file exported from Foundry Glyph.', 'utility-for-generatepress' )
 					);
 					?>
 				<?php endif; ?>
