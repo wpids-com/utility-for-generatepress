@@ -1811,7 +1811,7 @@ body.utilfoge-gp-shell .gp-filter-tabs__count {
 	font-variant-numeric: tabular-nums;
 }
 
-/* Consistent header alignment on custom editor pages matching render_page_header() */
+/* Consistent header alignment on all Foundry pages matching Nuance header metrics */
 body.utilfoge-gp-shell .gp-page-header {
 	display: flex !important;
 	align-items: center !important;
@@ -1821,6 +1821,26 @@ body.utilfoge-gp-shell .gp-page-header {
 	background: var(--gp-white, #ffffff) !important;
 	border-bottom: 1px solid var(--gp-hairline, #ebebea) !important;
 	box-sizing: border-box !important;
+}
+body.utilfoge-gp-shell .gp-page-header__identity {
+	display: inline-flex !important;
+	align-items: center !important;
+	gap: 9px !important;
+	min-width: 0;
+}
+body.utilfoge-gp-shell .gp-page-header__title {
+	margin: 0 !important;
+	padding: 0 !important;
+	font-size: 15px !important;
+	font-weight: 600 !important;
+	line-height: 1.2 !important;
+	letter-spacing: -0.01em !important;
+	color: var(--gp-ink, #111112) !important;
+	white-space: nowrap;
+}
+body.utilfoge-gp-shell .gp-page-header .gp-brand-mark svg {
+	width: 20px !important;
+	height: 20px !important;
 }
 @media (max-width: 960px) {
 	body.utilfoge-gp-shell .gp-page-header {

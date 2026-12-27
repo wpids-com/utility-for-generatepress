@@ -1187,7 +1187,7 @@ class UTILFOGE_Nuance_Module {
 			UTILFOGE_Admin_UI::render_page_header(
 				__( 'Nuance', 'utility-for-generatepress' ),
 				array(
-					array( 'key' => 'design_system', 'label' => __( 'Workbench', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-nuance&tab=design_system' ) ),
+					array( 'key' => 'design_system', 'label' => __( 'Nuance', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-nuance&tab=design_system' ) ),
 					array( 'key' => 'json', 'label' => __( 'JSON', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-nuance&tab=json' ) ),
 					array( 'key' => 'child_theme', 'label' => __( 'Child Theme', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-nuance&tab=child_theme' ) ),
 				),
