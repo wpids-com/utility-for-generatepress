@@ -126,11 +126,12 @@ class UTILFOGE_Admin_UI {
 	/**
 	 * Render sticky `.gp-page-header` matching GenerateBlocks 2.5+.
 	 *
-	 * @param string $title      Page title.
-	 * @param array  $tabs       Array of `[ 'key' => ..., 'label' => ..., 'url' => ... ]`.
-	 * @param string $active_tab Active tab key.
+	 * @param string $title         Page title.
+	 * @param array  $tabs          Array of `[ 'key' => ..., 'label' => ..., 'url' => ... ]`.
+	 * @param string $active_tab    Active tab key.
+	 * @param array  $status_notice Optional header status indicator `[ 'text' => ..., 'type' => 'ok'|'warn'|'error' ]`.
 	 */
-	public static function render_page_header( $title, $tabs = array(), $active_tab = '' ) {
+	public static function render_page_header( $title, $tabs = array(), $active_tab = '', $status_notice = array() ) {
 		?>
 		<header class="gp-page-header">
 			<div class="gp-page-header__identity">
@@ -138,6 +139,11 @@ class UTILFOGE_Admin_UI {
 					<?php echo UTILFOGE_Core::get_brand_icon_svg(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static trusted SVG. ?>
 				</span>
 				<h1 class="gp-page-header__title"><?php echo esc_html( $title ); ?></h1>
+				<?php if ( ! empty( $status_notice['text'] ) ) :
+					$n_type = isset( $status_notice['type'] ) ? sanitize_key( (string) $status_notice['type'] ) : 'ok';
+					?>
+					<span class="uf-header-status uf-header-status--<?php echo esc_attr( $n_type ); ?>"><?php echo esc_html( (string) $status_notice['text'] ); ?></span>
+				<?php endif; ?>
 			</div>
 			<?php if ( ! empty( $tabs ) ) : ?>
 				<nav class="gp-page-header__tabs" aria-label="<?php echo esc_attr( $title ); ?>">

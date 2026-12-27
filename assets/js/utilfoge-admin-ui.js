@@ -104,10 +104,10 @@
 			var closer = e.target.closest( '[data-uf-modal-close]' );
 			if ( closer ) {
 				e.preventDefault();
-				closeModal( closer.closest( '[data-uf-modal]' ) );
+				closeModal( closer.closest( '[data-uf-modal], [role="dialog"], .uf-dialog-backdrop' ) );
 				return;
 			}
-			if ( e.target.matches( '[data-uf-modal]' ) ) {
+			if ( e.target.matches( '[data-uf-modal], .uf-dialog-backdrop' ) ) {
 				closeModal( e.target );
 			}
 		} );

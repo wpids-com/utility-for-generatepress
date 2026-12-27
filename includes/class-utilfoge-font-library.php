@@ -930,21 +930,22 @@ class UTILFOGE_Font_Library {
 		}
 		$tabs[] = array( 'key' => 'settings', 'label' => __( 'Settings', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-fonts&tab=settings' ) );
 		$glyph_settings = self::get_settings();
+		$header_notice = array();
+		if ( 'saved' === $status ) {
+			$header_notice = array( 'text' => __( 'Glyph updated and synced', 'utility-for-generatepress' ), 'type' => 'ok' );
+		} elseif ( 'bad_ext' === $status ) {
+			$header_notice = array( 'text' => __( 'Only .woff2 and .woff files supported', 'utility-for-generatepress' ), 'type' => 'error' );
+		} elseif ( 'google_error' === $status ) {
+			$header_notice = array( 'text' => __( 'Could not download from Google Fonts', 'utility-for-generatepress' ), 'type' => 'error' );
+		} elseif ( 'google_empty' === $status ) {
+			$header_notice = array( 'text' => __( 'No matching .woff2 faces found', 'utility-for-generatepress' ), 'type' => 'warn' );
+		} elseif ( 'upload_error' === $status || 'invalid' === $status ) {
+			$header_notice = array( 'text' => __( 'Could not save font', 'utility-for-generatepress' ), 'type' => 'error' );
+		}
 		?>
 		<div class="gp-admin-page">
-			<?php UTILFOGE_Admin_UI::render_page_header( __( 'Glyph', 'utility-for-generatepress' ), $tabs, $tab ); ?>
+			<?php UTILFOGE_Admin_UI::render_page_header( __( 'Glyph', 'utility-for-generatepress' ), $tabs, $tab, $header_notice ); ?>
 			<main class="gp-admin-page__main">
-				<?php if ( 'saved' === $status ) : ?>
-					<div class="uf-notice-bar"><?php esc_html_e( 'Glyph updated and synced with GeneratePress Customizer.', 'utility-for-generatepress' ); ?></div>
-				<?php elseif ( 'bad_ext' === $status ) : ?>
-					<div class="uf-notice-bar uf-notice-bar--error"><?php esc_html_e( 'Only .woff2 and .woff font files are supported.', 'utility-for-generatepress' ); ?></div>
-				<?php elseif ( 'google_error' === $status ) : ?>
-					<div class="uf-notice-bar uf-notice-bar--error"><?php esc_html_e( 'Could not download font files from Google Fonts. Check the exact family name and server outbound access.', 'utility-for-generatepress' ); ?></div>
-				<?php elseif ( 'google_empty' === $status ) : ?>
-					<div class="uf-notice-bar uf-notice-bar--error"><?php esc_html_e( 'No matching .woff2 font faces found for that family and weight selection.', 'utility-for-generatepress' ); ?></div>
-				<?php elseif ( 'upload_error' === $status || 'invalid' === $status ) : ?>
-					<div class="uf-notice-bar uf-notice-bar--error"><?php esc_html_e( 'Could not save font. Check the family name and file.', 'utility-for-generatepress' ); ?></div>
-				<?php endif; ?>
 
 				<?php if ( 'google' === $tab ) : ?>
 					<?php
@@ -1213,7 +1214,7 @@ class UTILFOGE_Font_Library {
 												?>
 												<tr>
 													<td><strong><?php echo esc_html( $fname ); ?></strong></td>
-													<td><span class="uf-status-pill <?php echo $synced ? 'uf-status-pill--publish' : ''; ?>"><?php echo $synced ? esc_html__( 'Synced', 'utility-for-generatepress' ) : esc_html__( 'Not synced', 'utility-for-generatepress' ); ?></span></td>
+													<td><span class="uf-status-pill <?php echo $synced ? 'uf-status-pill--publish' : 'uf-status-pill--warn'; ?>"><?php echo $synced ? esc_html__( 'Synced', 'utility-for-generatepress' ) : esc_html__( 'Not synced', 'utility-for-generatepress' ); ?></span></td>
 													<td style="text-align:right;">
 														<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline;">
 															<input type="hidden" name="action" value="utilfoge_font_import_wp" />
@@ -1336,7 +1337,7 @@ class UTILFOGE_Font_Library {
 											?>
 										</div>
 										<div class="gp-table-row__cell">
-											<span class="uf-status-pill <?php echo $synced ? 'uf-status-pill--publish' : ''; ?>"><?php echo $synced ? esc_html__( 'Synced', 'utility-for-generatepress' ) : esc_html__( 'Off', 'utility-for-generatepress' ); ?></span>
+											<span class="uf-status-pill <?php echo $synced ? 'uf-status-pill--publish' : 'uf-status-pill--warn'; ?>"><?php echo $synced ? esc_html__( 'Synced', 'utility-for-generatepress' ) : esc_html__( 'Off', 'utility-for-generatepress' ); ?></span>
 										</div>
 										<div class="gp-table-row__action">
 											<?php
@@ -1380,7 +1381,7 @@ class UTILFOGE_Font_Library {
 						__( 'Upload or paste a JSON file exported from Foundry Glyph.', 'utility-for-generatepress' )
 					);
 					?>
-					<div id="uf-font-settings-modal" class="gp-dialog-backdrop uf-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="uf-font-settings-modal-title" hidden>
+					<div id="uf-font-settings-modal" class="gp-dialog-backdrop uf-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="uf-font-settings-modal-title" data-uf-modal hidden>
 						<div class="gp-dialog uf-dialog">
 							<div class="gp-dialog__header">
 								<h2 id="uf-font-settings-modal-title" class="gp-dialog__title"><?php esc_html_e( 'Font settings', 'utility-for-generatepress' ); ?></h2>
@@ -1442,7 +1443,6 @@ class UTILFOGE_Font_Library {
 						document.getElementById('uf_fs_pre').checked = btn.getAttribute('data-uf-font-pre') === '1';
 					});
 					</script>
-					?>
 				<?php endif; ?>
 			</main>
 		</div>
