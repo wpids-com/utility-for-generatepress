@@ -110,7 +110,7 @@ class UTILFOGE_Settings {
 				'name'        => __( 'Foundry', 'utility-for-generatepress' ),
 				'subtitle'    => __( 'Class-First Framework for GeneratePress & GenerateBlocks', 'utility-for-generatepress' ),
 				'desc'        => __( 'Adds the top-level Foundry menu in WP Admin with Nuance, Lexicon, Inlay, Archetype, Facet, and Settings.', 'utility-for-generatepress' ),
-				'action_link' => admin_url( 'admin.php?page=utilfoge-foundry' ),
+				'action_link' => admin_url( 'admin.php?page=utilfoge-calibrate' ),
 			),
 			'enable_wpids_bridge' => array(
 				'name'        => __( 'Relay Bridge', 'utility-for-generatepress' ),

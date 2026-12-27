@@ -22,10 +22,11 @@ class UTILFOGE_Admin_UI {
 	 */
 	const SHELL_PAGES = array(
 		'utilfoge-foundry',
+		'utilfoge-calibrate',
 		'utilfoge-mandate',
 		'utilfoge-nuance',
 		'utilfoge-lexicon',
-		'utilfoge-fonts',
+		'utilfoge-glyph',
 		'utilfoge-inlay',
 		'utilfoge-aperture',
 		'utilfoge-clause',

@@ -178,7 +178,7 @@ class UTILFOGE_Foundry {
 			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-nuance"]),
 			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-inlay"]),
 			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-archetype"]),
-			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href="admin.php?page=utilfoge-foundry"]) {
+			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-calibrate"]) {
 				margin-top: 8px;
 			}
 			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li.wp-first-item:has(a[href*="page=utilfoge-nuance"]) {
@@ -187,7 +187,7 @@ class UTILFOGE_Foundry {
 			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-nuance"])::before,
 			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-inlay"])::before,
 			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-archetype"])::before,
-			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href="admin.php?page=utilfoge-foundry"])::before {
+			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-calibrate"])::before {
 				display: block;
 				padding: 8px 12px 4px;
 				color: rgba(240, 246, 252, 0.58);
@@ -201,7 +201,7 @@ class UTILFOGE_Foundry {
 			body.admin-color-light #adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-nuance"])::before,
 			body.admin-color-light #adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-inlay"])::before,
 			body.admin-color-light #adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-archetype"])::before,
-			body.admin-color-light #adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href="admin.php?page=utilfoge-foundry"])::before {
+			body.admin-color-light #adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-calibrate"])::before {
 				color: rgba(30, 30, 30, 0.58);
 			}
 			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-nuance"])::before {
@@ -213,15 +213,15 @@ class UTILFOGE_Foundry {
 			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-archetype"])::before {
 				content: <?php echo wp_json_encode( __( 'Data', 'utility-for-generatepress' ) ); ?>;
 			}
-			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href="admin.php?page=utilfoge-foundry"])::before {
+			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-calibrate"])::before {
 				content: <?php echo wp_json_encode( __( 'Settings', 'utility-for-generatepress' ) ); ?>;
 			}
-			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href="admin.php?page=utilfoge-foundry"]) {
+			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-calibrate"]) {
 				border-top: 1px solid rgba(240, 246, 252, 0.1);
 				margin-top: 8px;
 				padding-top: 6px;
 			}
-			body.admin-color-light #adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href="admin.php?page=utilfoge-foundry"]) {
+			body.admin-color-light #adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-calibrate"]) {
 				border-top-color: rgba(30, 30, 30, 0.12);
 			}
 		</style>
@@ -288,9 +288,10 @@ class UTILFOGE_Foundry {
 	public function enqueue_admin_styles( $hook ) {
 		$foundry_hooks = array(
 			'toplevel_page_utilfoge-foundry',
+			'foundry_page_utilfoge-calibrate',
 			'foundry_page_utilfoge-nuance',
 			'foundry_page_utilfoge-lexicon',
-			'foundry_page_utilfoge-fonts',
+			'foundry_page_utilfoge-glyph',
 			'foundry_page_utilfoge-inlay',
 			'foundry_page_utilfoge-aperture',
 			'foundry_page_utilfoge-clause',
@@ -356,7 +357,7 @@ class UTILFOGE_Foundry {
 			__( 'Glyph', 'utility-for-generatepress' ),
 			__( 'Glyph', 'utility-for-generatepress' ),
 			'manage_options',
-			'utilfoge-fonts',
+			'utilfoge-glyph',
 			array( $this, 'render_fonts_submenu' )
 		);
 
@@ -413,7 +414,7 @@ class UTILFOGE_Foundry {
 			__( 'Calibrate', 'utility-for-generatepress' ),
 			__( 'Calibrate', 'utility-for-generatepress' ),
 			'manage_options',
-			self::MENU_SLUG,
+			'utilfoge-calibrate',
 			array( $this, 'render_settings_page' )
 		);
 
@@ -625,7 +626,7 @@ class UTILFOGE_Foundry {
 			UTILFOGE_Admin_UI::render_page_header(
 				__( 'Settings', 'utility-for-generatepress' ),
 				array(
-					array( 'key' => 'settings', 'label' => __( 'Foundry Settings', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-foundry' ) ),
+					array( 'key' => 'settings', 'label' => __( 'Calibrate', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-calibrate' ) ),
 					array( 'key' => 'utilities', 'label' => __( 'Utilities', 'utility-for-generatepress' ), 'url' => admin_url( 'themes.php?page=utilfoge-utility' ) ),
 				),
 				'settings'

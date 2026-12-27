@@ -448,13 +448,13 @@ class UTILFOGE_Font_Library {
 		$preload        = ! empty( $_POST['preload'] );
 
 		if ( '' === $family ) {
-			wp_safe_redirect( add_query_arg( 'font_status', 'invalid', admin_url( 'admin.php?page=utilfoge-fonts&tab=google' ) ) );
+			wp_safe_redirect( add_query_arg( 'font_status', 'invalid', admin_url( 'admin.php?page=utilfoge-glyph&tab=google' ) ) );
 			exit;
 		}
 
 		$css_url = self::build_google_css_url( $family, $raw_weights, $include_italic );
 		if ( '' === $css_url ) {
-			wp_safe_redirect( add_query_arg( 'font_status', 'invalid', admin_url( 'admin.php?page=utilfoge-fonts&tab=google' ) ) );
+			wp_safe_redirect( add_query_arg( 'font_status', 'invalid', admin_url( 'admin.php?page=utilfoge-glyph&tab=google' ) ) );
 			exit;
 		}
 
@@ -468,7 +468,7 @@ class UTILFOGE_Font_Library {
 			)
 		);
 		if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
-			wp_safe_redirect( add_query_arg( 'font_status', 'google_error', admin_url( 'admin.php?page=utilfoge-fonts&tab=google' ) ) );
+			wp_safe_redirect( add_query_arg( 'font_status', 'google_error', admin_url( 'admin.php?page=utilfoge-glyph&tab=google' ) ) );
 			exit;
 		}
 
@@ -481,7 +481,7 @@ class UTILFOGE_Font_Library {
 
 		$parsed = self::parse_google_css_faces( (string) wp_remote_retrieve_body( $response ), $allowed_subsets );
 		if ( empty( $parsed ) ) {
-			wp_safe_redirect( add_query_arg( 'font_status', 'google_empty', admin_url( 'admin.php?page=utilfoge-fonts&tab=google' ) ) );
+			wp_safe_redirect( add_query_arg( 'font_status', 'google_empty', admin_url( 'admin.php?page=utilfoge-glyph&tab=google' ) ) );
 			exit;
 		}
 
@@ -490,7 +490,7 @@ class UTILFOGE_Font_Library {
 		$target_dir = trailingslashit( $upload_dir['basedir'] ) . self::FONT_DIR . '/' . $slug;
 		$target_url = trailingslashit( $upload_dir['baseurl'] ) . self::FONT_DIR . '/' . $slug;
 		if ( ! wp_mkdir_p( $target_dir ) ) {
-			wp_safe_redirect( add_query_arg( 'font_status', 'upload_error', admin_url( 'admin.php?page=utilfoge-fonts&tab=google' ) ) );
+			wp_safe_redirect( add_query_arg( 'font_status', 'upload_error', admin_url( 'admin.php?page=utilfoge-glyph&tab=google' ) ) );
 			exit;
 		}
 
@@ -523,7 +523,7 @@ class UTILFOGE_Font_Library {
 		}
 
 		if ( empty( $saved_faces ) ) {
-			wp_safe_redirect( add_query_arg( 'font_status', 'google_error', admin_url( 'admin.php?page=utilfoge-fonts&tab=google' ) ) );
+			wp_safe_redirect( add_query_arg( 'font_status', 'google_error', admin_url( 'admin.php?page=utilfoge-glyph&tab=google' ) ) );
 			exit;
 		}
 
@@ -539,7 +539,7 @@ class UTILFOGE_Font_Library {
 		);
 		self::save_fonts( $fonts );
 
-		wp_safe_redirect( add_query_arg( 'font_status', 'saved', admin_url( 'admin.php?page=utilfoge-fonts' ) ) );
+		wp_safe_redirect( add_query_arg( 'font_status', 'saved', admin_url( 'admin.php?page=utilfoge-glyph' ) ) );
 		exit;
 	}
 
@@ -591,7 +591,7 @@ class UTILFOGE_Font_Library {
 	 */
 	public function output_admin_preview_css() {
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-		if ( ! $screen || 'foundry_page_utilfoge-fonts' !== $screen->id ) {
+		if ( ! $screen || 'foundry_page_utilfoge-glyph' !== $screen->id ) {
 			return;
 		}
 		$this->output_font_face_css();
@@ -639,13 +639,13 @@ class UTILFOGE_Font_Library {
 		$preload  = ! empty( $_POST['preload'] );
 
 		if ( '' === $name || empty( $_FILES['font_file']['name'] ) ) {
-			wp_safe_redirect( add_query_arg( 'font_status', 'invalid', admin_url( 'admin.php?page=utilfoge-fonts' ) ) );
+			wp_safe_redirect( add_query_arg( 'font_status', 'invalid', admin_url( 'admin.php?page=utilfoge-glyph' ) ) );
 			exit;
 		}
 
 		$ext = strtolower( pathinfo( sanitize_file_name( (string) $_FILES['font_file']['name'] ), PATHINFO_EXTENSION ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 		if ( ! in_array( $ext, array( 'woff2', 'woff' ), true ) ) {
-			wp_safe_redirect( add_query_arg( 'font_status', 'bad_ext', admin_url( 'admin.php?page=utilfoge-fonts' ) ) );
+			wp_safe_redirect( add_query_arg( 'font_status', 'bad_ext', admin_url( 'admin.php?page=utilfoge-glyph' ) ) );
 			exit;
 		}
 
@@ -669,7 +669,7 @@ class UTILFOGE_Font_Library {
 		remove_filter( 'upload_dir', array( $this, 'filter_upload_dir' ) );
 
 		if ( ! is_array( $uploaded ) || ! empty( $uploaded['error'] ) || empty( $uploaded['url'] ) ) {
-			wp_safe_redirect( add_query_arg( 'font_status', 'upload_error', admin_url( 'admin.php?page=utilfoge-fonts' ) ) );
+			wp_safe_redirect( add_query_arg( 'font_status', 'upload_error', admin_url( 'admin.php?page=utilfoge-glyph' ) ) );
 			exit;
 		}
 
@@ -701,7 +701,7 @@ class UTILFOGE_Font_Library {
 		);
 
 		self::save_fonts( $fonts );
-		wp_safe_redirect( add_query_arg( 'font_status', 'saved', admin_url( 'admin.php?page=utilfoge-fonts' ) ) );
+		wp_safe_redirect( add_query_arg( 'font_status', 'saved', admin_url( 'admin.php?page=utilfoge-glyph' ) ) );
 		exit;
 	}
 
@@ -728,7 +728,7 @@ class UTILFOGE_Font_Library {
 			self::save_fonts( $fonts );
 		}
 
-		wp_safe_redirect( add_query_arg( 'font_status', 'saved', admin_url( 'admin.php?page=utilfoge-fonts' ) ) );
+		wp_safe_redirect( add_query_arg( 'font_status', 'saved', admin_url( 'admin.php?page=utilfoge-glyph' ) ) );
 		exit;
 	}
 
@@ -754,7 +754,7 @@ class UTILFOGE_Font_Library {
 			false
 		);
 
-		wp_safe_redirect( add_query_arg( 'font_status', 'saved', admin_url( 'admin.php?page=utilfoge-fonts&tab=settings' ) ) );
+		wp_safe_redirect( add_query_arg( 'font_status', 'saved', admin_url( 'admin.php?page=utilfoge-glyph&tab=settings' ) ) );
 		exit;
 	}
 
@@ -782,7 +782,7 @@ class UTILFOGE_Font_Library {
 			self::save_fonts( $fonts );
 		}
 
-		wp_safe_redirect( add_query_arg( 'font_status', 'updated', admin_url( 'admin.php?page=utilfoge-fonts' ) ) );
+		wp_safe_redirect( add_query_arg( 'font_status', 'updated', admin_url( 'admin.php?page=utilfoge-glyph' ) ) );
 		exit;
 	}
 
@@ -799,7 +799,7 @@ class UTILFOGE_Font_Library {
 		$family_id = isset( $_POST['family_id'] ) ? absint( wp_unslash( $_POST['family_id'] ) ) : 0;
 		$post      = $family_id ? get_post( $family_id ) : null;
 		if ( ! $post || 'wp_font_family' !== $post->post_type ) {
-			wp_safe_redirect( add_query_arg( 'font_status', 'invalid', admin_url( 'admin.php?page=utilfoge-fonts&tab=wp_fonts' ) ) );
+			wp_safe_redirect( add_query_arg( 'font_status', 'invalid', admin_url( 'admin.php?page=utilfoge-glyph&tab=wp_fonts' ) ) );
 			exit;
 		}
 
@@ -843,7 +843,7 @@ class UTILFOGE_Font_Library {
 		);
 		self::save_fonts( $fonts );
 
-		wp_safe_redirect( add_query_arg( 'font_status', 'saved', admin_url( 'admin.php?page=utilfoge-fonts' ) ) );
+		wp_safe_redirect( add_query_arg( 'font_status', 'saved', admin_url( 'admin.php?page=utilfoge-glyph' ) ) );
 		exit;
 	}
 
@@ -907,7 +907,7 @@ class UTILFOGE_Font_Library {
 			$status = 'saved';
 		}
 
-		wp_safe_redirect( add_query_arg( 'font_status', $status, admin_url( 'admin.php?page=utilfoge-fonts' ) ) );
+		wp_safe_redirect( add_query_arg( 'font_status', $status, admin_url( 'admin.php?page=utilfoge-glyph' ) ) );
 		exit;
 	}
 
@@ -921,14 +921,14 @@ class UTILFOGE_Font_Library {
 		$fonts        = self::get_fonts();
 
 		$tabs = array(
-			array( 'key' => 'installed', 'label' => __( 'Installed fonts', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-fonts&tab=installed' ) ),
-			array( 'key' => 'google', 'label' => __( 'Google Fonts', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-fonts&tab=google' ) ),
-			array( 'key' => 'upload', 'label' => __( 'Upload font', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-fonts&tab=upload' ) ),
+			array( 'key' => 'installed', 'label' => __( 'Installed fonts', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-glyph&tab=installed' ) ),
+			array( 'key' => 'google', 'label' => __( 'Google Fonts', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-glyph&tab=google' ) ),
+			array( 'key' => 'upload', 'label' => __( 'Upload font', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-glyph&tab=upload' ) ),
 		);
 		if ( $has_wp_fonts ) {
-			$tabs[] = array( 'key' => 'wp_fonts', 'label' => __( 'WordPress fonts', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-fonts&tab=wp_fonts' ) );
+			$tabs[] = array( 'key' => 'wp_fonts', 'label' => __( 'WordPress fonts', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-glyph&tab=wp_fonts' ) );
 		}
-		$tabs[] = array( 'key' => 'settings', 'label' => __( 'Settings', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-fonts&tab=settings' ) );
+		$tabs[] = array( 'key' => 'settings', 'label' => __( 'Settings', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-glyph&tab=settings' ) );
 		$glyph_settings = self::get_settings();
 		$header_notice = array();
 		if ( 'saved' === $status ) {
@@ -1283,10 +1283,10 @@ class UTILFOGE_Font_Library {
 								array( 'label' => __( 'Import from file...', 'utility-for-generatepress' ), 'attrs' => array( 'data-uf-open-modal' => 'uf-font-import-modal' ) ),
 								array( 'label' => __( 'Export all', 'utility-for-generatepress' ), 'href' => wp_nonce_url( admin_url( 'admin-post.php?action=utilfoge_font_export' ), 'utilfoge_font_export' ) ),
 							),
-							'primary'        => array( 'label' => __( 'Add font', 'utility-for-generatepress' ), 'href' => admin_url( 'admin.php?page=utilfoge-fonts&tab=google' ) ),
+							'primary'        => array( 'label' => __( 'Add font', 'utility-for-generatepress' ), 'href' => admin_url( 'admin.php?page=utilfoge-glyph&tab=google' ) ),
 							'split_items'    => array(
-								array( 'label' => __( 'Google Fonts (local)', 'utility-for-generatepress' ), 'description' => __( 'Download .woff2 files locally with zero Google requests.', 'utility-for-generatepress' ), 'href' => admin_url( 'admin.php?page=utilfoge-fonts&tab=google' ) ),
-								array( 'label' => __( 'Upload .woff2 / .woff', 'utility-for-generatepress' ), 'description' => __( 'Upload your own licensed font files.', 'utility-for-generatepress' ), 'href' => admin_url( 'admin.php?page=utilfoge-fonts&tab=upload' ) ),
+								array( 'label' => __( 'Google Fonts (local)', 'utility-for-generatepress' ), 'description' => __( 'Download .woff2 files locally with zero Google requests.', 'utility-for-generatepress' ), 'href' => admin_url( 'admin.php?page=utilfoge-glyph&tab=google' ) ),
+								array( 'label' => __( 'Upload .woff2 / .woff', 'utility-for-generatepress' ), 'description' => __( 'Upload your own licensed font files.', 'utility-for-generatepress' ), 'href' => admin_url( 'admin.php?page=utilfoge-glyph&tab=upload' ) ),
 							),
 						)
 					);
