@@ -403,6 +403,9 @@ class UTILFOGE_Hook_Module {
 		add_action( 'admin_footer', array( $this, 'render_type_picker_modal' ) );
 		add_action( 'add_meta_boxes', array( $this, 'register_meta_boxes' ) );
 		add_action( 'save_post_' . self::POST_TYPE, array( $this, 'save_meta_boxes' ) );
+		add_action( 'admin_post_utilfoge_inlay_row_action', array( $this, 'handle_row_action' ) );
+		add_action( 'admin_post_utilfoge_inlay_export', array( $this, 'handle_export' ) );
+		add_action( 'admin_post_utilfoge_inlay_import', array( $this, 'handle_import' ) );
 
 		// Admin list table columns & filter dropdown.
 		add_filter( 'manage_' . self::POST_TYPE . '_posts_columns', array( $this, 'register_list_columns' ) );
@@ -416,6 +419,264 @@ class UTILFOGE_Hook_Module {
 
 		// Frontend runtime (Inlay Blocks, Hooks, Layouts & Per-Page Disable Elements).
 		add_action( 'wp', array( $this, 'attach_frontend_runtime' ), 20 );
+	}
+
+	/**
+	 * Handle Inlay row actions (duplicate / toggle status / trash) from `.gp-admin-page` list view.
+	 */
+	public function handle_row_action() {
+		if ( ! current_user_can( 'edit_pages' ) ) {
+			wp_die( esc_html__( 'Unauthorized.', 'utility-for-generatepress' ) );
+		}
+		check_admin_referer( 'utilfoge_inlay_row_action' );
+
+		$pid = isset( $_POST['post_id'] ) ? absint( wp_unslash( $_POST['post_id'] ) ) : 0;
+		$op  = isset( $_POST['op'] ) ? sanitize_key( wp_unslash( $_POST['op'] ) ) : '';
+		$p   = get_post( $pid );
+
+		if ( $p && self::POST_TYPE === $p->post_type ) {
+			if ( 'trash' === $op ) {
+				wp_trash_post( $pid );
+			} elseif ( 'toggle' === $op ) {
+				wp_update_post( array( 'ID' => $pid, 'post_status' => 'publish' === $p->post_status ? 'draft' : 'publish' ) );
+			} elseif ( 'duplicate' === $op ) {
+				$new_id = wp_insert_post(
+					array(
+						'post_type'    => self::POST_TYPE,
+						'post_title'   => $p->post_title . ' (Copy)',
+						'post_content' => wp_slash( $p->post_content ),
+						'post_status'  => 'draft',
+					)
+				);
+				if ( $new_id && ! is_wp_error( $new_id ) ) {
+					foreach ( array( '_utilfoge_inlay_type', '_utilfoge_hook_name', '_utilfoge_hook_priority', '_utilfoge_display_location', '_utilfoge_display_rules', '_utilfoge_exclude_rules', '_utilfoge_user_rule', '_utilfoge_language_rule' ) as $mk ) {
+						$val = get_post_meta( $pid, $mk, true );
+						if ( '' !== $val ) {
+							update_post_meta( $new_id, $mk, $val );
+						}
+					}
+				}
+			}
+		}
+
+		wp_safe_redirect( add_query_arg( 'inlay_status', 'updated', admin_url( 'admin.php?page=utilfoge-inlay' ) ) );
+		exit;
+	}
+
+	/**
+	 * Export all Inlay items as JSON download.
+	 */
+	public function handle_export() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Unauthorized.', 'utility-for-generatepress' ) );
+		}
+		check_admin_referer( 'utilfoge_inlay_export' );
+
+		$posts = get_posts( array( 'post_type' => self::POST_TYPE, 'post_status' => array( 'publish', 'draft' ), 'posts_per_page' => -1 ) );
+		$items = array();
+		foreach ( $posts as $p ) {
+			$items[] = array(
+				'title'    => $p->post_title,
+				'slug'     => $p->post_name,
+				'status'   => $p->post_status,
+				'content'  => $p->post_content,
+				'type'     => self::get_post_type_mode( $p->ID ),
+				'hook'     => (string) get_post_meta( $p->ID, '_utilfoge_hook_name', true ),
+				'priority' => (int) ( get_post_meta( $p->ID, '_utilfoge_hook_priority', true ) ?: 10 ),
+				'location' => (string) get_post_meta( $p->ID, '_utilfoge_display_location', true ),
+			);
+		}
+		nocache_headers();
+		header( 'Content-Type: application/json; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename="utilfoge-inlay-items.json"' );
+		echo wp_json_encode( array( 'schema' => 'utilfoge-inlay/v1', 'items' => $items ), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES );
+		exit;
+	}
+
+	/**
+	 * Import Inlay items from JSON file or pasted JSON.
+	 */
+	public function handle_import() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Unauthorized.', 'utility-for-generatepress' ) );
+		}
+		check_admin_referer( 'utilfoge_inlay_import' );
+
+		$raw = '';
+		if ( ! empty( $_FILES['import_file']['tmp_name'] ) && is_uploaded_file( $_FILES['import_file']['tmp_name'] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			$raw = (string) file_get_contents( $_FILES['import_file']['tmp_name'] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		} elseif ( isset( $_POST['import_json'] ) ) {
+			$raw = (string) wp_unslash( $_POST['import_json'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		}
+		$decoded = json_decode( $raw, true );
+		$items   = ( is_array( $decoded ) && isset( $decoded['items'] ) && is_array( $decoded['items'] ) ) ? $decoded['items'] : ( is_array( $decoded ) ? $decoded : array() );
+		$mode    = isset( $_POST['conflict_mode'] ) ? sanitize_key( wp_unslash( $_POST['conflict_mode'] ) ) : 'skip';
+		$status  = 'invalid';
+
+		if ( ! empty( $items ) ) {
+			foreach ( $items as $item ) {
+				if ( ! is_array( $item ) || empty( $item['title'] ) ) {
+					continue;
+				}
+				$existing = get_page_by_path( sanitize_title( (string) ( $item['slug'] ?? $item['title'] ) ), OBJECT, self::POST_TYPE );
+				if ( $existing && 'skip' === $mode ) {
+					continue;
+				}
+				$data = array(
+					'post_type'    => self::POST_TYPE,
+					'post_title'   => sanitize_text_field( (string) $item['title'] ),
+					'post_name'    => sanitize_title( (string) ( $item['slug'] ?? $item['title'] ) ),
+					'post_content' => wp_slash( (string) ( $item['content'] ?? '' ) ),
+					'post_status'  => in_array( (string) ( $item['status'] ?? 'draft' ), array( 'publish', 'draft' ), true ) ? (string) $item['status'] : 'draft',
+				);
+				$pid = $existing ? wp_update_post( array_merge( $data, array( 'ID' => $existing->ID ) ) ) : wp_insert_post( $data );
+				if ( $pid && ! is_wp_error( $pid ) ) {
+					update_post_meta( $pid, '_utilfoge_inlay_type', self::normalize_type( (string) ( $item['type'] ?? 'block' ) ) );
+					if ( ! empty( $item['hook'] ) ) {
+						update_post_meta( $pid, '_utilfoge_hook_name', sanitize_key( (string) $item['hook'] ) );
+					}
+					update_post_meta( $pid, '_utilfoge_hook_priority', max( 1, absint( $item['priority'] ?? 10 ) ) );
+					if ( ! empty( $item['location'] ) ) {
+						update_post_meta( $pid, '_utilfoge_display_location', sanitize_key( (string) $item['location'] ) );
+					}
+				}
+			}
+			$status = 'imported';
+		}
+
+		wp_safe_redirect( add_query_arg( 'inlay_status', $status, admin_url( 'admin.php?page=utilfoge-inlay' ) ) );
+		exit;
+	}
+
+	/**
+	 * Render Foundry > Inlay `.gp-admin-page` list view (replacing default WP list table).
+	 */
+	public function render_admin_list_page() {
+		$status = isset( $_GET['inlay_status'] ) ? sanitize_key( wp_unslash( $_GET['inlay_status'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$posts  = get_posts( array( 'post_type' => self::POST_TYPE, 'post_status' => array( 'publish', 'draft' ), 'posts_per_page' => 200, 'orderby' => 'modified', 'order' => 'DESC' ) );
+		$counts = array( 'block' => 0, 'hook' => 0, 'layout' => 0 );
+		foreach ( $posts as $p ) {
+			$t = self::get_post_type_mode( $p->ID );
+			if ( isset( $counts[ $t ] ) ) {
+				++$counts[ $t ];
+			}
+		}
+		?>
+		<div class="gp-admin-page">
+			<?php
+			UTILFOGE_Admin_UI::render_page_header(
+				__( 'Inlay', 'utility-for-generatepress' ),
+				array(
+					array( 'key' => 'inlay', 'label' => __( 'Inlays', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-inlay' ) ),
+					array( 'key' => 'clause', 'label' => __( 'Clause conditions', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-clause' ) ),
+				),
+				'inlay'
+			);
+			?>
+			<main class="gp-admin-page__main">
+				<?php if ( 'imported' === $status ) : ?>
+					<div class="uf-notice-bar"><?php esc_html_e( 'Inlay elements imported', 'utility-for-generatepress' ); ?></div>
+				<?php elseif ( 'invalid' === $status ) : ?>
+					<div class="uf-notice-bar uf-notice-bar--error"><?php esc_html_e( 'Invalid JSON payload', 'utility-for-generatepress' ); ?></div>
+				<?php endif; ?>
+
+				<?php
+				UTILFOGE_Admin_UI::render_hero(
+					array(
+						'eyebrow'        => __( 'Inlay', 'utility-for-generatepress' ),
+						'headline'       => __( 'Inject blocks, hooks, and layouts anywhere', 'utility-for-generatepress' ),
+						'lede'           => __( 'Attach GenerateBlocks sections, code snippets, or GeneratePress layout overrides with display rules.', 'utility-for-generatepress' ),
+						'overflow_items' => array(
+							array( 'label' => __( 'Import from file...', 'utility-for-generatepress' ), 'attrs' => array( 'data-uf-open-modal' => 'uf-inlay-import-modal' ) ),
+							array( 'label' => __( 'Export all', 'utility-for-generatepress' ), 'href' => wp_nonce_url( admin_url( 'admin-post.php?action=utilfoge_inlay_export' ), 'utilfoge_inlay_export' ) ),
+						),
+						'primary'        => array( 'label' => __( 'Add new', 'utility-for-generatepress' ), 'href' => admin_url( 'post-new.php?post_type=' . self::POST_TYPE . '&inlay_type=block' ) ),
+						'split_items'    => array(
+							array( 'label' => __( 'Block', 'utility-for-generatepress' ), 'description' => __( 'Visual headers, footers, heroes, and reusable sections.', 'utility-for-generatepress' ), 'href' => admin_url( 'post-new.php?post_type=' . self::POST_TYPE . '&inlay_type=block' ) ),
+							array( 'label' => __( 'Hook', 'utility-for-generatepress' ), 'description' => __( 'HTML, CSS, JS, or file-based PHP hook (no eval()).', 'utility-for-generatepress' ), 'href' => admin_url( 'post-new.php?post_type=' . self::POST_TYPE . '&inlay_type=hook' ) ),
+							array( 'label' => __( 'Layout', 'utility-for-generatepress' ), 'description' => __( 'Sidebar, content width, and Disable Elements overrides.', 'utility-for-generatepress' ), 'href' => admin_url( 'post-new.php?post_type=' . self::POST_TYPE . '&inlay_type=layout' ) ),
+						),
+					)
+				);
+				?>
+
+				<div class="gp-admin-page__sections">
+					<div class="gp-surface" data-uf-filter-table>
+						<div class="gp-table__toolbar">
+							<div class="gp-filter-tabs">
+								<button type="button" class="gp-filter-tabs__tab is-active" data-uf-filter-tab="all"><?php esc_html_e( 'All', 'utility-for-generatepress' ); ?> <span class="gp-filter-tabs__count"><?php echo esc_html( (string) count( $posts ) ); ?></span></button>
+								<button type="button" class="gp-filter-tabs__tab" data-uf-filter-tab="block"><?php esc_html_e( 'Block', 'utility-for-generatepress' ); ?> <span class="gp-filter-tabs__count"><?php echo esc_html( (string) $counts['block'] ); ?></span></button>
+								<button type="button" class="gp-filter-tabs__tab" data-uf-filter-tab="hook"><?php esc_html_e( 'Hook', 'utility-for-generatepress' ); ?> <span class="gp-filter-tabs__count"><?php echo esc_html( (string) $counts['hook'] ); ?></span></button>
+								<button type="button" class="gp-filter-tabs__tab" data-uf-filter-tab="layout"><?php esc_html_e( 'Layout', 'utility-for-generatepress' ); ?> <span class="gp-filter-tabs__count"><?php echo esc_html( (string) $counts['layout'] ); ?></span></button>
+							</div>
+							<div class="gp-table-toolbar__controls">
+								<div class="gp-select gp-select--small">
+									<select class="gp-select__control" data-uf-filter-select="status" aria-label="<?php esc_attr_e( 'Filter by status', 'utility-for-generatepress' ); ?>">
+										<option value=""><?php esc_html_e( 'All statuses', 'utility-for-generatepress' ); ?></option>
+										<option value="publish"><?php esc_html_e( 'Published', 'utility-for-generatepress' ); ?></option>
+										<option value="draft"><?php esc_html_e( 'Draft', 'utility-for-generatepress' ); ?></option>
+									</select>
+									<span class="gp-select__chevron" aria-hidden="true"></span>
+								</div>
+								<input type="search" class="gp-search-field" placeholder="<?php esc_attr_e( 'Search', 'utility-for-generatepress' ); ?>" data-uf-search />
+							</div>
+						</div>
+
+						<div class="gp-table" style="--gp-table-columns: 1.6fr 100px 1.2fr 1fr 48px; --gp-table-align: left;">
+							<div class="gp-table__header">
+								<span class="gp-section-label"><?php esc_html_e( 'Name', 'utility-for-generatepress' ); ?></span>
+								<span class="gp-section-label"><?php esc_html_e( 'Type', 'utility-for-generatepress' ); ?></span>
+								<span class="gp-section-label"><?php esc_html_e( 'Hook', 'utility-for-generatepress' ); ?></span>
+								<span class="gp-section-label"><?php esc_html_e( 'Location', 'utility-for-generatepress' ); ?></span>
+								<span></span>
+							</div>
+							<?php foreach ( $posts as $idx => $p ) :
+								$type     = self::get_post_type_mode( $p->ID );
+								$hook     = (string) get_post_meta( $p->ID, '_utilfoge_hook_name', true );
+								$loc      = (string) ( get_post_meta( $p->ID, '_utilfoge_display_location', true ) ?: 'entire_site' );
+								$edit_url = admin_url( 'post.php?post=' . $p->ID . '&action=edit' );
+								?>
+								<div class="gp-table-row <?php echo 0 === $idx ? 'gp-table-row--first' : ''; ?>" data-uf-row data-uf-tabs="<?php echo esc_attr( $type ); ?>" data-uf-status="<?php echo esc_attr( $p->post_status ); ?>" data-uf-search-text="<?php echo esc_attr( strtolower( $p->post_title . ' ' . $type . ' ' . $hook . ' ' . $loc ) ); ?>">
+									<div class="gp-table-row__title">
+										<a href="<?php echo esc_url( $edit_url ); ?>"><?php echo esc_html( $p->post_title ?: __( '(untitled)', 'utility-for-generatepress' ) ); ?></a>
+										<?php if ( 'draft' === $p->post_status ) : ?>
+											<span class="gp-status-line"><span class="gp-status-dot gp-status-dot--idle"></span><?php esc_html_e( 'Draft', 'utility-for-generatepress' ); ?></span>
+										<?php endif; ?>
+									</div>
+									<div class="gp-table-row__cell"><?php echo esc_html( ucfirst( $type ) ); ?></div>
+									<div class="gp-table-row__cell uf-mono <?php echo '' === $hook ? 'is-empty' : ''; ?>"><?php echo 'layout' === $type ? '–' : esc_html( $hook ?: 'generate_before_footer' ); ?></div>
+									<div class="gp-table-row__cell"><?php echo esc_html( str_replace( '_', ' ', $loc ) ); ?></div>
+									<div class="gp-table-row__action">
+										<?php
+										UTILFOGE_Admin_UI::render_overflow_menu(
+											array(
+												array( 'label' => __( 'Edit', 'utility-for-generatepress' ), 'href' => $edit_url ),
+												array( 'label' => __( 'Duplicate', 'utility-for-generatepress' ), 'form_action' => 'utilfoge_inlay_row_action', 'nonce_action' => 'utilfoge_inlay_row_action', 'hidden_fields' => array( 'post_id' => $p->ID, 'op' => 'duplicate' ) ),
+												array( 'label' => 'publish' === $p->post_status ? __( 'Move to draft', 'utility-for-generatepress' ) : __( 'Publish', 'utility-for-generatepress' ), 'form_action' => 'utilfoge_inlay_row_action', 'nonce_action' => 'utilfoge_inlay_row_action', 'hidden_fields' => array( 'post_id' => $p->ID, 'op' => 'toggle' ) ),
+												array( 'label' => __( 'Trash', 'utility-for-generatepress' ), 'destructive' => true, 'form_action' => 'utilfoge_inlay_row_action', 'nonce_action' => 'utilfoge_inlay_row_action', 'hidden_fields' => array( 'post_id' => $p->ID, 'op' => 'trash' ) ),
+											)
+										);
+										?>
+									</div>
+								</div>
+							<?php endforeach; ?>
+							<div class="gp-table-empty" data-uf-empty <?php echo ! empty( $posts ) ? 'hidden' : ''; ?>>
+								<strong><?php esc_html_e( 'No inlay elements yet', 'utility-for-generatepress' ); ?></strong>
+								<span><?php esc_html_e( 'Create a Block, Hook, or Layout element to inject across your site.', 'utility-for-generatepress' ); ?></span>
+							</div>
+						</div>
+					</div>
+				</div>
+			</main>
+		</div>
+		<?php
+		UTILFOGE_Admin_UI::render_import_modal(
+			'uf-inlay-import-modal',
+			__( 'Import Inlay elements', 'utility-for-generatepress' ),
+			'utilfoge_inlay_import',
+			'utilfoge_inlay_import',
+			__( 'Upload or paste a JSON file exported from Inlay.', 'utility-for-generatepress' )
+		);
 	}
 
 	/**

@@ -247,6 +247,8 @@ class UTILFOGE_Lexicon_Module {
 		add_action( 'wp_head', array( $this, 'output_lexicon_css' ), 26 );
 		add_action( 'admin_post_utilfoge_save_lexicon', array( $this, 'handle_admin_save' ) );
 		add_action( 'admin_post_utilfoge_sync_lexicon', array( $this, 'handle_admin_sync' ) );
+		add_action( 'admin_post_utilfoge_lexicon_export', array( $this, 'handle_export' ) );
+		add_action( 'admin_post_utilfoge_lexicon_import', array( $this, 'handle_import' ) );
 
 		if ( ! empty( $cfg['enable_custom_attrs'] ) ) {
 			add_filter( 'register_block_type_args', array( $this, 'register_custom_attrs_schema' ), 20, 2 );
@@ -901,233 +903,566 @@ class UTILFOGE_Lexicon_Module {
 	}
 
 	/**
-	 * Render Foundry > Lexicon screen with 3 consolidated tabs:
-	 * Global Styles | Design Tokens | Editor Settings.
+	 * Export all Lexicon Global Styles & Design Tokens as JSON download.
+	 */
+	public function handle_export() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Unauthorized.', 'utility-for-generatepress' ) );
+		}
+		check_admin_referer( 'utilfoge_lexicon_export' );
+		$nuance = class_exists( 'UTILFOGE_Nuance_Module' ) ? UTILFOGE_Nuance_Module::get_config() : array();
+		$cfg    = self::get_config();
+		nocache_headers();
+		header( 'Content-Type: application/json; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename="utilfoge-lexicon-styles.json"' );
+		echo wp_json_encode(
+			array(
+				'schema'  => 'utilfoge-lexicon/v1',
+				'classes' => array_values( $cfg['classes'] ),
+				'tokens'  => array(
+					'colors'     => $nuance['colors'] ?? array(),
+					'typography' => $nuance['typography'] ?? array(),
+					'spacing'    => $nuance['spacing'] ?? array(),
+				),
+			),
+			JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES
+		);
+		exit;
+	}
+
+	/**
+	 * Import Lexicon Global Styles & Design Tokens from uploaded or pasted JSON.
+	 */
+	public function handle_import() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Unauthorized.', 'utility-for-generatepress' ) );
+		}
+		check_admin_referer( 'utilfoge_lexicon_import' );
+
+		$raw = '';
+		if ( ! empty( $_FILES['import_file']['tmp_name'] ) && is_uploaded_file( $_FILES['import_file']['tmp_name'] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			$raw = (string) file_get_contents( $_FILES['import_file']['tmp_name'] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		} elseif ( isset( $_POST['import_json'] ) ) {
+			$raw = (string) wp_unslash( $_POST['import_json'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		}
+
+		$decoded = json_decode( $raw, true );
+		$mode    = isset( $_POST['conflict_mode'] ) ? sanitize_key( wp_unslash( $_POST['conflict_mode'] ) ) : 'skip';
+		$status  = 'invalid';
+
+		if ( is_array( $decoded ) ) {
+			$cfg      = self::get_config();
+			$incoming = isset( $decoded['classes'] ) && is_array( $decoded['classes'] ) ? $decoded['classes'] : array();
+			foreach ( $incoming as $entry ) {
+				$clean = self::normalize_entry( $entry );
+				if ( ! $clean ) {
+					continue;
+				}
+				if ( isset( $cfg['classes'][ $clean['name'] ] ) && 'skip' === $mode ) {
+					continue;
+				}
+				$cfg['classes'][ $clean['name'] ] = $clean;
+			}
+			self::save_config( $cfg );
+
+			if ( isset( $decoded['tokens'] ) && is_array( $decoded['tokens'] ) && class_exists( 'UTILFOGE_Nuance_Module' ) ) {
+				$nuance = UTILFOGE_Nuance_Module::get_config();
+				foreach ( array( 'colors', 'typography', 'spacing' ) as $grp ) {
+					if ( ! empty( $decoded['tokens'][ $grp ] ) && is_array( $decoded['tokens'][ $grp ] ) ) {
+						$nuance[ $grp ] = 'overwrite' === $mode
+							? array_merge( $nuance[ $grp ] ?? array(), $decoded['tokens'][ $grp ] )
+							: array_merge( $decoded['tokens'][ $grp ], $nuance[ $grp ] ?? array() );
+					}
+				}
+				UTILFOGE_Nuance_Module::save_config( $nuance );
+			}
+			$status = 'imported';
+		}
+
+		wp_safe_redirect( add_query_arg( 'lexicon_status', $status, admin_url( 'admin.php?page=utilfoge-lexicon' ) ) );
+		exit;
+	}
+
+	/**
+	 * Render Foundry > Lexicon `.gp-admin-page` screen with read-first Global Styles list,
+	 * grouped Design Tokens swatches, Categories summary, and GB-style Switch Settings.
 	 */
 	public function render_admin_page() {
-		$cfg    = self::get_config();
-		$nuance = class_exists( 'UTILFOGE_Nuance_Module' ) ? UTILFOGE_Nuance_Module::get_config() : array();
-		$tab    = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'styles'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$status = isset( $_GET['lexicon_status'] ) ? sanitize_key( wp_unslash( $_GET['lexicon_status'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$count  = isset( $_GET['synced_count'] ) ? absint( wp_unslash( $_GET['synced_count'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		?>
-		<div class="utilfoge-dashboard-header">
-			<div class="utilfoge-dashboard-header__title">
-				<h1>
-					<?php echo UTILFOGE_Core::get_brand_icon_svg(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static trusted SVG. ?>
-					<?php esc_html_e( 'Lexicon', 'utility-for-generatepress' ); ?>
-				</h1>
-			</div>
-			<div class="utilfoge-dashboard-header__nav">
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-lexicon&tab=styles' ) ); ?>" class="<?php echo 'styles' === $tab ? 'utilfoge-active' : ''; ?>"><?php esc_html_e( 'Global Styles', 'utility-for-generatepress' ); ?></a>
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-lexicon&tab=tokens' ) ); ?>" class="<?php echo 'tokens' === $tab ? 'utilfoge-active' : ''; ?>"><?php esc_html_e( 'Design Tokens', 'utility-for-generatepress' ); ?></a>
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-lexicon&tab=settings' ) ); ?>" class="<?php echo 'settings' === $tab ? 'utilfoge-active' : ''; ?>"><?php esc_html_e( 'Editor Settings', 'utility-for-generatepress' ); ?></a>
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-foundry' ) ); ?>"><?php esc_html_e( '← Foundry', 'utility-for-generatepress' ); ?></a>
-			</div>
-		</div>
+		$cfg     = self::get_config();
+		$nuance  = class_exists( 'UTILFOGE_Nuance_Module' ) ? UTILFOGE_Nuance_Module::get_config() : array();
+		$classes = self::get_autocomplete_classes();
+		$tab     = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'styles'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$status  = isset( $_GET['lexicon_status'] ) ? sanitize_key( wp_unslash( $_GET['lexicon_status'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$count   = isset( $_GET['synced_count'] ) ? absint( wp_unslash( $_GET['synced_count'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
-		<div class="wrap" style="margin-top:0;">
-			<div class="utilfoge-dashboard-content">
+		$categories  = array();
+		$src_counts  = array( 'lexicon' => 0, 'nuance' => 0, 'gb_pro' => 0 );
+		foreach ( $classes as $entry ) {
+			$cat = $entry['category'] ?: 'General';
+			$categories[ $cat ] = ( $categories[ $cat ] ?? 0 ) + 1;
+			$src = $entry['source'] ?: 'lexicon';
+			if ( isset( $src_counts[ $src ] ) ) {
+				++$src_counts[ $src ];
+			}
+		}
+		ksort( $categories );
+		$rest_nonce = wp_create_nonce( 'wp_rest' );
+		?>
+		<div class="gp-admin-page">
+			<?php
+			UTILFOGE_Admin_UI::render_page_header(
+				__( 'Lexicon', 'utility-for-generatepress' ),
+				array(
+					array( 'key' => 'styles', 'label' => __( 'Global styles', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-lexicon&tab=styles' ) ),
+					array( 'key' => 'tokens', 'label' => __( 'Design tokens', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-lexicon&tab=tokens' ) ),
+					array( 'key' => 'categories', 'label' => __( 'Categories', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-lexicon&tab=categories' ) ),
+					array( 'key' => 'settings', 'label' => __( 'Settings', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-lexicon&tab=settings' ) ),
+				),
+				$tab
+			);
+			?>
+			<main class="gp-admin-page__main">
 				<?php if ( 'saved' === $status ) : ?>
-					<div class="utilfoge-notice-success"><p><?php esc_html_e( 'Lexicon configuration saved and compiled.', 'utility-for-generatepress' ); ?></p></div>
+					<div class="uf-notice-bar"><?php esc_html_e( 'Lexicon settings saved', 'utility-for-generatepress' ); ?></div>
+				<?php elseif ( 'imported' === $status ) : ?>
+					<div class="uf-notice-bar"><?php esc_html_e( 'Styles and tokens imported', 'utility-for-generatepress' ); ?></div>
+				<?php elseif ( 'invalid' === $status ) : ?>
+					<div class="uf-notice-bar uf-notice-bar--error"><?php esc_html_e( 'Invalid JSON payload', 'utility-for-generatepress' ); ?></div>
 				<?php elseif ( 'synced' === $status ) : ?>
-					<div class="utilfoge-notice-success">
-						<p>
-							<?php
-							printf(
-								/* translators: %d: number of synced classes */
-								esc_html__( 'Synced %d class definitions into Lexicon.', 'utility-for-generatepress' ),
-								(int) $count
-							);
-							?>
-						</p>
+					<div class="uf-notice-bar">
+						<?php
+						printf(
+							/* translators: %d: number of synced classes */
+							esc_html__( 'Synced %d class definitions', 'utility-for-generatepress' ),
+							(int) $count
+						);
+						?>
 					</div>
 				<?php endif; ?>
 
 				<?php if ( 'tokens' === $tab ) : ?>
-					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="utilfoge-card">
-						<input type="hidden" name="action" value="utilfoge_save_lexicon" />
-						<input type="hidden" name="return_tab" value="tokens" />
-						<?php wp_nonce_field( 'utilfoge_save_lexicon' ); ?>
-						<div class="utilfoge-card__header">
-							<div>
-								<h2><?php esc_html_e( 'Design Tokens (:root)', 'utility-for-generatepress' ); ?></h2>
-								<p><?php esc_html_e( 'Single source of truth for CSS variables. Shared automatically with Nuance, Block Editor canvas, and Relay /probe.', 'utility-for-generatepress' ); ?></p>
+					<?php
+					UTILFOGE_Admin_UI::render_hero(
+						array(
+							'eyebrow'        => __( 'Design tokens', 'utility-for-generatepress' ),
+							'headline'       => __( 'One source for colors, type scale, and spacing', 'utility-for-generatepress' ),
+							'lede'           => __( 'Tokens output as :root CSS variables across the frontend, Block Editor canvas, and Relay drift checks.', 'utility-for-generatepress' ),
+							'overflow_items' => array(
+								array( 'label' => __( 'Import from file...', 'utility-for-generatepress' ), 'attrs' => array( 'data-uf-open-modal' => 'uf-lexicon-import-modal' ) ),
+								array( 'label' => __( 'Export all', 'utility-for-generatepress' ), 'href' => wp_nonce_url( admin_url( 'admin-post.php?action=utilfoge_lexicon_export' ), 'utilfoge_lexicon_export' ) ),
+							),
+							'primary'        => array( 'label' => __( 'Edit tokens', 'utility-for-generatepress' ), 'attrs' => array( 'data-uf-open-modal' => 'uf-lexicon-tokens-modal' ) ),
+						)
+					);
+					?>
+					<div class="gp-admin-page__sections">
+						<div class="gp-surface gp-surface--padded">
+							<div class="gp-section-header">
+								<span class="gp-section-label"><?php esc_html_e( 'Colors', 'utility-for-generatepress' ); ?></span>
+								<span class="gp-section-header__meta uf-mono"><?php echo esc_html( (string) count( (array) ( $nuance['colors'] ?? array() ) ) ); ?></span>
+							</div>
+							<div class="uf-swatch-grid" style="padding-top:8px;">
+								<?php foreach ( (array) ( $nuance['colors'] ?? array() ) as $tok => $val ) : ?>
+									<button type="button" class="uf-swatch-card" data-uf-open-modal="uf-lexicon-tokens-modal">
+										<span class="uf-swatch-dot" style="background:<?php echo esc_attr( $val ); ?>;"></span>
+										<span style="min-width:0;">
+											<span class="uf-mono" style="display:block;font-size:13px;color:var(--gp-text-heading);overflow:hidden;text-overflow:ellipsis;"><?php echo esc_html( $tok ); ?></span>
+											<span class="uf-mono" style="display:block;font-size:12px;color:var(--gp-text-muted);"><?php echo esc_html( $val ); ?></span>
+										</span>
+									</button>
+								<?php endforeach; ?>
 							</div>
 						</div>
-						<div class="utilfoge-card__body">
-							<h3 style="margin-top:0;"><?php esc_html_e( 'Colors', 'utility-for-generatepress' ); ?></h3>
-							<table class="widefat striped" id="uf-colors-table" style="margin-bottom:12px;">
-								<thead><tr><th><?php esc_html_e( 'Token', 'utility-for-generatepress' ); ?></th><th><?php esc_html_e( 'Value', 'utility-for-generatepress' ); ?></th><th style="width:70px;"><?php esc_html_e( 'Color', 'utility-for-generatepress' ); ?></th><th style="width:80px;"></th></tr></thead>
-								<tbody>
-									<?php foreach ( (array) ( $nuance['colors'] ?? array() ) as $var => $val ) : ?>
-										<tr>
-											<td><input type="text" name="color_keys[]" value="<?php echo esc_attr( $var ); ?>" class="regular-text" style="font-family:monospace;" /></td>
-											<td><input type="text" name="color_vals[]" value="<?php echo esc_attr( $val ); ?>" class="regular-text uf-color-text" style="font-family:monospace;" /></td>
-											<td><input type="color" value="<?php echo esc_attr( preg_match( '/^#[0-9a-fA-F]{6}$/', $val ) ? $val : '#2563eb' ); ?>" oninput="this.closest('tr').querySelector('.uf-color-text').value=this.value;" /></td>
-											<td><button type="button" class="components-button is-secondary" onclick="this.closest('tr').remove();"><?php esc_html_e( 'Remove', 'utility-for-generatepress' ); ?></button></td>
-										</tr>
-									<?php endforeach; ?>
-								</tbody>
-							</table>
-							<p><button type="button" class="components-button is-secondary" onclick="ufAddTokenRow('uf-colors-table','color_keys[]','color_vals[]','--brand-new','#2563eb',true)"><?php esc_html_e( '+ Add Color Token', 'utility-for-generatepress' ); ?></button></p>
 
-							<h3 style="margin-top:24px;"><?php esc_html_e( 'Typography (Fluid clamp() & Font Families)', 'utility-for-generatepress' ); ?></h3>
-							<table class="widefat striped" id="uf-typo-table" style="margin-bottom:12px;">
-								<thead><tr><th style="width:24%;"><?php esc_html_e( 'Token', 'utility-for-generatepress' ); ?></th><th style="width:66%;"><?php esc_html_e( 'Value', 'utility-for-generatepress' ); ?></th><th style="width:10%;"></th></tr></thead>
-								<tbody>
-									<?php foreach ( (array) ( $nuance['typography'] ?? array() ) as $var => $val ) : ?>
-										<tr>
-											<td><input type="text" name="typo_keys[]" value="<?php echo esc_attr( $var ); ?>" style="width:100%;font-family:monospace;" /></td>
-											<td><input type="text" name="typo_vals[]" value="<?php echo esc_attr( $val ); ?>" style="width:100%;font-family:monospace;" /></td>
-											<td><button type="button" class="components-button is-secondary" onclick="this.closest('tr').remove();"><?php esc_html_e( 'Remove', 'utility-for-generatepress' ); ?></button></td>
-										</tr>
-									<?php endforeach; ?>
-								</tbody>
-							</table>
-							<p><button type="button" class="components-button is-secondary" onclick="ufAddTokenRow('uf-typo-table','typo_keys[]','typo_vals[]','--fs-h4','clamp(1.125rem, 1rem + 0.5vw, 1.375rem)',false)"><?php esc_html_e( '+ Add Typography Token', 'utility-for-generatepress' ); ?></button></p>
-
-							<h3 style="margin-top:24px;"><?php esc_html_e( 'Spacing & Radius', 'utility-for-generatepress' ); ?></h3>
-							<table class="widefat striped" id="uf-spacing-table" style="margin-bottom:12px;">
-								<thead><tr><th style="width:24%;"><?php esc_html_e( 'Token', 'utility-for-generatepress' ); ?></th><th style="width:66%;"><?php esc_html_e( 'Value', 'utility-for-generatepress' ); ?></th><th style="width:10%;"></th></tr></thead>
-								<tbody>
-									<?php foreach ( (array) ( $nuance['spacing'] ?? array() ) as $var => $val ) : ?>
-										<tr>
-											<td><input type="text" name="spacing_keys[]" value="<?php echo esc_attr( $var ); ?>" style="width:100%;font-family:monospace;" /></td>
-											<td><input type="text" name="spacing_vals[]" value="<?php echo esc_attr( $val ); ?>" style="width:100%;font-family:monospace;" /></td>
-											<td><button type="button" class="components-button is-secondary" onclick="this.closest('tr').remove();"><?php esc_html_e( 'Remove', 'utility-for-generatepress' ); ?></button></td>
-										</tr>
-									<?php endforeach; ?>
-								</tbody>
-							</table>
-							<p><button type="button" class="components-button is-secondary" onclick="ufAddTokenRow('uf-spacing-table','spacing_keys[]','spacing_vals[]','--radius-lg','16px',false)"><?php esc_html_e( '+ Add Spacing Token', 'utility-for-generatepress' ); ?></button></p>
-
-							<div class="utilfoge-form-footer">
-								<button type="submit" class="components-button is-primary"><?php esc_html_e( 'Save Design Tokens', 'utility-for-generatepress' ); ?></button>
+						<div class="gp-surface">
+							<div class="gp-table" style="--gp-table-columns: 240px 1fr; --gp-table-align: left;">
+								<div class="gp-table__header">
+									<span class="gp-section-label"><?php esc_html_e( 'Typography token', 'utility-for-generatepress' ); ?></span>
+									<span class="gp-section-label"><?php esc_html_e( 'Value', 'utility-for-generatepress' ); ?></span>
+								</div>
+								<?php $ti = 0; foreach ( (array) ( $nuance['typography'] ?? array() ) as $tok => $val ) : ?>
+									<div class="gp-table-row <?php echo 0 === $ti++ ? 'gp-table-row--first' : ''; ?>">
+										<div class="gp-table-row__title uf-mono" style="font-size:13px;"><?php echo esc_html( $tok ); ?></div>
+										<div class="gp-table-row__cell uf-mono"><?php echo esc_html( $val ); ?></div>
+									</div>
+								<?php endforeach; ?>
 							</div>
 						</div>
-					</form>
 
-				<?php elseif ( 'settings' === $tab ) : ?>
-					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="utilfoge-card">
-						<input type="hidden" name="action" value="utilfoge_save_lexicon" />
-						<input type="hidden" name="return_tab" value="settings" />
-						<?php wp_nonce_field( 'utilfoge_save_lexicon' ); ?>
-						<div class="utilfoge-card__header">
-							<div>
-								<h2><?php esc_html_e( 'Block Editor Integration', 'utility-for-generatepress' ); ?></h2>
-								<p><?php esc_html_e( 'Configure how Lexicon integrates with GenerateBlocks inside the Block Editor.', 'utility-for-generatepress' ); ?></p>
+						<div class="gp-surface">
+							<div class="gp-table" style="--gp-table-columns: 240px 1fr; --gp-table-align: left;">
+								<div class="gp-table__header">
+									<span class="gp-section-label"><?php esc_html_e( 'Spacing & radius token', 'utility-for-generatepress' ); ?></span>
+									<span class="gp-section-label"><?php esc_html_e( 'Value', 'utility-for-generatepress' ); ?></span>
+								</div>
+								<?php $si = 0; foreach ( (array) ( $nuance['spacing'] ?? array() ) as $tok => $val ) : ?>
+									<div class="gp-table-row <?php echo 0 === $si++ ? 'gp-table-row--first' : ''; ?>">
+										<div class="gp-table-row__title uf-mono" style="font-size:13px;"><?php echo esc_html( $tok ); ?></div>
+										<div class="gp-table-row__cell uf-mono"><?php echo esc_html( $val ); ?></div>
+									</div>
+								<?php endforeach; ?>
 							</div>
 						</div>
-						<div class="utilfoge-card__body">
-							<div style="display:grid;gap:12px;">
-								<label><input type="checkbox" name="enable_custom_attrs" value="1" <?php checked( ! empty( $cfg['enable_custom_attrs'] ) ); ?> /> <strong><?php esc_html_e( 'Custom Attributes', 'utility-for-generatepress' ); ?>:</strong> <?php esc_html_e( 'Add safe data-*, aria-*, role, rel, and target attributes on GenerateBlocks blocks.', 'utility-for-generatepress' ); ?></label>
-								<label><input type="checkbox" name="enable_class_autocomplete" value="1" <?php checked( ! empty( $cfg['enable_class_autocomplete'] ) ); ?> /> <strong><?php esc_html_e( 'Additional CSS Class(es) Pill Picker', 'utility-for-generatepress' ); ?>:</strong> <?php esc_html_e( 'Replace the plain text class field in Advanced with a unified Pill + Autocomplete picker.', 'utility-for-generatepress' ); ?></label>
-								<label><input type="checkbox" name="enable_css_mode_sync" value="1" <?php checked( ! empty( $cfg['enable_css_mode_sync'] ) ); ?> /> <strong><?php esc_html_e( 'Auto-Sync Global Styles on Save', 'utility-for-generatepress' ); ?>:</strong> <?php esc_html_e( 'Automatically refresh Lexicon whenever a GenerateBlocks Global Style is saved.', 'utility-for-generatepress' ); ?></label>
-							</div>
-							<div class="utilfoge-form-footer">
-								<button type="submit" class="components-button is-primary"><?php esc_html_e( 'Save Editor Settings', 'utility-for-generatepress' ); ?></button>
-							</div>
-						</div>
-					</form>
+					</div>
 
-				<?php else : ?>
-					<div class="utilfoge-card">
-						<div class="utilfoge-card__header">
-							<div>
-								<h2><?php esc_html_e( 'Global Styles Sync', 'utility-for-generatepress' ); ?></h2>
-								<p>
-									<?php esc_html_e( 'Canonical schema aligned 1:1 with GenerateBlocks Pro (selector, name, label, category, source, data, css, targets, description).', 'utility-for-generatepress' ); ?>
-									<?php if ( ! empty( $cfg['last_synced_at'] ) ) : ?>
-										<br/><code><?php echo esc_html( 'Last sync: ' . $cfg['last_synced_at'] ); ?></code>
-									<?php endif; ?>
-								</p>
+					<!-- Token Editor Modal -->
+					<div id="uf-lexicon-tokens-modal" class="uf-dialog-backdrop" data-uf-modal hidden>
+						<div class="gp-dialog uf-dialog uf-dialog--wide" role="dialog" aria-modal="true">
+							<div class="uf-dialog__header">
+								<h3 class="gp-dialog__title" style="margin:0;"><?php esc_html_e( 'Edit design tokens', 'utility-for-generatepress' ); ?></h3>
+								<button type="button" class="gp-icon-button gp-icon-button--medium" data-uf-modal-close aria-label="<?php esc_attr_e( 'Close', 'utility-for-generatepress' ); ?>"><?php echo UTILFOGE_Admin_UI::icon( 'close' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
 							</div>
 							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-								<input type="hidden" name="action" value="utilfoge_sync_lexicon" />
-								<?php wp_nonce_field( 'utilfoge_sync_lexicon' ); ?>
-								<button type="submit" class="components-button is-primary"><?php esc_html_e( 'Sync Now', 'utility-for-generatepress' ); ?></button>
+								<input type="hidden" name="action" value="utilfoge_save_lexicon" />
+								<input type="hidden" name="return_tab" value="tokens" />
+								<?php wp_nonce_field( 'utilfoge_save_lexicon' ); ?>
+								<div class="uf-dialog__stack">
+									<div>
+										<div class="uf-field-label" style="margin-bottom:8px;"><?php esc_html_e( 'Colors', 'utility-for-generatepress' ); ?></div>
+										<?php foreach ( (array) ( $nuance['colors'] ?? array() ) as $var => $val ) : ?>
+											<div style="display:grid;grid-template-columns:1fr 1fr 44px;gap:8px;margin-bottom:8px;align-items:center;">
+												<input type="text" name="color_keys[]" value="<?php echo esc_attr( $var ); ?>" class="gp-text-input gp-text-input--small uf-mono" />
+												<input type="text" name="color_vals[]" value="<?php echo esc_attr( $val ); ?>" class="gp-text-input gp-text-input--small uf-mono uf-tok-cval" />
+												<input type="color" value="<?php echo esc_attr( preg_match( '/^#[0-9a-fA-F]{6}$/', $val ) ? $val : '#2563eb' ); ?>" oninput="this.previousElementSibling.value=this.value;" style="width:40px;height:32px;border:1px solid var(--gp-outline);border-radius:8px;padding:2px;" />
+											</div>
+										<?php endforeach; ?>
+									</div>
+									<div>
+										<div class="uf-field-label" style="margin-bottom:8px;"><?php esc_html_e( 'Typography', 'utility-for-generatepress' ); ?></div>
+										<?php foreach ( (array) ( $nuance['typography'] ?? array() ) as $var => $val ) : ?>
+											<div style="display:grid;grid-template-columns:220px 1fr;gap:8px;margin-bottom:8px;">
+												<input type="text" name="typo_keys[]" value="<?php echo esc_attr( $var ); ?>" class="gp-text-input gp-text-input--small uf-mono" />
+												<input type="text" name="typo_vals[]" value="<?php echo esc_attr( $val ); ?>" class="gp-text-input gp-text-input--small uf-mono" />
+											</div>
+										<?php endforeach; ?>
+									</div>
+									<div>
+										<div class="uf-field-label" style="margin-bottom:8px;"><?php esc_html_e( 'Spacing & radius', 'utility-for-generatepress' ); ?></div>
+										<?php foreach ( (array) ( $nuance['spacing'] ?? array() ) as $var => $val ) : ?>
+											<div style="display:grid;grid-template-columns:220px 1fr;gap:8px;margin-bottom:8px;">
+												<input type="text" name="spacing_keys[]" value="<?php echo esc_attr( $var ); ?>" class="gp-text-input gp-text-input--small uf-mono" />
+												<input type="text" name="spacing_vals[]" value="<?php echo esc_attr( $val ); ?>" class="gp-text-input gp-text-input--small uf-mono" />
+											</div>
+										<?php endforeach; ?>
+									</div>
+								</div>
+								<div class="gp-dialog__actions">
+									<button type="button" class="gp-button gp-button--medium gp-button--quiet" data-uf-modal-close><?php esc_html_e( 'Cancel', 'utility-for-generatepress' ); ?></button>
+									<button type="submit" class="gp-button gp-button--medium gp-button--primary"><?php esc_html_e( 'Save tokens', 'utility-for-generatepress' ); ?></button>
+								</div>
 							</form>
 						</div>
 					</div>
 
-					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="utilfoge-card">
-						<input type="hidden" name="action" value="utilfoge_save_lexicon" />
-						<input type="hidden" name="return_tab" value="styles" />
-						<?php wp_nonce_field( 'utilfoge_save_lexicon' ); ?>
-						<div class="utilfoge-card__header">
-							<div>
-								<h2><?php esc_html_e( 'Canonical Global Style Registry', 'utility-for-generatepress' ); ?></h2>
-								<p><?php esc_html_e( 'All styles below render inside both the frontend and Block Editor canvas iframe.', 'utility-for-generatepress' ); ?></p>
+				<?php elseif ( 'categories' === $tab ) : ?>
+					<?php
+					UTILFOGE_Admin_UI::render_hero(
+						array(
+							'eyebrow'  => __( 'Lexicon', 'utility-for-generatepress' ),
+							'headline' => __( 'Style categories at a glance', 'utility-for-generatepress' ),
+							'lede'     => __( 'Categories are derived automatically from your global styles and synced GenerateBlocks classes.', 'utility-for-generatepress' ),
+						)
+					);
+					?>
+					<div class="gp-admin-page__sections">
+						<div class="gp-surface">
+							<div class="gp-table" style="--gp-table-columns: 1fr 120px; --gp-table-align: left;">
+								<div class="gp-table__header">
+									<span class="gp-section-label"><?php esc_html_e( 'Category', 'utility-for-generatepress' ); ?></span>
+									<span class="gp-section-label"><?php esc_html_e( 'Styles', 'utility-for-generatepress' ); ?></span>
+								</div>
+								<?php if ( empty( $categories ) ) : ?>
+									<div class="gp-table-empty"><?php esc_html_e( 'No categories yet', 'utility-for-generatepress' ); ?></div>
+								<?php else : ?>
+									<?php $ci = 0; foreach ( $categories as $cat_name => $cat_count ) : ?>
+										<div class="gp-table-row <?php echo 0 === $ci++ ? 'gp-table-row--first' : ''; ?>">
+											<div class="gp-table-row__title"><?php echo esc_html( $cat_name ); ?></div>
+											<div class="gp-table-row__cell uf-mono"><?php echo esc_html( (string) $cat_count ); ?></div>
+										</div>
+									<?php endforeach; ?>
+								<?php endif; ?>
 							</div>
 						</div>
-						<div class="utilfoge-card__body">
-							<div class="utilfoge-table-wrap">
-								<table class="widefat striped" id="uf-lexicon-table" style="table-layout:fixed;">
-									<thead>
-										<tr>
-											<th style="width:16%;"><?php esc_html_e( 'Selector', 'utility-for-generatepress' ); ?></th>
-											<th style="width:12%;"><?php esc_html_e( 'Label', 'utility-for-generatepress' ); ?></th>
-											<th style="width:10%;"><?php esc_html_e( 'Category', 'utility-for-generatepress' ); ?></th>
-											<th style="width:72px;"><?php esc_html_e( 'Source', 'utility-for-generatepress' ); ?></th>
-											<th style="width:34%;"><?php esc_html_e( 'CSS Declarations', 'utility-for-generatepress' ); ?></th>
-											<th style="width:14%;"><?php esc_html_e( 'Description', 'utility-for-generatepress' ); ?></th>
-											<th style="width:76px;"></th>
-										</tr>
-									</thead>
-									<tbody>
-										<?php foreach ( $cfg['classes'] as $entry ) : ?>
-											<tr>
-												<td><input type="text" name="cls_selector[]" value="<?php echo esc_attr( $entry['selector'] ); ?>" style="width:100%;font-family:monospace;font-size:12px;" /></td>
-												<td><input type="text" name="cls_label[]" value="<?php echo esc_attr( $entry['label'] ); ?>" style="width:100%;font-size:12px;" /></td>
-												<td><input type="text" name="cls_category[]" value="<?php echo esc_attr( $entry['category'] ); ?>" style="width:100%;font-size:12px;" /></td>
-												<td><input type="hidden" name="cls_source[]" value="<?php echo esc_attr( $entry['source'] ); ?>" /><span class="utilfoge-pill utilfoge-pill--muted"><?php echo esc_html( $entry['source'] ); ?></span></td>
-												<td><textarea name="cls_css[]" rows="2" style="width:100%;font-family:monospace;font-size:12px;line-height:1.4;resize:vertical;"><?php echo esc_textarea( $entry['css'] ); ?></textarea></td>
-												<td><input type="text" name="cls_desc[]" value="<?php echo esc_attr( $entry['description'] ); ?>" style="width:100%;font-size:12px;" /></td>
-												<td><button type="button" class="components-button is-secondary" onclick="this.closest('tr').remove();"><?php esc_html_e( 'Remove', 'utility-for-generatepress' ); ?></button></td>
-											</tr>
-										<?php endforeach; ?>
-									</tbody>
-								</table>
-							</div>
-							<p style="margin-top:12px;">
-								<button type="button" class="components-button is-secondary" onclick="ufAddLexiconRow();"><?php esc_html_e( '+ Add Style / Class', 'utility-for-generatepress' ); ?></button>
-							</p>
-							<div class="utilfoge-form-footer">
-								<button type="submit" class="components-button is-primary"><?php esc_html_e( 'Save Global Styles', 'utility-for-generatepress' ); ?></button>
-							</div>
+					</div>
+
+				<?php elseif ( 'settings' === $tab ) : ?>
+					<?php
+					UTILFOGE_Admin_UI::render_hero(
+						array(
+							'eyebrow'  => __( 'Lexicon', 'utility-for-generatepress' ),
+							'headline' => __( 'Block editor integration settings', 'utility-for-generatepress' ),
+							'lede'     => __( 'Control how Lexicon augments GenerateBlocks inside the editor.', 'utility-for-generatepress' ),
+						)
+					);
+					?>
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="gp-admin-page__sections">
+						<input type="hidden" name="action" value="utilfoge_save_lexicon" />
+						<input type="hidden" name="return_tab" value="settings" />
+						<?php wp_nonce_field( 'utilfoge_save_lexicon' ); ?>
+						<div class="gp-surface">
+							<?php
+							$switches = array(
+								array( 'id' => 'uf_sw_attrs', 'name' => 'enable_custom_attrs', 'checked' => ! empty( $cfg['enable_custom_attrs'] ), 'title' => __( 'Custom attributes', 'utility-for-generatepress' ), 'desc' => __( 'Add safe data-*, aria-*, role, rel, and target attributes on GenerateBlocks blocks.', 'utility-for-generatepress' ) ),
+								array( 'id' => 'uf_sw_picker', 'name' => 'enable_class_autocomplete', 'checked' => ! empty( $cfg['enable_class_autocomplete'] ), 'title' => __( 'Class pill picker', 'utility-for-generatepress' ), 'desc' => __( 'Replace the plain Additional CSS Class(es) field in Advanced with a pill autocomplete picker.', 'utility-for-generatepress' ) ),
+								array( 'id' => 'uf_sw_sync', 'name' => 'enable_css_mode_sync', 'checked' => ! empty( $cfg['enable_css_mode_sync'] ), 'title' => __( 'Auto-sync global styles on save', 'utility-for-generatepress' ), 'desc' => __( 'Refresh Lexicon whenever a GenerateBlocks global style post is saved.', 'utility-for-generatepress' ) ),
+							);
+							foreach ( $switches as $idx => $sw ) :
+								?>
+								<div class="gp-list-row <?php echo 0 === $idx ? 'gp-list-row--first' : ''; ?>">
+									<div class="gp-list-row__content">
+										<div class="gp-list-row__title"><?php echo esc_html( $sw['title'] ); ?></div>
+										<div class="gp-list-row__description"><?php echo esc_html( $sw['desc'] ); ?></div>
+									</div>
+									<div class="gp-list-row__meta">
+										<input type="checkbox" id="<?php echo esc_attr( $sw['id'] ); ?>" name="<?php echo esc_attr( $sw['name'] ); ?>" value="1" <?php checked( $sw['checked'] ); ?> hidden />
+										<button type="button" class="gp-switch <?php echo $sw['checked'] ? 'is-checked' : ''; ?>" role="switch" aria-checked="<?php echo $sw['checked'] ? 'true' : 'false'; ?>" data-uf-switch="<?php echo esc_attr( $sw['id'] ); ?>">
+											<span class="gp-switch__knob"></span>
+										</button>
+									</div>
+								</div>
+							<?php endforeach; ?>
+						</div>
+						<div>
+							<button type="submit" class="gp-button gp-button--medium gp-button--primary"><?php esc_html_e( 'Save settings', 'utility-for-generatepress' ); ?></button>
 						</div>
 					</form>
+
+				<?php else : ?>
+					<?php
+					UTILFOGE_Admin_UI::render_hero(
+						array(
+							'eyebrow'        => __( 'Lexicon', 'utility-for-generatepress' ),
+							'headline'       => __( 'Design once, reuse across every block', 'utility-for-generatepress' ),
+							'lede'           => __( 'Manage canonical CSS classes aligned with GenerateBlocks Pro and rendered inside the Block Editor canvas.', 'utility-for-generatepress' ),
+							'overflow_items' => array(
+								array( 'label' => __( 'Import from file...', 'utility-for-generatepress' ), 'attrs' => array( 'data-uf-open-modal' => 'uf-lexicon-import-modal' ) ),
+								array( 'label' => __( 'Export all', 'utility-for-generatepress' ), 'href' => wp_nonce_url( admin_url( 'admin-post.php?action=utilfoge_lexicon_export' ), 'utilfoge_lexicon_export' ) ),
+								array( 'label' => __( 'Sync from GB / Nuance', 'utility-for-generatepress' ), 'form_action' => 'utilfoge_sync_lexicon', 'nonce_action' => 'utilfoge_sync_lexicon' ),
+							),
+							'primary'        => array( 'label' => __( 'Add new', 'utility-for-generatepress' ), 'attrs' => array( 'data-uf-style-edit' => 'new', 'data-preset-selector' => '' ) ),
+							'split_items'    => array(
+								array( 'label' => __( 'Class style', 'utility-for-generatepress' ), 'description' => __( 'Reusable CSS class selector such as .btn-primary.', 'utility-for-generatepress' ), 'attrs' => array( 'data-uf-style-edit' => 'new', 'data-preset-selector' => '.' ) ),
+								array( 'label' => __( 'Base element style', 'utility-for-generatepress' ), 'description' => __( 'Target body, p, a, or headings (h1 to h6).', 'utility-for-generatepress' ), 'attrs' => array( 'data-uf-style-edit' => 'new', 'data-preset-selector' => 'h2' ) ),
+							),
+						)
+					);
+					?>
+					<div class="gp-admin-page__sections">
+						<div class="gp-surface" data-uf-filter-table>
+							<div class="gp-table__toolbar">
+								<div class="gp-filter-tabs">
+									<button type="button" class="gp-filter-tabs__tab is-active" data-uf-filter-tab="all"><?php esc_html_e( 'All', 'utility-for-generatepress' ); ?> <span class="gp-filter-tabs__count"><?php echo esc_html( (string) count( $classes ) ); ?></span></button>
+									<button type="button" class="gp-filter-tabs__tab" data-uf-filter-tab="lexicon"><?php esc_html_e( 'Lexicon', 'utility-for-generatepress' ); ?> <span class="gp-filter-tabs__count"><?php echo esc_html( (string) $src_counts['lexicon'] ); ?></span></button>
+									<button type="button" class="gp-filter-tabs__tab" data-uf-filter-tab="nuance"><?php esc_html_e( 'Nuance', 'utility-for-generatepress' ); ?> <span class="gp-filter-tabs__count"><?php echo esc_html( (string) $src_counts['nuance'] ); ?></span></button>
+									<?php if ( $src_counts['gb_pro'] > 0 ) : ?>
+										<button type="button" class="gp-filter-tabs__tab" data-uf-filter-tab="gb_pro"><?php esc_html_e( 'GB Pro', 'utility-for-generatepress' ); ?> <span class="gp-filter-tabs__count"><?php echo esc_html( (string) $src_counts['gb_pro'] ); ?></span></button>
+									<?php endif; ?>
+								</div>
+								<div class="gp-table-toolbar__controls">
+									<?php if ( ! empty( $categories ) ) : ?>
+										<div class="gp-select gp-select--small">
+											<select class="gp-select__control" data-uf-filter-select="category" aria-label="<?php esc_attr_e( 'Filter by category', 'utility-for-generatepress' ); ?>">
+												<option value=""><?php esc_html_e( 'All categories', 'utility-for-generatepress' ); ?></option>
+												<?php foreach ( array_keys( $categories ) as $cat_name ) : ?>
+													<option value="<?php echo esc_attr( sanitize_title( $cat_name ) ); ?>"><?php echo esc_html( $cat_name ); ?></option>
+												<?php endforeach; ?>
+											</select>
+											<span class="gp-select__chevron" aria-hidden="true"></span>
+										</div>
+									<?php endif; ?>
+									<input type="search" class="gp-search-field" placeholder="<?php esc_attr_e( 'Search', 'utility-for-generatepress' ); ?>" data-uf-search />
+								</div>
+							</div>
+
+							<div class="gp-table" style="--gp-table-columns: 1.5fr 1fr 110px 100px 48px; --gp-table-align: left;">
+								<div class="gp-table__header">
+									<span class="gp-section-label"><?php esc_html_e( 'Selector', 'utility-for-generatepress' ); ?></span>
+									<span class="gp-section-label"><?php esc_html_e( 'Category', 'utility-for-generatepress' ); ?></span>
+									<span class="gp-section-label"><?php esc_html_e( 'Source', 'utility-for-generatepress' ); ?></span>
+									<span class="gp-section-label"><?php esc_html_e( 'Rules', 'utility-for-generatepress' ); ?></span>
+									<span></span>
+								</div>
+								<?php foreach ( $classes as $idx => $entry ) :
+									$rule_count = '' !== trim( (string) ( $entry['css'] ?? '' ) ) ? substr_count( (string) $entry['css'], ':' ) : 0;
+									$json_entry = wp_json_encode( $entry );
+									$cat_label  = $entry['category'] ?: 'General';
+									?>
+									<div class="gp-table-row <?php echo 0 === $idx ? 'gp-table-row--first' : ''; ?>" data-uf-row data-uf-tabs="<?php echo esc_attr( $entry['source'] ); ?>" data-uf-category="<?php echo esc_attr( sanitize_title( $cat_label ) ); ?>" data-uf-search-text="<?php echo esc_attr( strtolower( $entry['selector'] . ' ' . $entry['label'] . ' ' . $cat_label . ' ' . $entry['description'] ) ); ?>">
+										<div>
+											<div class="gp-table-row__title">
+												<button type="button" class="gp-button gp-button--text uf-mono" data-uf-style-edit="<?php echo esc_attr( (string) $json_entry ); ?>" style="font-size:14px;"><?php echo esc_html( $entry['selector'] ); ?></button>
+											</div>
+											<?php if ( ! empty( $entry['description'] ) || ( ! empty( $entry['label'] ) && $entry['label'] !== $entry['name'] ) ) : ?>
+												<div class="gp-table-row__meta"><?php echo esc_html( $entry['description'] ?: $entry['label'] ); ?></div>
+											<?php endif; ?>
+										</div>
+										<div class="gp-table-row__cell"><?php echo esc_html( $cat_label ); ?></div>
+										<div class="gp-table-row__cell"><?php echo esc_html( $entry['source'] ); ?></div>
+										<div class="gp-table-row__cell uf-mono"><?php echo esc_html( $rule_count . ( 1 === $rule_count ? ' rule' : ' rules' ) ); ?></div>
+										<div class="gp-table-row__action">
+											<?php
+											UTILFOGE_Admin_UI::render_overflow_menu(
+												array(
+													array( 'label' => __( 'Edit', 'utility-for-generatepress' ), 'attrs' => array( 'data-uf-style-edit' => (string) $json_entry ) ),
+													array( 'label' => __( 'Copy CSS', 'utility-for-generatepress' ), 'attrs' => array( 'data-uf-copy' => $entry['selector'] . ' { ' . $entry['css'] . ' }' ) ),
+													array( 'label' => __( 'Delete', 'utility-for-generatepress' ), 'destructive' => true, 'attrs' => array( 'data-uf-style-delete' => $entry['name'], 'data-uf-style-selector' => $entry['selector'] ) ),
+												)
+											);
+											?>
+										</div>
+									</div>
+								<?php endforeach; ?>
+								<div class="gp-table-empty" data-uf-empty <?php echo ! empty( $classes ) ? 'hidden' : ''; ?>>
+									<strong><?php esc_html_e( 'No global styles match', 'utility-for-generatepress' ); ?></strong>
+									<span><?php esc_html_e( 'Create a class or sync from GenerateBlocks and Nuance.', 'utility-for-generatepress' ); ?></span>
+								</div>
+							</div>
+						</div>
+					</div>
+
+					<!-- Slide-over / Modal Global Style Editor (saves via REST without page reload) -->
+					<div id="uf-lexicon-style-modal" class="uf-dialog-backdrop" data-uf-modal hidden>
+						<div class="gp-dialog uf-dialog uf-dialog--wide" role="dialog" aria-modal="true">
+							<div class="uf-dialog__header">
+								<h3 id="uf-style-modal-title" class="gp-dialog__title" style="margin:0;"><?php esc_html_e( 'Edit global style', 'utility-for-generatepress' ); ?></h3>
+								<button type="button" class="gp-icon-button gp-icon-button--medium" data-uf-modal-close aria-label="<?php esc_attr_e( 'Close', 'utility-for-generatepress' ); ?>"><?php echo UTILFOGE_Admin_UI::icon( 'close' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
+							</div>
+							<form id="uf-lexicon-style-form" class="uf-dialog__stack">
+								<div class="uf-field-grid">
+									<div class="gp-field">
+										<label class="uf-field-label" for="uf_st_selector"><?php esc_html_e( 'Selector', 'utility-for-generatepress' ); ?></label>
+										<input id="uf_st_selector" type="text" class="gp-text-input gp-text-input--medium uf-mono" placeholder=".btn-primary" required />
+									</div>
+									<div class="gp-field">
+										<label class="uf-field-label" for="uf_st_label"><?php esc_html_e( 'Label', 'utility-for-generatepress' ); ?></label>
+										<input id="uf_st_label" type="text" class="gp-text-input gp-text-input--medium" placeholder="Primary button" />
+									</div>
+									<div class="gp-field">
+										<label class="uf-field-label" for="uf_st_category"><?php esc_html_e( 'Category', 'utility-for-generatepress' ); ?></label>
+										<input id="uf_st_category" type="text" class="gp-text-input gp-text-input--medium" placeholder="General" />
+									</div>
+									<div class="gp-field">
+										<label class="uf-field-label" for="uf_st_desc"><?php esc_html_e( 'Description', 'utility-for-generatepress' ); ?></label>
+										<input id="uf_st_desc" type="text" class="gp-text-input gp-text-input--medium" placeholder="Optional usage note" />
+									</div>
+								</div>
+								<div class="gp-field">
+									<label class="uf-field-label" for="uf_st_css"><?php esc_html_e( 'CSS declarations', 'utility-for-generatepress' ); ?></label>
+									<textarea id="uf_st_css" rows="7" class="gp-text-area uf-mono" style="font-size:13px;" placeholder="display: inline-flex; padding: 12px 24px; background: var(--accent); color: #fff;"></textarea>
+								</div>
+								<div id="uf-style-form-msg" style="font-size:13px;color:var(--gp-status-error);" hidden></div>
+								<div class="gp-dialog__actions">
+									<button type="button" class="gp-button gp-button--medium gp-button--quiet" data-uf-modal-close><?php esc_html_e( 'Cancel', 'utility-for-generatepress' ); ?></button>
+									<button type="submit" class="gp-button gp-button--medium gp-button--primary" id="uf-style-save-btn"><?php esc_html_e( 'Save style', 'utility-for-generatepress' ); ?></button>
+								</div>
+							</form>
+						</div>
+					</div>
+					<script>
+					(function() {
+						var endpoint = <?php echo wp_json_encode( rest_url( UTILFOGE_Bridge::REST_NAMESPACE . '/lexicon/save-style' ) ); ?>;
+						var nonce = <?php echo wp_json_encode( $rest_nonce ); ?>;
+						var modal = document.getElementById('uf-lexicon-style-modal');
+						var form = document.getElementById('uf-lexicon-style-form');
+						var msg = document.getElementById('uf-style-form-msg');
+						var selEl = document.getElementById('uf_st_selector');
+						var lblEl = document.getElementById('uf_st_label');
+						var catEl = document.getElementById('uf_st_category');
+						var descEl = document.getElementById('uf_st_desc');
+						var cssEl = document.getElementById('uf_st_css');
+						var titleEl = document.getElementById('uf-style-modal-title');
+						var currentName = '';
+
+						document.addEventListener('click', function(e) {
+							var editBtn = e.target.closest('[data-uf-style-edit]');
+							if (editBtn && modal) {
+								var raw = editBtn.getAttribute('data-uf-style-edit');
+								msg.hidden = true;
+								if (raw === 'new') {
+									currentName = '';
+									titleEl.textContent = 'New global style';
+									selEl.value = editBtn.getAttribute('data-preset-selector') || '';
+									lblEl.value = '';
+									catEl.value = 'General';
+									descEl.value = '';
+									cssEl.value = '';
+								} else {
+									var data = JSON.parse(raw);
+									currentName = data.name || '';
+									titleEl.textContent = 'Edit ' + (data.selector || 'style');
+									selEl.value = data.selector || '';
+									lblEl.value = data.label || '';
+									catEl.value = data.category || 'General';
+									descEl.value = data.description || '';
+									cssEl.value = data.css || '';
+								}
+								window.utilfogeUI.openModal(modal);
+								return;
+							}
+
+							var delBtn = e.target.closest('[data-uf-style-delete]');
+							if (delBtn) {
+								var name = delBtn.getAttribute('data-uf-style-delete');
+								var sel = delBtn.getAttribute('data-uf-style-selector');
+								if (!window.confirm('Delete ' + sel + '?')) return;
+								fetch(endpoint, {
+									method: 'POST',
+									headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': nonce },
+									body: JSON.stringify({ action: 'delete', name: name, selector: sel })
+								}).then(function(r) { return r.json(); }).then(function(res) {
+									if (res && res.success) window.location.reload();
+								});
+							}
+						});
+
+						if (form) {
+							form.addEventListener('submit', function(e) {
+								e.preventDefault();
+								msg.hidden = true;
+								var btn = document.getElementById('uf-style-save-btn');
+								btn.disabled = true;
+								btn.textContent = 'Saving...';
+								fetch(endpoint, {
+									method: 'POST',
+									headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': nonce },
+									body: JSON.stringify({
+										action: 'upsert',
+										name: currentName || selEl.value,
+										selector: selEl.value,
+										label: lblEl.value,
+										category: catEl.value || 'General',
+										description: descEl.value,
+										css: cssEl.value
+									})
+								}).then(function(r) { return r.json(); }).then(function(res) {
+									if (res && res.success) {
+										window.location.reload();
+									} else {
+										msg.textContent = (res && res.message) ? res.message : 'Unable to save style.';
+										msg.hidden = false;
+										btn.disabled = false;
+										btn.textContent = 'Save style';
+									}
+								}).catch(function() {
+									msg.textContent = 'Network error while saving.';
+									msg.hidden = false;
+									btn.disabled = false;
+									btn.textContent = 'Save style';
+								});
+							});
+						}
+					})();
+					</script>
 				<?php endif; ?>
-			</div>
+			</main>
 		</div>
-		<script>
-		function ufAddLexiconRow() {
-			var tbody = document.querySelector('#uf-lexicon-table tbody');
-			if (!tbody) return;
-			var tr = document.createElement('tr');
-			tr.innerHTML = '<td><input type="text" name="cls_selector[]" placeholder=".wpids-hero-title" style="width:100%;font-family:monospace;font-size:12px;" /></td>'
-				+ '<td><input type="text" name="cls_label[]" placeholder="Hero Title" style="width:100%;font-size:12px;" /></td>'
-				+ '<td><input type="text" name="cls_category[]" value="General" style="width:100%;font-size:12px;" /></td>'
-				+ '<td><input type="hidden" name="cls_source[]" value="lexicon" /><span class="utilfoge-pill utilfoge-pill--muted">lexicon</span></td>'
-				+ '<td><textarea name="cls_css[]" rows="2" placeholder="font-size: var(--fs-h1);" style="width:100%;font-family:monospace;font-size:12px;line-height:1.4;resize:vertical;"></textarea></td>'
-				+ '<td><input type="text" name="cls_desc[]" placeholder="Short purpose note" style="width:100%;font-size:12px;" /></td>'
-				+ '<td><button type="button" class="components-button is-secondary" onclick="this.closest(\'tr\').remove();">Remove</button></td>';
-			tbody.appendChild(tr);
-		}
-		function ufAddTokenRow(tableId, keyName, valName, keyPh, valPh, withColor) {
-			var tbody = document.querySelector('#' + tableId + ' tbody');
-			if (!tbody) return;
-			var tr = document.createElement('tr');
-			var colorCol = withColor ? '<td><input type="color" value="' + valPh + '" oninput="this.closest(\'tr\').querySelector(\'.uf-color-text\').value=this.value;" /></td>' : '';
-			var valClass = withColor ? 'regular-text uf-color-text' : 'large-text';
-			tr.innerHTML = '<td><input type="text" name="' + keyName + '" placeholder="' + keyPh + '" style="width:100%;font-family:monospace;" /></td>'
-				+ '<td><input type="text" name="' + valName + '" placeholder="' + valPh + '" class="' + valClass + '" style="width:100%;font-family:monospace;" /></td>'
-				+ colorCol
-				+ '<td><button type="button" class="components-button is-secondary" onclick="this.closest(\'tr\').remove();">Remove</button></td>';
-			tbody.appendChild(tr);
-		}
-		</script>
 		<?php
+		UTILFOGE_Admin_UI::render_import_modal(
+			'uf-lexicon-import-modal',
+			__( 'Import Lexicon styles and tokens', 'utility-for-generatepress' ),
+			'utilfoge_lexicon_import',
+			'utilfoge_lexicon_import',
+			__( 'Upload or paste a JSON file exported from Lexicon.', 'utility-for-generatepress' )
+		);
 	}
 }

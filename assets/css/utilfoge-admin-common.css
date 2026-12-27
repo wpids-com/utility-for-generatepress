@@ -654,10 +654,274 @@ input:checked+.utilfoge-toggle-slider:before {
 .utilfoge-modal {
     background: #fff;
     border: 1px solid #dcdcde;
-    border-radius: 4px;
+    border-radius: 14px;
     width: 100%;
     max-width: 560px;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+    box-shadow: 0 12px 32px rgba(17, 17, 18, 0.14);
+}
+
+/* ── Scoped GB-Native `.gp-admin-page` Shell Extensions ───────────────────── */
+body.utilfoge-gp-shell #wpcontent {
+    padding-left: 0;
+}
+
+body.utilfoge-gp-shell #wpbody-content {
+    padding-bottom: 0;
+}
+
+body.utilfoge-gp-shell #wpbody-content > .wrap {
+    margin: 0;
+    padding: 0;
+}
+
+body.utilfoge-gp-shell .gp-page-header {
+    top: 0;
+}
+
+@media (min-width: 601px) {
+    body.utilfoge-gp-shell.admin-bar .gp-page-header {
+        top: var(--wp-admin--admin-bar--height, 32px);
+    }
+}
+
+.gp-brand-mark svg {
+    display: block;
+    height: 18px;
+    width: 18px;
+    color: var(--gp-text-heading, #111112);
+}
+
+.gp-table-toolbar__controls {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-left: auto;
+}
+
+.gp-table__header .gp-section-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+}
+
+/* Popover menu shared by `.gp-split-button` and `.gp-overflow-menu` */
+.gp-overflow-menu {
+    position: relative;
+}
+
+.uf-popover-menu {
+    background: var(--gp-white, #fff);
+    border: 1px solid var(--gp-surface-border, #dcdcde);
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(17, 17, 18, 0.1);
+    display: flex;
+    flex-direction: column;
+    min-width: 200px;
+    padding: 6px;
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 100020;
+}
+
+.uf-popover-menu[hidden] {
+    display: none !important;
+}
+
+.uf-popover-form {
+    margin: 0;
+}
+
+.uf-popover-item {
+    background: none;
+    border: 0;
+    border-radius: 8px;
+    box-sizing: border-box;
+    color: var(--gp-text-heading, #111112);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    font-family: inherit;
+    gap: 2px;
+    padding: 8px 12px;
+    text-align: left;
+    text-decoration: none;
+    width: 100%;
+    transition: background-color 140ms ease, color 140ms ease;
+}
+
+.uf-popover-item:hover:not(:disabled),
+.uf-popover-item:focus-visible {
+    background: var(--gp-fill, #f5f5f7);
+    color: var(--gp-text-heading, #111112);
+    outline: none;
+}
+
+.uf-popover-item.is-destructive {
+    color: var(--gp-status-error, #d63638);
+}
+
+.uf-popover-item.is-disabled,
+.uf-popover-item:disabled {
+    color: var(--gp-text-disabled, #a1a1a6);
+    cursor: default;
+}
+
+.uf-popover-item__label {
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.35;
+}
+
+.uf-popover-item__desc {
+    color: var(--gp-text-muted, #6b6b70);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.4;
+}
+
+.gp-split-button .uf-popover-menu {
+    min-width: 264px;
+}
+
+/* Dialog / Modal & Slide-over Drawer */
+.uf-dialog-backdrop {
+    align-items: center;
+    background: var(--gp-scrim, rgba(17, 17, 18, 0.4));
+    display: flex;
+    inset: 0;
+    justify-content: center;
+    padding: 20px;
+    position: fixed;
+    z-index: 100060;
+}
+
+.uf-dialog-backdrop[hidden] {
+    display: none !important;
+}
+
+.uf-dialog {
+    max-height: 90vh;
+    max-width: 560px;
+    overflow-y: auto;
+    padding: 24px;
+}
+
+.uf-dialog--wide {
+    max-width: 720px;
+}
+
+.uf-dialog__header {
+    align-items: center;
+    border-bottom: 1px solid var(--gp-hairline, #ebebea);
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    padding-bottom: 16px;
+}
+
+.uf-dialog__stack {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.uf-field-label {
+    color: var(--gp-text-heading, #111112);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.uf-field-grid {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 600px) {
+    .uf-field-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.uf-file-input {
+    background: var(--gp-fill, #f5f5f7);
+    border: 1px dashed var(--gp-outline, #d2d2d7);
+    border-radius: var(--gp-radius-field, 10px);
+    box-sizing: border-box;
+    font-size: 13px;
+    padding: 10px 12px;
+    width: 100%;
+}
+
+.uf-mono {
+    font-family: var(--gp-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    font-variant-numeric: tabular-nums;
+}
+
+.uf-swatch-grid {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    padding: 20px 0;
+}
+
+.uf-swatch-card {
+    align-items: center;
+    background: var(--gp-white, #fff);
+    border: 1px solid var(--gp-hairline, #ebebea);
+    border-radius: 10px;
+    cursor: pointer;
+    display: flex;
+    gap: 12px;
+    padding: 12px;
+    text-align: left;
+    transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.uf-swatch-card:hover {
+    background: var(--gp-fill, #f5f5f7);
+    border-color: var(--gp-outline, #d2d2d7);
+}
+
+.uf-swatch-dot {
+    border: 1px solid rgba(17, 17, 18, 0.08);
+    border-radius: 8px;
+    flex: 0 0 36px;
+    height: 36px;
+    width: 36px;
+}
+
+.uf-notice-bar {
+    align-items: center;
+    background: var(--gp-white, #fff);
+    border: 1px solid var(--gp-surface-border, #dcdcde);
+    border-left: 3px solid var(--gp-status-ok, #00a32a);
+    border-radius: 10px;
+    color: var(--gp-text-heading, #111112);
+    display: flex;
+    font-size: 13px;
+    gap: 10px;
+    margin-bottom: 24px;
+    padding: 12px 16px;
+}
+
+.uf-notice-bar--error {
+    border-left-color: var(--gp-status-error, #d63638);
+}
+
+/* Visual group headers inside WP Admin Foundry submenu (Design / Build / Data) */
+#toplevel_page_utilfoge-foundry .wp-submenu li.uf-submenu-group {
+    color: rgba(240, 246, 252, 0.52);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    margin-top: 10px;
+    padding: 4px 12px 2px;
+    pointer-events: none;
+    text-transform: uppercase;
+}
     overflow: hidden;
 }
 

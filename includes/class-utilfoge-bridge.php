@@ -345,6 +345,8 @@ class UTILFOGE_Bridge {
 					'foundry'         => class_exists( 'UTILFOGE_Foundry' ) ? UTILFOGE_Foundry::is_active() : false,
 					'foundry_state'   => class_exists( 'UTILFOGE_Foundry' ) ? UTILFOGE_Foundry::get_runtime_state() : 'disabled',
 					'hook'            => UTILFOGE_Hook_Module::should_activate(),
+					'aperture'        => class_exists( 'UTILFOGE_Aperture_Module' ) ? UTILFOGE_Aperture_Module::should_activate() : false,
+					'clause'          => class_exists( 'UTILFOGE_Clause_Module' ) ? UTILFOGE_Clause_Module::should_activate() : false,
 					'nuance'          => UTILFOGE_Nuance_Module::should_activate(),
 					'lexicon'         => class_exists( 'UTILFOGE_Foundry' ) ? UTILFOGE_Foundry::is_active() : false,
 					'customizer_sync' => ! empty( $options['enable_editor_sync'] ),

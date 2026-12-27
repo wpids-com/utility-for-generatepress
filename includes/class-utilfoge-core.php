@@ -28,8 +28,11 @@ class UTILFOGE_Core {
 		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-export-import.php';
 		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-customizer-sync.php';
 		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-snapshot.php';
+		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-admin-ui.php';
 		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-foundry.php';
 		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-lexicon-module.php';
+		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-clause-module.php';
+		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-aperture-module.php';
 		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-hook-module.php';
 		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-nuance-module.php';
 		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-content-model.php';
@@ -128,12 +131,21 @@ class UTILFOGE_Core {
 			$export_import->init();
 		}
 
-		// 6. Foundry Framework (top-level menu: Nuance, Lexicon, Inlay, Archetype, Facet, Settings)
+		// 6. Foundry Framework (Design: Nuance, Lexicon | Build: Inlay, Aperture, Clause | Data: Archetype, Facet | Settings)
+		$admin_ui = new UTILFOGE_Admin_UI();
+		$admin_ui->init();
+
 		$foundry = new UTILFOGE_Foundry();
 		$foundry->init();
 
 		$lexicon_module = new UTILFOGE_Lexicon_Module();
 		$lexicon_module->init();
+
+		$clause_module = new UTILFOGE_Clause_Module();
+		$clause_module->init();
+
+		$aperture_module = new UTILFOGE_Aperture_Module();
+		$aperture_module->init();
 
 		// Foundry Framework (exclusive free-stack mode: halts cleanly if GP Premium or GB Pro is active).
 		$hook_module = new UTILFOGE_Hook_Module();

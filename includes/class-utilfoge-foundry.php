@@ -108,7 +108,54 @@ class UTILFOGE_Foundry {
 
 		add_action( 'admin_menu', array( $this, 'register_admin_menu' ), 55 );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_styles' ) );
+		add_action( 'admin_head', array( $this, 'render_sidebar_group_styles' ) );
 		add_action( 'admin_post_utilfoge_import_foundry_bundle', array( $this, 'handle_import_bundle' ) );
+		add_action( 'admin_post_utilfoge_export_foundry_bundle', array( $this, 'handle_export_bundle' ) );
+	}
+
+	/**
+	 * Inject lightweight CSS group labels (Design / Build / Data) inside Foundry sidebar submenu.
+	 */
+	public function render_sidebar_group_styles() {
+		?>
+		<style>
+			#toplevel_page_utilfoge-foundry .wp-submenu a[href*="page=utilfoge-nuance"]::before {
+				content: "DESIGN";
+				display: block;
+				font-size: 10px;
+				font-weight: 600;
+				letter-spacing: 0.08em;
+				color: rgba(240, 246, 252, 0.48);
+				margin-bottom: 4px;
+				margin-top: 4px;
+			}
+			#toplevel_page_utilfoge-foundry .wp-submenu a[href*="page=utilfoge-inlay"]::before {
+				content: "BUILD";
+				display: block;
+				font-size: 10px;
+				font-weight: 600;
+				letter-spacing: 0.08em;
+				color: rgba(240, 246, 252, 0.48);
+				margin-bottom: 4px;
+				margin-top: 10px;
+			}
+			#toplevel_page_utilfoge-foundry .wp-submenu a[href*="page=utilfoge-archetype"]::before {
+				content: "DATA";
+				display: block;
+				font-size: 10px;
+				font-weight: 600;
+				letter-spacing: 0.08em;
+				color: rgba(240, 246, 252, 0.48);
+				margin-bottom: 4px;
+				margin-top: 10px;
+			}
+			#toplevel_page_utilfoge-foundry .wp-submenu a[href="admin.php?page=utilfoge-foundry"] {
+				border-top: 1px solid rgba(240, 246, 252, 0.1);
+				margin-top: 8px;
+				padding-top: 8px;
+			}
+		</style>
+		<?php
 	}
 
 	/**
@@ -137,7 +184,7 @@ class UTILFOGE_Foundry {
 	}
 
 	/**
-	 * Enqueue common admin styling on Foundry screens.
+	 * Enqueue GB-native design system & common styling on all Foundry screens.
 	 *
 	 * @param string $hook Current screen hook.
 	 */
@@ -146,22 +193,20 @@ class UTILFOGE_Foundry {
 			'toplevel_page_utilfoge-foundry',
 			'foundry_page_utilfoge-nuance',
 			'foundry_page_utilfoge-lexicon',
+			'foundry_page_utilfoge-inlay',
+			'foundry_page_utilfoge-aperture',
+			'foundry_page_utilfoge-clause',
 			'foundry_page_utilfoge-archetype',
 			'foundry_page_utilfoge-facet',
 		);
 		if ( ! in_array( $hook, $foundry_hooks, true ) ) {
 			return;
 		}
-		wp_enqueue_style(
-			'utilfoge-admin-common',
-			UTILFOGE_PLUGIN_URL . 'assets/css/utilfoge-admin-common.css',
-			array(),
-			UTILFOGE_Core::asset_version( 'assets/css/utilfoge-admin-common.css' )
-		);
+		UTILFOGE_Admin_UI::enqueue_assets();
 	}
 
 	/**
-	 * Register Foundry top-level menu and all 6 unique sub-menus (no duplicate "Foundry" child).
+	 * Register Foundry top-level menu and all 8 unique sub-menus (grouped Design / Build / Data / Settings).
 	 */
 	public function register_admin_menu() {
 		add_menu_page(
@@ -174,7 +219,7 @@ class UTILFOGE_Foundry {
 			58
 		);
 
-		// 1. Nuance
+		// DESIGN
 		add_submenu_page(
 			self::MENU_SLUG,
 			__( 'Nuance', 'utility-for-generatepress' ),
@@ -184,7 +229,6 @@ class UTILFOGE_Foundry {
 			array( $this, 'render_nuance_submenu' )
 		);
 
-		// 2. Lexicon
 		add_submenu_page(
 			self::MENU_SLUG,
 			__( 'Lexicon', 'utility-for-generatepress' ),
@@ -194,16 +238,35 @@ class UTILFOGE_Foundry {
 			array( $this, 'render_lexicon_submenu' )
 		);
 
-		// 3. Inlay (CPT edit list)
+		// BUILD
 		add_submenu_page(
 			self::MENU_SLUG,
 			__( 'Inlay', 'utility-for-generatepress' ),
 			__( 'Inlay', 'utility-for-generatepress' ),
 			'edit_pages',
-			'edit.php?post_type=' . UTILFOGE_Hook_Module::POST_TYPE
+			'utilfoge-inlay',
+			array( $this, 'render_inlay_submenu' )
 		);
 
-		// 4. Archetype
+		add_submenu_page(
+			self::MENU_SLUG,
+			__( 'Aperture', 'utility-for-generatepress' ),
+			__( 'Aperture', 'utility-for-generatepress' ),
+			'edit_pages',
+			'utilfoge-aperture',
+			array( $this, 'render_aperture_submenu' )
+		);
+
+		add_submenu_page(
+			self::MENU_SLUG,
+			__( 'Clause', 'utility-for-generatepress' ),
+			__( 'Clause', 'utility-for-generatepress' ),
+			'edit_pages',
+			'utilfoge-clause',
+			array( $this, 'render_clause_submenu' )
+		);
+
+		// DATA
 		add_submenu_page(
 			self::MENU_SLUG,
 			__( 'Archetype', 'utility-for-generatepress' ),
@@ -213,7 +276,6 @@ class UTILFOGE_Foundry {
 			array( $this, 'render_archetype_submenu' )
 		);
 
-		// 5. Facet
 		add_submenu_page(
 			self::MENU_SLUG,
 			__( 'Facet', 'utility-for-generatepress' ),
@@ -223,7 +285,7 @@ class UTILFOGE_Foundry {
 			array( $this, 'render_facet_submenu' )
 		);
 
-		// 6. Settings
+		// SETTINGS
 		add_submenu_page(
 			self::MENU_SLUG,
 			__( 'Settings', 'utility-for-generatepress' ),
@@ -245,6 +307,30 @@ class UTILFOGE_Foundry {
 			}
 			$submenu[ self::MENU_SLUG ] = $cleaned; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Removing our own duplicate submenu row.
 		}
+	}
+
+	/**
+	 * Delegate Inlay submenu page (`.gp-admin-page` list view).
+	 */
+	public function render_inlay_submenu() {
+		$hook = new UTILFOGE_Hook_Module();
+		$hook->render_admin_list_page();
+	}
+
+	/**
+	 * Delegate Aperture (Overlay Panels) submenu page.
+	 */
+	public function render_aperture_submenu() {
+		$aperture = new UTILFOGE_Aperture_Module();
+		$aperture->render_admin_page();
+	}
+
+	/**
+	 * Delegate Clause (Conditions) submenu page.
+	 */
+	public function render_clause_submenu() {
+		$clause = new UTILFOGE_Clause_Module();
+		$clause->render_admin_page();
 	}
 
 	/**
@@ -280,7 +366,22 @@ class UTILFOGE_Foundry {
 	}
 
 	/**
-	 * Import a combined Foundry Config-as-Code JSON bundle.
+	 * Export combined Foundry Config-as-Code JSON bundle.
+	 */
+	public function handle_export_bundle() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Unauthorized.', 'utility-for-generatepress' ) );
+		}
+		check_admin_referer( 'utilfoge_export_foundry_bundle' );
+		nocache_headers();
+		header( 'Content-Type: application/json; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename="utilfoge-foundry-bundle.json"' );
+		echo wp_json_encode( self::get_bundle(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES );
+		exit;
+	}
+
+	/**
+	 * Import a combined Foundry Config-as-Code JSON bundle (file or textarea).
 	 */
 	public function handle_import_bundle() {
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -288,7 +389,14 @@ class UTILFOGE_Foundry {
 		}
 		check_admin_referer( 'utilfoge_import_foundry_bundle' );
 
-		$raw     = isset( $_POST['foundry_bundle_json'] ) ? wp_unslash( $_POST['foundry_bundle_json'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$raw = '';
+		if ( ! empty( $_FILES['import_file']['tmp_name'] ) && is_uploaded_file( $_FILES['import_file']['tmp_name'] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			$raw = (string) file_get_contents( $_FILES['import_file']['tmp_name'] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		} elseif ( isset( $_POST['import_json'] ) ) {
+			$raw = (string) wp_unslash( $_POST['import_json'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		} elseif ( isset( $_POST['foundry_bundle_json'] ) ) {
+			$raw = (string) wp_unslash( $_POST['foundry_bundle_json'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		}
 		$decoded = json_decode( (string) $raw, true );
 		$status  = 'invalid';
 
@@ -345,7 +453,7 @@ class UTILFOGE_Foundry {
 	}
 
 	/**
-	 * Render Foundry > Settings page (Environment status + Combined Config-as-Code JSON).
+	 * Render Foundry > Settings page using `.gp-admin-page` shell.
 	 */
 	public function render_settings_page() {
 		$has_gp_pro = defined( 'GP_PREMIUM_VERSION' );
@@ -355,120 +463,114 @@ class UTILFOGE_Foundry {
 		$bundle     = self::get_bundle();
 		$theme      = wp_get_theme();
 		$is_child   = is_child_theme();
+		$modules    = array(
+			array( 'name' => 'Nuance', 'group' => 'Design', 'role' => __( 'Design system engine, components, and child theme builder', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-nuance' ) ),
+			array( 'name' => 'Lexicon', 'group' => 'Design', 'role' => __( 'Global styles, design tokens, class picker, and custom attributes', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-lexicon' ) ),
+			array( 'name' => 'Inlay', 'group' => 'Build', 'role' => __( 'Block, hook (no eval()), and layout elements with Disable Elements', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-inlay' ) ),
+			array( 'name' => 'Aperture', 'group' => 'Build', 'role' => __( 'Modal, anchored popover, and mega menu overlays on native dialog', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-aperture' ) ),
+			array( 'name' => 'Clause', 'group' => 'Build', 'role' => __( 'Reusable display conditions for Inlay, Aperture, and blocks', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-clause' ) ),
+			array( 'name' => 'Archetype', 'group' => 'Data', 'role' => __( 'Custom post types and taxonomies via visual builder or JSON', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-archetype' ) ),
+			array( 'name' => 'Facet', 'group' => 'Data', 'role' => __( '10-type custom fields, option pages, and ACF/SCF/Meta Box bridge', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-facet' ) ),
+		);
 		?>
-		<div class="utilfoge-dashboard-header">
-			<div class="utilfoge-dashboard-header__title">
-				<h1>
-					<?php echo UTILFOGE_Core::get_brand_icon_svg(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static trusted SVG. ?>
-					<?php esc_html_e( 'Settings', 'utility-for-generatepress' ); ?>
-				</h1>
-			</div>
-			<div class="utilfoge-dashboard-header__nav">
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-nuance' ) ); ?>"><?php esc_html_e( 'Nuance', 'utility-for-generatepress' ); ?></a>
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-lexicon' ) ); ?>"><?php esc_html_e( 'Lexicon', 'utility-for-generatepress' ); ?></a>
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-archetype' ) ); ?>"><?php esc_html_e( 'Archetype', 'utility-for-generatepress' ); ?></a>
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-facet' ) ); ?>"><?php esc_html_e( 'Facet', 'utility-for-generatepress' ); ?></a>
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-foundry' ) ); ?>" class="utilfoge-active"><?php esc_html_e( 'Settings', 'utility-for-generatepress' ); ?></a>
-				<a href="<?php echo esc_url( admin_url( 'themes.php?page=utilfoge-utility' ) ); ?>"><?php esc_html_e( '← Utilities', 'utility-for-generatepress' ); ?></a>
-			</div>
-		</div>
-
-		<div class="wrap" style="margin-top:0;">
-			<div class="utilfoge-dashboard-content">
+		<div class="gp-admin-page">
+			<?php
+			UTILFOGE_Admin_UI::render_page_header(
+				__( 'Settings', 'utility-for-generatepress' ),
+				array(
+					array( 'key' => 'settings', 'label' => __( 'Foundry Settings', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-foundry' ) ),
+					array( 'key' => 'utilities', 'label' => __( 'Utilities', 'utility-for-generatepress' ), 'url' => admin_url( 'themes.php?page=utilfoge-utility' ) ),
+				),
+				'settings'
+			);
+			?>
+			<main class="gp-admin-page__main">
 				<?php if ( 'imported' === $status ) : ?>
-					<div class="utilfoge-notice-success"><p><?php esc_html_e( 'Foundry Config-as-Code bundle imported successfully.', 'utility-for-generatepress' ); ?></p></div>
+					<div class="uf-notice-bar"><?php esc_html_e( 'Foundry bundle imported', 'utility-for-generatepress' ); ?></div>
 				<?php elseif ( 'invalid' === $status ) : ?>
-					<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'Invalid JSON bundle. Nothing was changed.', 'utility-for-generatepress' ); ?></p></div>
+					<div class="uf-notice-bar uf-notice-bar--error"><?php esc_html_e( 'Invalid JSON bundle', 'utility-for-generatepress' ); ?></div>
 				<?php endif; ?>
 
-				<div class="utilfoge-notice-info" style="background:#f0f6fc;border-left:4px solid var(--wp-admin-theme-color,#007cba);padding:12px 16px;margin-bottom:20px;">
-					<p style="margin:0;font-size:13px;color:#1d2327;"><?php echo esc_html( self::get_friendly_notice_text() ); ?></p>
-				</div>
+				<?php
+				UTILFOGE_Admin_UI::render_hero(
+					array(
+						'eyebrow'        => __( 'Foundry', 'utility-for-generatepress' ),
+						'headline'       => __( 'Environment status and configuration bundle', 'utility-for-generatepress' ),
+						'lede'           => self::get_friendly_notice_text(),
+						'overflow_items' => array(
+							array( 'label' => __( 'Import bundle...', 'utility-for-generatepress' ), 'attrs' => array( 'data-uf-open-modal' => 'uf-foundry-import-modal' ) ),
+							array( 'label' => __( 'Export bundle', 'utility-for-generatepress' ), 'href' => wp_nonce_url( admin_url( 'admin-post.php?action=utilfoge_export_foundry_bundle' ), 'utilfoge_export_foundry_bundle' ) ),
+						),
+					)
+				);
+				?>
 
-				<div class="utilfoge-card">
-					<div class="utilfoge-card__header">
-						<div>
-							<h2><?php esc_html_e( 'Environment & Sub-Module Status', 'utility-for-generatepress' ); ?></h2>
-							<p>
-								<?php
-								printf(
-									/* translators: 1: Theme name, 2: GB Free version, 3: GP Premium status, 4: GB Pro status */
-									esc_html__( 'Theme: %1$s | GenerateBlocks: %2$s | GP Premium: %3$s | GenerateBlocks Pro: %4$s', 'utility-for-generatepress' ),
-									esc_html( $theme->get( 'Name' ) . ( $is_child ? ' (Child Theme)' : ' (Parent)' ) ),
-									$has_gb ? esc_html( GENERATEBLOCKS_VERSION ) : 'inactive',
-									$has_gp_pro ? esc_html( GP_PREMIUM_VERSION ) : 'inactive',
-									$has_gb_pro ? esc_html( GENERATEBLOCKS_PRO_VERSION ) : 'inactive'
-								);
-								?>
-							</p>
+				<div class="gp-admin-page__sections">
+					<div class="gp-surface">
+						<div class="gp-stat-grid" style="--gp-stat-count: 4; border-top: 0;">
+							<div class="gp-stat-grid__item">
+								<div class="gp-stat-grid__label"><?php esc_html_e( 'Theme', 'utility-for-generatepress' ); ?></div>
+								<div class="gp-stat-grid__value"><?php echo esc_html( $theme->get( 'Name' ) . ( $is_child ? ' (Child)' : '' ) ); ?></div>
+							</div>
+							<div class="gp-stat-grid__item">
+								<div class="gp-stat-grid__label"><?php esc_html_e( 'GenerateBlocks', 'utility-for-generatepress' ); ?></div>
+								<div class="gp-stat-grid__value uf-mono"><?php echo $has_gb ? esc_html( GENERATEBLOCKS_VERSION ) : '–'; ?></div>
+							</div>
+							<div class="gp-stat-grid__item">
+								<div class="gp-stat-grid__label"><?php esc_html_e( 'Runtime state', 'utility-for-generatepress' ); ?></div>
+								<div class="gp-stat-grid__value"><span class="gp-status-line"><span class="gp-status-dot <?php echo self::is_active() ? '' : 'gp-status-dot--idle'; ?>"></span><?php echo esc_html( self::get_runtime_state() ); ?></span></div>
+							</div>
+							<div class="gp-stat-grid__item">
+								<div class="gp-stat-grid__label"><?php esc_html_e( 'Pro plugins', 'utility-for-generatepress' ); ?></div>
+								<div class="gp-stat-grid__value <?php echo ( ! $has_gp_pro && ! $has_gb_pro ) ? 'is-muted' : ''; ?>"><?php echo ( $has_gp_pro || $has_gb_pro ) ? esc_html( implode( ', ', self::get_detected_pro_plugins() ) ) : esc_html__( 'None active', 'utility-for-generatepress' ); ?></div>
+							</div>
 						</div>
-						<span class="utilfoge-pill <?php echo self::is_active() ? 'utilfoge-pill--success' : 'utilfoge-pill--muted'; ?>">
-							<?php echo esc_html( self::get_runtime_state() ); ?>
-						</span>
 					</div>
-					<div class="utilfoge-card__body">
-						<div class="utilfoge-table-wrap">
-							<table class="widefat striped">
-								<thead>
-									<tr>
-										<th><?php esc_html_e( 'Module', 'utility-for-generatepress' ); ?></th>
-										<th><?php esc_html_e( 'Role', 'utility-for-generatepress' ); ?></th>
-										<th><?php esc_html_e( 'Status', 'utility-for-generatepress' ); ?></th>
-									</tr>
-								</thead>
-								<tbody>
-									<tr>
-										<td><strong>Nuance</strong></td>
-										<td><?php esc_html_e( 'Anti-Slop Design System Engine, Component Library & Child Theme Builder', 'utility-for-generatepress' ); ?></td>
-										<td><span class="utilfoge-status-active"><?php esc_html_e( 'Active', 'utility-for-generatepress' ); ?></span></td>
-									</tr>
-									<tr>
-										<td><strong>Lexicon</strong></td>
-										<td><?php esc_html_e( 'Global Styles, Design Tokens, Class Pill Picker, Custom Attributes & Style Editor', 'utility-for-generatepress' ); ?></td>
-										<td><span class="utilfoge-status-active"><?php esc_html_e( 'Active', 'utility-for-generatepress' ); ?></span></td>
-									</tr>
-									<tr>
-										<td><strong>Inlay</strong></td>
-										<td><?php esc_html_e( 'Block, Hook (file-based PHP, zero eval()) & Layout Elements + Disable Elements', 'utility-for-generatepress' ); ?></td>
-										<td><span class="utilfoge-status-active"><?php esc_html_e( 'Active', 'utility-for-generatepress' ); ?></span></td>
-									</tr>
-									<tr>
-										<td><strong>Archetype</strong></td>
-										<td><?php esc_html_e( 'Visual CPT & Taxonomy Builder + Config-as-Code JSON', 'utility-for-generatepress' ); ?></td>
-										<td><span class="utilfoge-status-active"><?php esc_html_e( 'Active', 'utility-for-generatepress' ); ?></span></td>
-									</tr>
-									<tr>
-										<td><strong>Facet</strong></td>
-										<td><?php esc_html_e( 'Visual 10-Type Custom Fields, Option Pages & ACF/SCF/Meta Box Field Bridge', 'utility-for-generatepress' ); ?></td>
-										<td><span class="utilfoge-status-active"><?php esc_html_e( 'Active', 'utility-for-generatepress' ); ?></span></td>
-									</tr>
-								</tbody>
-							</table>
-						</div>
-						<p class="description" style="margin-top:12px;">
-							<?php esc_html_e( 'Need to switch to GeneratePress Premium or GenerateBlocks Pro? Foundry pauses automatically without deleting your data, and Relay Bridge and Relay MCP continue working seamlessly on Pro sites.', 'utility-for-generatepress' ); ?>
-						</p>
-					</div>
-				</div>
 
-				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="utilfoge-card">
-					<input type="hidden" name="action" value="utilfoge_import_foundry_bundle" />
-					<?php wp_nonce_field( 'utilfoge_import_foundry_bundle' ); ?>
-					<div class="utilfoge-card__header">
-						<div>
-							<h2><?php esc_html_e( 'Combined Config-as-Code JSON (Export / Import)', 'utility-for-generatepress' ); ?></h2>
-							<p><?php esc_html_e( 'Version-control your entire Foundry setup (Nuance, Components, Lexicon, Archetype, Facet groups, Option Pages, and Site Profile) in one JSON bundle.', 'utility-for-generatepress' ); ?></p>
+					<div class="gp-surface">
+						<div class="gp-table" style="--gp-table-columns: 140px 100px 1fr 120px; --gp-table-align: left;">
+							<div class="gp-table__header">
+								<span class="gp-section-label"><?php esc_html_e( 'Module', 'utility-for-generatepress' ); ?></span>
+								<span class="gp-section-label"><?php esc_html_e( 'Group', 'utility-for-generatepress' ); ?></span>
+								<span class="gp-section-label"><?php esc_html_e( 'Role', 'utility-for-generatepress' ); ?></span>
+								<span class="gp-section-label"><?php esc_html_e( 'Status', 'utility-for-generatepress' ); ?></span>
+							</div>
+							<?php foreach ( $modules as $idx => $m ) : ?>
+								<div class="gp-table-row <?php echo 0 === $idx ? 'gp-table-row--first' : ''; ?>">
+									<div class="gp-table-row__title"><a href="<?php echo esc_url( $m['url'] ); ?>"><?php echo esc_html( $m['name'] ); ?></a></div>
+									<div class="gp-table-row__cell"><?php echo esc_html( $m['group'] ); ?></div>
+									<div class="gp-table-row__cell" style="white-space:normal;"><?php echo esc_html( $m['role'] ); ?></div>
+									<div class="gp-table-row__cell"><span class="gp-status-line"><span class="gp-status-dot"></span><?php esc_html_e( 'Active', 'utility-for-generatepress' ); ?></span></div>
+								</div>
+							<?php endforeach; ?>
 						</div>
 					</div>
-					<div class="utilfoge-card__body">
-						<textarea name="foundry_bundle_json" rows="16" class="utilfoge-snippet-area"><?php echo esc_textarea( (string) wp_json_encode( $bundle, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) ); ?></textarea>
-						<div class="utilfoge-form-footer">
-							<button type="submit" class="components-button is-primary"><?php esc_html_e( 'Import Foundry JSON Bundle', 'utility-for-generatepress' ); ?></button>
+
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="gp-surface gp-surface--padded">
+						<input type="hidden" name="action" value="utilfoge_import_foundry_bundle" />
+						<?php wp_nonce_field( 'utilfoge_import_foundry_bundle' ); ?>
+						<div class="gp-section-header gp-section-header--described">
+							<div class="gp-section-header__text">
+								<div class="gp-section-header__label"><span class="gp-section-label"><?php esc_html_e( 'Config-as-code bundle', 'utility-for-generatepress' ); ?></span></div>
+								<p class="gp-section-header__description"><?php esc_html_e( 'Export or paste the complete Foundry JSON (Nuance, Lexicon, Archetype, Facet, Option Pages, Site Profile).', 'utility-for-generatepress' ); ?></p>
+							</div>
+							<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=utilfoge_export_foundry_bundle' ), 'utilfoge_export_foundry_bundle' ) ); ?>" class="gp-button gp-button--small gp-button--quiet"><?php esc_html_e( 'Download JSON', 'utility-for-generatepress' ); ?></a>
 						</div>
-					</div>
-				</form>
-			</div>
+						<textarea name="foundry_bundle_json" rows="12" class="gp-text-area uf-mono" style="font-size:12px;"><?php echo esc_textarea( (string) wp_json_encode( $bundle, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) ); ?></textarea>
+						<div style="margin-top:16px;">
+							<button type="submit" class="gp-button gp-button--medium gp-button--primary"><?php esc_html_e( 'Import bundle', 'utility-for-generatepress' ); ?></button>
+						</div>
+					</form>
+				</div>
+			</main>
 		</div>
 		<?php
+		UTILFOGE_Admin_UI::render_import_modal(
+			'uf-foundry-import-modal',
+			__( 'Import Foundry bundle', 'utility-for-generatepress' ),
+			'utilfoge_import_foundry_bundle',
+			'utilfoge_import_foundry_bundle',
+			__( 'Upload or paste a Foundry Config-as-Code JSON bundle.', 'utility-for-generatepress' )
+		);
 	}
 }

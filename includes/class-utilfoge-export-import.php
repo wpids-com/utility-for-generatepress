@@ -1520,33 +1520,59 @@ class UTILFOGE_Export_Import {
 		?>
 		<style>
 			.utilfoge-gp-injected-box {
-				background: #fff;
-				border: 1px solid #dcdcde;
-				box-shadow: 0 1px 1px rgba(0,0,0,.04);
-				border-radius: 4px;
-				margin-bottom: 30px;
+				background: var(--gp-surface, #fff);
+				border: 1px solid var(--gp-surface-border, #dcdcde);
+				border-radius: var(--gp-radius-panel-sm, 14px);
+				margin-bottom: 32px;
+				overflow: hidden;
 			}
-			/* Remove top margin if the wrapper already gives top margin, except on full width where we need it */
 			<?php if ( $is_full_width ) : ?>
 			.utilfoge-gp-injected-box {
-				margin-top: 30px;
+				margin-top: 28px;
 			}
 			<?php endif; ?>
 			.utilfoge-gp-injected-header {
-				border-bottom: 1px solid #dcdcde;
-				padding: 15px 20px;
-				margin: 0;
-				font-size: 15px;
+				border-bottom: 1px solid var(--gp-hairline, #ebebea);
+				color: var(--gp-text-heading, #111112);
+				font-size: 14px;
 				font-weight: 600;
-				color: #1d2327;
+				margin: 0;
+				padding: 16px 24px;
 			}
 			.utilfoge-gp-injected-content {
-				padding: 20px;
+				padding: 24px;
 			}
 			.utilfoge-injected-grid {
 				display: grid;
-				grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
-				gap: 30px;
+				grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+				gap: 28px;
+			}
+			.utilfoge-gp-injected-box .button-primary,
+			.utilfoge-gp-injected-box .components-button.is-primary {
+				align-items: center;
+				background: var(--gp-accent, var(--wp-admin-theme-color, #3858e9)) !important;
+				border: 0 !important;
+				border-radius: 100px !important;
+				color: #fff !important;
+				display: inline-flex;
+				font-size: 13px !important;
+				font-weight: 500 !important;
+				height: 36px !important;
+				line-height: 1 !important;
+				padding: 0 20px !important;
+				text-shadow: none !important;
+			}
+			.utilfoge-gp-injected-box input[type="file"] {
+				background: var(--gp-fill, #f5f5f7) !important;
+				border: 1px dashed var(--gp-outline, #d2d2d7) !important;
+				border-radius: var(--gp-radius-field, 10px) !important;
+				padding: 10px 12px !important;
+			}
+			.utilfoge-gp-injected-box select {
+				border: 1px solid var(--gp-outline, #d2d2d7) !important;
+				border-radius: var(--gp-radius-field, 10px) !important;
+				height: 40px !important;
+				padding: 0 12px !important;
 			}
 			@media (max-width: 782px) {
 				.utilfoge-injected-grid {
@@ -1554,8 +1580,8 @@ class UTILFOGE_Export_Import {
 				}
 				.utilfoge-injected-import-col {
 					border-left: none !important;
+					border-top: 1px solid var(--gp-hairline, #ebebea);
 					padding-left: 0 !important;
-					border-top: 1px solid #eee;
 					padding-top: 20px;
 				}
 			}
