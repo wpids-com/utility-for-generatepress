@@ -940,27 +940,33 @@ class UTILFOGE_Hook_Module {
 				<?php wp_nonce_field( 'utilfoge_inlay_save_editor' ); ?>
 
 				<header class="gp-page-header">
-					<div class="gp-page-header__inner">
-						<div class="gp-page-header__brand">
-							<a href="<?php echo esc_url( $back_url ); ?>" class="uf-editor-back">
-								&larr; <?php esc_html_e( 'Inlay', 'utility-for-generatepress' ); ?>
-							</a>
-							<span class="gp-section-label"><?php echo esc_html( ucfirst( $mode ) ); ?></span>
-							<span class="uf-status-pill <?php echo 'publish' === $post_status ? 'uf-status-pill--publish' : ''; ?>">
-								<?php echo 'publish' === $post_status ? esc_html__( 'Published', 'utility-for-generatepress' ) : esc_html__( 'Draft', 'utility-for-generatepress' ); ?>
-							</span>
-						</div>
-						<div class="uf-editor-header-actions">
-							<button type="submit" name="save_mode" value="draft" class="uf-btn-ghost"><?php esc_html_e( 'Save draft', 'utility-for-generatepress' ); ?></button>
-							<button type="submit" name="save_mode" value="publish" class="gp-button gp-button--primary"><?php echo 'publish' === $post_status ? esc_html__( 'Update', 'utility-for-generatepress' ) : esc_html__( 'Publish', 'utility-for-generatepress' ); ?></button>
-						</div>
+					<div class="gp-page-header__identity">
+						<a href="<?php echo esc_url( $back_url ); ?>" class="uf-editor-back">
+							&larr; <?php esc_html_e( 'Inlay', 'utility-for-generatepress' ); ?>
+						</a>
+						<span class="gp-section-label"><?php echo esc_html( ucfirst( $mode ) ); ?></span>
+						<span class="uf-status-pill <?php echo 'publish' === $post_status ? 'uf-status-pill--publish' : 'uf-status-pill--warn'; ?>">
+							<?php echo 'publish' === $post_status ? esc_html__( 'Published', 'utility-for-generatepress' ) : esc_html__( 'Draft', 'utility-for-generatepress' ); ?>
+						</span>
+						<?php if ( $saved_notice ) : ?>
+							<span class="uf-header-status uf-header-status--ok"><?php esc_html_e( 'Saved', 'utility-for-generatepress' ); ?></span>
+						<?php endif; ?>
+					</div>
+					<div class="uf-editor-header-actions">
+						<button type="submit" name="save_mode" value="draft" class="uf-btn-ghost"><?php esc_html_e( 'Save draft', 'utility-for-generatepress' ); ?></button>
+						<button type="submit" name="save_mode" value="publish" class="gp-button gp-button--medium gp-button--primary"><?php echo 'publish' === $post_status ? esc_html__( 'Update', 'utility-for-generatepress' ) : esc_html__( 'Publish', 'utility-for-generatepress' ); ?></button>
 					</div>
 				</header>
 
 				<main class="gp-admin-page__main">
-					<?php if ( $saved_notice ) : ?>
-						<div class="uf-notice-bar"><?php esc_html_e( 'Inlay saved', 'utility-for-generatepress' ); ?></div>
-					<?php endif; ?>
+					<?php
+					UTILFOGE_Admin_UI::render_hero(
+						array(
+							'eyebrow'  => 'hook' === $mode ? __( 'Inlay hook', 'utility-for-generatepress' ) : __( 'Inlay layout', 'utility-for-generatepress' ),
+							'headline' => 'hook' === $mode ? __( 'Inject custom markup at any GeneratePress hook', 'utility-for-generatepress' ) : __( 'Override GeneratePress layout and elements per page rule', 'utility-for-generatepress' ),
+						)
+					);
+					?>
 
 					<div class="uf-editor-grid">
 						<div class="uf-editor-main">
@@ -1049,18 +1055,20 @@ class UTILFOGE_Hook_Module {
 									</div>
 								</div>
 
-								<div class="gp-surface uf-editor-card">
-									<div class="uf-editor-card__header">
+								<div class="gp-surface" style="padding:0 28px 20px;">
+									<div style="padding:20px 0 12px;border-bottom:1px solid var(--gp-hairline,#ebebea);">
 										<h2 class="uf-editor-card__title"><?php esc_html_e( 'Disable elements', 'utility-for-generatepress' ); ?></h2>
 									</div>
-									<div class="uf-editor-check-grid">
-										<?php foreach ( self::get_disable_element_options() as $el_key => $el_label ) : ?>
-											<label class="uf-editor-check-item">
-												<input type="checkbox" name="utilfoge_layout_disable_elements[]" value="<?php echo esc_attr( $el_key ); ?>" <?php checked( in_array( $el_key, $disabled_els, true ) ); ?> />
-												<span><?php echo esc_html( $el_label ); ?></span>
-											</label>
-										<?php endforeach; ?>
-									</div>
+									<?php $de_idx = 0; foreach ( self::get_disable_element_options() as $el_key => $el_label ) :
+										$de_on = in_array( $el_key, $disabled_els, true );
+										$de_id = 'uf_de_' . sanitize_key( $el_key );
+										?>
+										<div class="uf-toggle-row" <?php echo 0 === $de_idx ? 'style="border-top:0;"' : ''; ?>>
+											<span class="uf-toggle-row__label"><?php echo esc_html( $el_label ); ?></span>
+											<input type="checkbox" id="<?php echo esc_attr( $de_id ); ?>" name="utilfoge_layout_disable_elements[]" value="<?php echo esc_attr( $el_key ); ?>" <?php checked( $de_on ); ?> hidden style="display:none !important;" />
+											<button type="button" class="gp-switch <?php echo $de_on ? 'is-checked' : ''; ?>" role="switch" aria-checked="<?php echo $de_on ? 'true' : 'false'; ?>" data-uf-switch="<?php echo esc_attr( $de_id ); ?>"><span class="gp-switch__knob"></span></button>
+										</div>
+										<?php ++$de_idx; endforeach; ?>
 									<p class="uf-editor-hint" style="margin-top:12px;"><?php esc_html_e( 'Uses native GeneratePress Free hooks and filters to remove selected markup cleanly.', 'utility-for-generatepress' ); ?></p>
 								</div>
 							<?php endif; ?>
@@ -1146,11 +1154,10 @@ class UTILFOGE_Hook_Module {
 										<label class="uf-editor-label" for="uf_editor_priority"><?php esc_html_e( 'Priority', 'utility-for-generatepress' ); ?></label>
 										<input id="uf_editor_priority" type="number" min="1" max="999" name="utilfoge_hook_priority" class="uf-editor-input" value="<?php echo esc_attr( (string) (int) $priority ); ?>" />
 									</div>
-									<div class="uf-editor-field">
-										<label class="uf-gb-metabox__check">
-											<input type="checkbox" name="utilfoge_execute_shortcodes" value="1" <?php checked( $exec_sc ); ?> />
-											<span><?php esc_html_e( 'Execute shortcodes', 'utility-for-generatepress' ); ?></span>
-										</label>
+									<div class="uf-toggle-row" style="border-top:0;padding:4px 0 0;">
+										<span class="uf-toggle-row__label"><?php esc_html_e( 'Execute shortcodes', 'utility-for-generatepress' ); ?></span>
+										<input type="checkbox" id="uf_editor_exec_sc" name="utilfoge_execute_shortcodes" value="1" <?php checked( $exec_sc ); ?> hidden style="display:none !important;" />
+										<button type="button" class="gp-switch <?php echo $exec_sc ? 'is-checked' : ''; ?>" role="switch" aria-checked="<?php echo $exec_sc ? 'true' : 'false'; ?>" data-uf-switch="uf_editor_exec_sc"><span class="gp-switch__knob"></span></button>
 									</div>
 								</div>
 							<?php endif; ?>

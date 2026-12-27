@@ -77,8 +77,8 @@ class UTILFOGE_Core {
 	 * @return string
 	 */
 	public static function get_menu_icon_data_uri() {
-		$svg = self::get_brand_icon_svg( '', '' );
-		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Required by WP add_menu_page() SVG icon spec.
+		$svg = self::get_brand_icon_svg( '#000000', '' );
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Used as CSS mask-image data URI so WP Admin tints icon natively with zero black flash.
 		return 'data:image/svg+xml;base64,' . base64_encode( $svg );
 	}
 

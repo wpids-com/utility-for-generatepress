@@ -749,27 +749,25 @@ class UTILFOGE_Clause_Module {
 				<?php wp_nonce_field( 'utilfoge_clause_save_editor' ); ?>
 
 				<header class="gp-page-header">
-					<div class="gp-page-header__inner">
-						<div class="gp-page-header__brand">
-							<a href="<?php echo esc_url( $back_url ); ?>" class="uf-editor-back">
-								&larr; <?php esc_html_e( 'Clause', 'utility-for-generatepress' ); ?>
-							</a>
-							<span class="gp-section-label"><?php esc_html_e( 'Condition set', 'utility-for-generatepress' ); ?></span>
-							<span class="uf-status-pill <?php echo 'publish' === $post_status ? 'uf-status-pill--publish' : ''; ?>">
-								<?php echo 'publish' === $post_status ? esc_html__( 'Published', 'utility-for-generatepress' ) : esc_html__( 'Draft', 'utility-for-generatepress' ); ?>
-							</span>
-						</div>
-						<div class="uf-editor-header-actions">
-							<button type="submit" name="save_mode" value="draft" class="uf-btn-ghost"><?php esc_html_e( 'Save draft', 'utility-for-generatepress' ); ?></button>
-							<button type="submit" name="save_mode" value="publish" class="gp-button gp-button--primary"><?php echo $post ? esc_html__( 'Update', 'utility-for-generatepress' ) : esc_html__( 'Publish', 'utility-for-generatepress' ); ?></button>
-						</div>
+					<div class="gp-page-header__identity">
+						<a href="<?php echo esc_url( $back_url ); ?>" class="uf-editor-back">
+							&larr; <?php esc_html_e( 'Clause', 'utility-for-generatepress' ); ?>
+						</a>
+						<span class="gp-section-label"><?php esc_html_e( 'Condition set', 'utility-for-generatepress' ); ?></span>
+						<span class="uf-status-pill <?php echo 'publish' === $post_status ? 'uf-status-pill--publish' : 'uf-status-pill--warn'; ?>">
+							<?php echo 'publish' === $post_status ? esc_html__( 'Published', 'utility-for-generatepress' ) : esc_html__( 'Draft', 'utility-for-generatepress' ); ?>
+						</span>
+						<?php if ( $saved_notice ) : ?>
+							<span class="uf-header-status uf-header-status--ok"><?php esc_html_e( 'Saved', 'utility-for-generatepress' ); ?></span>
+						<?php endif; ?>
+					</div>
+					<div class="uf-editor-header-actions">
+						<button type="submit" name="save_mode" value="draft" class="uf-btn-ghost"><?php esc_html_e( 'Save draft', 'utility-for-generatepress' ); ?></button>
+						<button type="submit" name="save_mode" value="publish" class="gp-button gp-button--medium gp-button--primary"><?php echo $post ? esc_html__( 'Update', 'utility-for-generatepress' ) : esc_html__( 'Publish', 'utility-for-generatepress' ); ?></button>
 					</div>
 				</header>
 
 				<main class="gp-admin-page__main">
-					<?php if ( $saved_notice ) : ?>
-						<div class="uf-notice-bar"><?php esc_html_e( 'Condition set saved', 'utility-for-generatepress' ); ?></div>
-					<?php endif; ?>
 
 					<div class="uf-editor-grid">
 						<div class="uf-editor-main">

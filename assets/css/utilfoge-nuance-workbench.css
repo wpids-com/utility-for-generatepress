@@ -1093,3 +1093,30 @@ body.foundry_page_utilfoge-nuance.uf-workbench-mode #wpfooter {
         height: auto;
     }
 }
+
+/* ── Nuance Topbar Alignment & Sidebar Select Fix ── */
+.uf-wb-topbar {
+	height: 64px !important;
+	padding: 0 24px !important;
+	border-bottom: 1px solid var(--gp-hairline, #ebebea) !important;
+	background: #ffffff !important;
+}
+.uf-wb-nav {
+	height: 64px !important;
+}
+.uf-wb-brand {
+	font-size: 15px !important;
+	font-weight: 600 !important;
+	color: var(--gp-ink, #111112) !important;
+}
+.uf-wb-sidebar select {
+	-webkit-appearance: none !important;
+	-moz-appearance: none !important;
+	appearance: none !important;
+	background: #ffffff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236b6b70' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center / 13px 13px !important;
+	padding-right: 28px !important;
+	border: 1px solid var(--gp-border-control, #d2d2d7) !important;
+	border-radius: 8px !important;
+	font-size: 12.5px !important;
+	color: var(--gp-ink, #111112) !important;
+}

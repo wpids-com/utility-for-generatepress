@@ -175,6 +175,22 @@ class UTILFOGE_Foundry {
 	public function render_sidebar_group_styles() {
 		?>
 		<style id="utilfoge-foundry-menu-groups">
+			#adminmenu #toplevel_page_utilfoge-foundry .wp-menu-image::before {
+				content: "" !important;
+				display: inline-block;
+				width: 20px;
+				height: 20px;
+				padding: 7px 0;
+				background-color: currentColor;
+				-webkit-mask: url("<?php echo esc_attr( UTILFOGE_Core::get_menu_icon_data_uri() ); ?>") no-repeat center / 18px 18px;
+				mask: url("<?php echo esc_attr( UTILFOGE_Core::get_menu_icon_data_uri() ); ?>") no-repeat center / 18px 18px;
+				opacity: 0.9;
+			}
+			#adminmenu #toplevel_page_utilfoge-foundry:hover .wp-menu-image::before,
+			#adminmenu #toplevel_page_utilfoge-foundry.wp-has-current-submenu .wp-menu-image::before,
+			#adminmenu #toplevel_page_utilfoge-foundry.current .wp-menu-image::before {
+				opacity: 1;
+			}
 			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-nuance"]),
 			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-inlay"]),
 			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-archetype"]),
@@ -329,7 +345,7 @@ class UTILFOGE_Foundry {
 			'manage_options',
 			self::MENU_SLUG,
 			array( $this, 'render_settings_page' ),
-			UTILFOGE_Core::get_menu_icon_data_uri(),
+			'none',
 			58
 		);
 
