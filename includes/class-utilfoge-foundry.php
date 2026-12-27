@@ -640,7 +640,7 @@ class UTILFOGE_Foundry {
 		<div class="gp-admin-page">
 			<?php
 			UTILFOGE_Admin_UI::render_page_header(
-				__( 'Settings', 'utility-for-generatepress' ),
+				__( 'Calibrate', 'utility-for-generatepress' ),
 				array(
 					array( 'key' => 'settings', 'label' => __( 'Calibrate', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-calibrate' ) ),
 					array( 'key' => 'utilities', 'label' => __( 'Utilities', 'utility-for-generatepress' ), 'url' => admin_url( 'themes.php?page=utilfoge-utility' ) ),
@@ -682,7 +682,17 @@ class UTILFOGE_Foundry {
 							</div>
 							<div class="gp-stat-grid__item">
 								<div class="gp-stat-grid__label"><?php esc_html_e( 'Runtime state', 'utility-for-generatepress' ); ?></div>
-								<div class="gp-stat-grid__value"><span class="gp-status-line"><span class="gp-status-dot <?php echo self::is_active() ? '' : 'gp-status-dot--idle'; ?>"></span><?php echo esc_html( self::get_runtime_state() ); ?></span></div>
+								<?php
+								$rt_key    = self::get_runtime_state();
+								$rt_labels = array(
+									'exclusive_free' => __( 'Active (Free stack)', 'utility-for-generatepress' ),
+									'halted_pro'     => __( 'Paused (Pro detected)', 'utility-for-generatepress' ),
+									'missing_gb'     => __( 'Paused (GenerateBlocks missing)', 'utility-for-generatepress' ),
+									'disabled'       => __( 'Disabled', 'utility-for-generatepress' ),
+								);
+								$rt_text   = isset( $rt_labels[ $rt_key ] ) ? $rt_labels[ $rt_key ] : $rt_key;
+								?>
+								<div class="gp-stat-grid__value"><span class="gp-status-line"><span class="gp-status-dot <?php echo self::is_active() ? '' : 'gp-status-dot--idle'; ?>"></span><?php echo esc_html( $rt_text ); ?></span></div>
 							</div>
 							<div class="gp-stat-grid__item">
 								<div class="gp-stat-grid__label"><?php esc_html_e( 'Pro plugins', 'utility-for-generatepress' ); ?></div>

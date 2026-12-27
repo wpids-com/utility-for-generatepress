@@ -1119,9 +1119,11 @@ class UTILFOGE_Nuance_Module {
 							<?php esc_html_e( 'Nuance', 'utility-for-generatepress' ); ?>
 						</h1>
 						<nav class="uf-wb-nav" aria-label="<?php esc_attr_e( 'Nuance navigation', 'utility-for-generatepress' ); ?>">
-							<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-nuance&tab=design_system' ) ); ?>" data-wb-lens="design_system" class="<?php echo 'design_system' === $tab ? 'is-active' : ''; ?>"><?php esc_html_e( 'Design System', 'utility-for-generatepress' ); ?></a>
-							<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-nuance&tab=blocks_elements' ) ); ?>" data-wb-lens="blocks_elements" class="<?php echo 'blocks_elements' === $tab ? 'is-active' : ''; ?>"><?php esc_html_e( 'Blocks Elements', 'utility-for-generatepress' ); ?></a>
-							<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-nuance&tab=theme_templates' ) ); ?>" data-wb-lens="theme_templates" class="<?php echo 'theme_templates' === $tab ? 'is-active' : ''; ?>"><?php esc_html_e( 'Theme Templates', 'utility-for-generatepress' ); ?></a>
+							<div class="uf-wb-segmented uf-wb-lens-group" role="group" aria-label="<?php esc_attr_e( 'Workbench view', 'utility-for-generatepress' ); ?>">
+								<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-nuance&tab=design_system' ) ); ?>" data-wb-lens="design_system" class="uf-wb-seg-link <?php echo 'design_system' === $tab ? 'is-active' : ''; ?>"><?php esc_html_e( 'Design System', 'utility-for-generatepress' ); ?></a>
+								<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-nuance&tab=blocks_elements' ) ); ?>" data-wb-lens="blocks_elements" class="uf-wb-seg-link <?php echo 'blocks_elements' === $tab ? 'is-active' : ''; ?>"><?php esc_html_e( 'Blocks Elements', 'utility-for-generatepress' ); ?></a>
+								<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-nuance&tab=theme_templates' ) ); ?>" data-wb-lens="theme_templates" class="uf-wb-seg-link <?php echo 'theme_templates' === $tab ? 'is-active' : ''; ?>"><?php esc_html_e( 'Theme Templates', 'utility-for-generatepress' ); ?></a>
+							</div>
 							<span class="uf-wb-nav-sep" aria-hidden="true"></span>
 							<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-nuance&tab=json' ) ); ?>"><?php esc_html_e( 'JSON', 'utility-for-generatepress' ); ?></a>
 							<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-nuance&tab=child_theme' ) ); ?>"><?php esc_html_e( 'Child Theme', 'utility-for-generatepress' ); ?></a>
@@ -1129,7 +1131,7 @@ class UTILFOGE_Nuance_Module {
 					</div>
 					<div class="uf-wb-topbar__right">
 						<div class="uf-wb-segmented" role="group" aria-label="<?php esc_attr_e( 'Canvas mode', 'utility-for-generatepress' ); ?>">
-							<button type="button" id="uf-wb-mode-nuance" class="is-active"><?php esc_html_e( 'Nuance', 'utility-for-generatepress' ); ?></button>
+							<button type="button" id="uf-wb-mode-nuance" class="is-active"><?php esc_html_e( 'Workbench', 'utility-for-generatepress' ); ?></button>
 							<button type="button" id="uf-wb-mode-site"><?php esc_html_e( 'Site Preview', 'utility-for-generatepress' ); ?></button>
 						</div>
 						<button type="button" class="components-button is-primary uf-wb-save-btn" id="uf-wb-top-save">
@@ -1185,9 +1187,7 @@ class UTILFOGE_Nuance_Module {
 			UTILFOGE_Admin_UI::render_page_header(
 				__( 'Nuance', 'utility-for-generatepress' ),
 				array(
-					array( 'key' => 'design_system', 'label' => __( 'Design System', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-nuance&tab=design_system' ) ),
-					array( 'key' => 'blocks_elements', 'label' => __( 'Blocks Elements', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-nuance&tab=blocks_elements' ) ),
-					array( 'key' => 'theme_templates', 'label' => __( 'Theme Templates', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-nuance&tab=theme_templates' ) ),
+					array( 'key' => 'design_system', 'label' => __( 'Workbench', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-nuance&tab=design_system' ) ),
 					array( 'key' => 'json', 'label' => __( 'JSON', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-nuance&tab=json' ) ),
 					array( 'key' => 'child_theme', 'label' => __( 'Child Theme', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-nuance&tab=child_theme' ) ),
 				),
@@ -1277,10 +1277,11 @@ class UTILFOGE_Nuance_Module {
 
 						<div class="uf-editor-divider"></div>
 
-						<label class="uf-gb-metabox__check">
-							<input type="checkbox" name="activate_now" value="1" checked="checked" />
-							<span><?php esc_html_e( 'Activate immediately after building (copies GeneratePress logo, menus, and Additional CSS).', 'utility-for-generatepress' ); ?></span>
-						</label>
+						<div class="uf-toggle-row" style="border-top:0;padding:4px 0;">
+							<span class="uf-toggle-row__label"><?php esc_html_e( 'Activate immediately after building (copies GeneratePress logo, menus, and Additional CSS).', 'utility-for-generatepress' ); ?></span>
+							<input type="checkbox" id="uf_child_activate_now" name="activate_now" value="1" checked="checked" hidden style="display:none !important;" />
+							<button type="button" class="gp-switch is-checked" role="switch" aria-checked="true" data-uf-switch="uf_child_activate_now"><span class="gp-switch__knob"></span></button>
+						</div>
 
 						<div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;">
 							<?php if ( ! $is_readonly ) : ?>

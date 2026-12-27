@@ -1857,3 +1857,90 @@ body.utilfoge-gp-shell .gp-page-header {
 	font-weight: 400;
 	color: var(--gp-ink, #111112);
 }
+
+/* ── Bulletproof Double-Caret Fix across ALL Foundry <select> controls ── */
+#wpbody-content body.utilfoge-gp-shell select.uf-editor-select,
+body.utilfoge-gp-shell #wpbody-content select.uf-editor-select,
+body.utilfoge-gp-shell #wpbody-content .gp-dialog select.uf-editor-select,
+body.utilfoge-gp-shell .uf-wb-sidebar #uf-wb-style-cat,
+body.utilfoge-gp-shell .uf-wb-sidebar select {
+	-webkit-appearance: none !important;
+	-moz-appearance: none !important;
+	appearance: none !important;
+	background: #ffffff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236b6b70' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center / 14px 14px !important;
+	padding-right: 34px !important;
+}
+#wpbody-content .gp-select__control,
+body.utilfoge-gp-shell #wpbody-content select.gp-select__control,
+body.utilfoge-gp-shell select.gp-select__control {
+	-webkit-appearance: none !important;
+	-moz-appearance: none !important;
+	appearance: none !important;
+	background-image: none !important;
+	background-color: var(--gp-white, #ffffff) !important;
+}
+
+/* Selectable weight pill chips (Glyph > Google Fonts) */
+.uf-weight-pill {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	cursor: pointer;
+}
+.uf-weight-pill input[type="checkbox"] {
+	position: absolute !important;
+	opacity: 0 !important;
+	pointer-events: none !important;
+	width: 0 !important;
+	height: 0 !important;
+	margin: 0 !important;
+}
+.uf-weight-pill span {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 52px;
+	height: 34px;
+	padding: 0 14px;
+	border-radius: 999px;
+	border: 1px solid var(--gp-border-control, #d2d2d7);
+	background: var(--gp-white, #ffffff);
+	color: var(--gp-ink-2, #6e6e73);
+	font-size: 13px;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+	transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.uf-weight-pill:hover span {
+	border-color: var(--gp-ink-3, #6b6b70);
+	color: var(--gp-ink, #111112);
+}
+.uf-weight-pill input[type="checkbox"]:checked + span {
+	background: var(--gp-accent, #3858e9);
+	border-color: var(--gp-accent, #3858e9);
+	color: #ffffff;
+}
+
+/* Styled file upload input matching GB controls (Glyph > Upload font) */
+body.utilfoge-gp-shell input[type="file"].uf-file-input {
+	width: 100%;
+	padding: 14px;
+	border: 1px dashed var(--gp-border-control, #d2d2d7);
+	border-radius: 10px;
+	background: var(--gp-fill, #f5f5f7);
+	font-size: 13px;
+	color: var(--gp-ink-2, #6e6e73);
+	cursor: pointer;
+	box-sizing: border-box;
+}
+body.utilfoge-gp-shell input[type="file"].uf-file-input::file-selector-button {
+	margin-right: 12px;
+	padding: 6px 14px;
+	border-radius: 999px;
+	border: 1px solid var(--gp-border-control, #d2d2d7);
+	background: #ffffff;
+	color: var(--gp-ink, #111112);
+	font-size: 12.5px;
+	font-weight: 500;
+	cursor: pointer;
+}

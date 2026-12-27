@@ -729,7 +729,7 @@ class UTILFOGE_Clause_Module {
 		}
 		$saved_notice = isset( $_GET['clause_status'] ) && 'saved' === sanitize_key( wp_unslash( $_GET['clause_status'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$title        = $post ? $post->post_title : '';
-		$post_status  = $post ? $post->post_status : 'publish';
+		$post_status  = $post ? $post->post_status : 'draft';
 		$logic        = $post && 'all' === get_post_meta( $post->ID, self::META_LOGIC, true ) ? 'all' : 'any';
 		$rules        = $post ? self::get_rules( $post->ID ) : array();
 		if ( empty( $rules ) ) {

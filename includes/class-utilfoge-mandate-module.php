@@ -366,7 +366,7 @@ class UTILFOGE_Mandate_Module {
 		$id       = isset( $_GET['id'] ) ? sanitize_key( wp_unslash( $_GET['id'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$pf       = ( '' !== $id && isset( $profiles[ $id ] ) ) ? $profiles[ $id ] : array();
 		$status   = isset( $_GET['mandate_status'] ) ? sanitize_key( wp_unslash( $_GET['mandate_status'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$is_pub   = empty( $pf ) || 'publish' === ( $pf['status'] ?? 'draft' );
+		$is_pub   = ! empty( $pf ) && 'publish' === ( $pf['status'] ?? 'draft' );
 		$perms    = isset( $pf['permissions'] ) && is_array( $pf['permissions'] ) ? $pf['permissions'] : array();
 		$sel_role = isset( $pf['roles'] ) && is_array( $pf['roles'] ) ? $pf['roles'] : array( 'editor' );
 		$sel_pt   = isset( $pf['post_types'] ) && is_array( $pf['post_types'] ) ? $pf['post_types'] : array( 'page', 'post' );

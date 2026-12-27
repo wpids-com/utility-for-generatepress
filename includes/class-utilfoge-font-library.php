@@ -1044,9 +1044,9 @@ class UTILFOGE_Font_Library {
 								<span class="uf-editor-label"><?php esc_html_e( 'Weights', 'utility-for-generatepress' ); ?></span>
 								<div style="display:flex;flex-wrap:wrap;gap:8px;">
 									<?php foreach ( array( '300', '400', '500', '600', '700', '800' ) as $w ) : ?>
-										<label class="uf-editor-check-item" style="padding:6px 12px;">
+										<label class="uf-weight-pill">
 											<input type="checkbox" name="weights[]" value="<?php echo esc_attr( $w ); ?>" <?php checked( in_array( $w, array( '400', '500', '600', '700' ), true ) ); ?> />
-											<span class="uf-gb-metabox__mono"><?php echo esc_html( $w ); ?></span>
+											<span><?php echo esc_html( $w ); ?></span>
 										</label>
 									<?php endforeach; ?>
 								</div>
@@ -1144,18 +1144,30 @@ class UTILFOGE_Font_Library {
 							</div>
 							<div class="uf-editor-field" style="margin-top:14px;">
 								<label class="uf-editor-label" for="uf_font_file"><?php esc_html_e( 'Font file (.woff2 recommended, .woff supported)', 'utility-for-generatepress' ); ?></label>
-								<input id="uf_font_file" type="file" name="font_file" accept=".woff2,.woff" required />
+								<input id="uf_font_file" type="file" name="font_file" class="uf-file-input" accept=".woff2,.woff" required />
 							</div>
 							<div class="uf-editor-divider"></div>
-							<div style="display:flex;gap:24px;flex-wrap:wrap;">
-								<label class="uf-gb-metabox__check">
-									<input type="checkbox" name="sync_gp" value="1" checked="checked" />
-									<span><?php esc_html_e( 'Sync to GeneratePress Customizer Font Manager', 'utility-for-generatepress' ); ?></span>
-								</label>
-								<label class="uf-gb-metabox__check">
-									<input type="checkbox" name="preload" value="1" />
-									<span><?php esc_html_e( 'Preload .woff2 in document head', 'utility-for-generatepress' ); ?></span>
-								</label>
+							<div class="uf-toggle-group">
+								<div class="gp-list-row gp-list-row--first">
+									<div class="gp-list-row__content">
+										<div class="gp-list-row__title"><?php esc_html_e( 'Sync to GeneratePress Customizer', 'utility-for-generatepress' ); ?></div>
+										<div class="gp-list-row__description"><?php esc_html_e( 'Registers this family inside Font Manager without querying Google CDN.', 'utility-for-generatepress' ); ?></div>
+									</div>
+									<div class="gp-switch-row">
+										<input type="checkbox" id="uf_up_sync_gp" name="sync_gp" value="1" checked="checked" hidden style="display:none !important;" />
+										<button type="button" class="gp-switch is-checked" role="switch" aria-checked="true" data-uf-switch="uf_up_sync_gp"><span class="gp-switch__knob"></span></button>
+									</div>
+								</div>
+								<div class="gp-list-row">
+									<div class="gp-list-row__content">
+										<div class="gp-list-row__title"><?php esc_html_e( 'Preload font files', 'utility-for-generatepress' ); ?></div>
+										<div class="gp-list-row__description"><?php esc_html_e( 'Adds preload links in the document head for .woff2 files.', 'utility-for-generatepress' ); ?></div>
+									</div>
+									<div class="gp-switch-row">
+										<input type="checkbox" id="uf_up_preload" name="preload" value="1" hidden style="display:none !important;" />
+										<button type="button" class="gp-switch" role="switch" aria-checked="false" data-uf-switch="uf_up_preload"><span class="gp-switch__knob"></span></button>
+									</div>
+								</div>
 							</div>
 						</form>
 					</div>

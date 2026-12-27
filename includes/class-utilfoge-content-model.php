@@ -1073,17 +1073,34 @@ class UTILFOGE_Content_Model {
 								<div class="gp-field"><label class="uf-field-label" for="cpt_icon"><?php esc_html_e( 'Menu icon (Dashicon)', 'utility-for-generatepress' ); ?></label><input id="cpt_icon" type="text" name="cpt_icon" class="gp-text-input uf-mono" value="<?php echo esc_attr( $active['menu_icon'] ?? 'dashicons-admin-post' ); ?>" /></div>
 								<div class="gp-field">
 									<span class="uf-field-label"><?php esc_html_e( 'Visibility', 'utility-for-generatepress' ); ?></span>
-									<div style="display:flex;gap:16px;padding-top:10px;">
-										<label><input type="checkbox" name="cpt_public" value="1" <?php checked( empty( $active ) || ! empty( $active['public'] ) ); ?> /> <?php esc_html_e( 'Public', 'utility-for-generatepress' ); ?></label>
-										<label><input type="checkbox" name="cpt_archive" value="1" <?php checked( empty( $active ) || ! empty( $active['has_archive'] ) ); ?> /> <?php esc_html_e( 'Has archive', 'utility-for-generatepress' ); ?></label>
+									<?php
+									$vis_pub = empty( $active ) || ! empty( $active['public'] );
+									$vis_arc = empty( $active ) || ! empty( $active['has_archive'] );
+									?>
+									<div class="uf-toggle-row">
+										<span class="uf-toggle-row__label"><?php esc_html_e( 'Public', 'utility-for-generatepress' ); ?></span>
+										<input type="checkbox" id="uf_cpt_public" name="cpt_public" value="1" <?php checked( $vis_pub ); ?> hidden style="display:none !important;" />
+										<button type="button" class="gp-switch <?php echo $vis_pub ? 'is-checked' : ''; ?>" role="switch" aria-checked="<?php echo $vis_pub ? 'true' : 'false'; ?>" data-uf-switch="uf_cpt_public"><span class="gp-switch__knob"></span></button>
+									</div>
+									<div class="uf-toggle-row">
+										<span class="uf-toggle-row__label"><?php esc_html_e( 'Has archive', 'utility-for-generatepress' ); ?></span>
+										<input type="checkbox" id="uf_cpt_archive" name="cpt_archive" value="1" <?php checked( $vis_arc ); ?> hidden style="display:none !important;" />
+										<button type="button" class="gp-switch <?php echo $vis_arc ? 'is-checked' : ''; ?>" role="switch" aria-checked="<?php echo $vis_arc ? 'true' : 'false'; ?>" data-uf-switch="uf_cpt_archive"><span class="gp-switch__knob"></span></button>
 									</div>
 								</div>
 							</div>
 							<div class="gp-field" style="margin-top:16px;">
 								<span class="uf-field-label"><?php esc_html_e( 'Supports', 'utility-for-generatepress' ); ?></span>
-								<div style="display:flex;flex-wrap:wrap;gap:16px;padding-top:4px;">
-									<?php foreach ( array( 'title' => 'Title', 'editor' => 'Editor', 'thumbnail' => 'Featured Image', 'excerpt' => 'Excerpt', 'custom-fields' => 'Custom Fields', 'revisions' => 'Revisions' ) as $sk => $sl ) : ?>
-										<label><input type="checkbox" name="cpt_supports[]" value="<?php echo esc_attr( $sk ); ?>" <?php checked( in_array( $sk, $supps, true ) ); ?> /> <?php echo esc_html( $sl ); ?></label>
+								<div class="uf-mandate-scope-grid" style="gap:0 32px;margin-top:4px;">
+									<?php foreach ( array( 'title' => 'Title', 'editor' => 'Editor', 'thumbnail' => 'Featured Image', 'excerpt' => 'Excerpt', 'custom-fields' => 'Custom Fields', 'revisions' => 'Revisions' ) as $sk => $sl ) :
+										$s_on = in_array( $sk, $supps, true );
+										$s_id = 'uf_cpt_sup_' . sanitize_key( $sk );
+										?>
+										<div class="uf-toggle-row">
+											<span class="uf-toggle-row__label"><?php echo esc_html( $sl ); ?></span>
+											<input type="checkbox" id="<?php echo esc_attr( $s_id ); ?>" name="cpt_supports[]" value="<?php echo esc_attr( $sk ); ?>" <?php checked( $s_on ); ?> hidden style="display:none !important;" />
+											<button type="button" class="gp-switch <?php echo $s_on ? 'is-checked' : ''; ?>" role="switch" aria-checked="<?php echo $s_on ? 'true' : 'false'; ?>" data-uf-switch="<?php echo esc_attr( $s_id ); ?>"><span class="gp-switch__knob"></span></button>
+										</div>
 									<?php endforeach; ?>
 								</div>
 							</div>
@@ -1439,11 +1456,14 @@ class UTILFOGE_Content_Model {
 										if ( 'attachment' === $pt_slug ) {
 											continue;
 										}
+										$pt_on = in_array( $pt_slug, $sel_pts, true );
+										$pt_id = 'uf_fg_pt_' . sanitize_key( $pt_slug );
 										?>
-										<label class="uf-editor-check-item" style="padding:6px 10px;">
-											<input type="checkbox" name="fg_post_types[]" value="<?php echo esc_attr( $pt_slug ); ?>" <?php checked( in_array( $pt_slug, $sel_pts, true ) ); ?> />
-											<span><?php echo esc_html( $pt_obj->labels->name ); ?></span>
-										</label>
+										<div class="uf-toggle-row" style="width:100%;">
+											<span class="uf-toggle-row__label"><?php echo esc_html( $pt_obj->labels->name ); ?></span>
+											<input type="checkbox" id="<?php echo esc_attr( $pt_id ); ?>" name="fg_post_types[]" value="<?php echo esc_attr( $pt_slug ); ?>" <?php checked( $pt_on ); ?> hidden style="display:none !important;" />
+											<button type="button" class="gp-switch <?php echo $pt_on ? 'is-checked' : ''; ?>" role="switch" aria-checked="<?php echo $pt_on ? 'true' : 'false'; ?>" data-uf-switch="<?php echo esc_attr( $pt_id ); ?>"><span class="gp-switch__knob"></span></button>
+										</div>
 									<?php endforeach; ?>
 								</div>
 							</div>
