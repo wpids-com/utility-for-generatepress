@@ -46,9 +46,11 @@ class UTILFOGE_Font_Library {
 		add_action( 'wp_head', array( $this, 'output_preload_links' ), 2 );
 		add_action( 'wp_head', array( $this, 'output_font_face_css' ), 5 );
 		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_editor_font_css' ), 20 );
+		add_filter( 'block_editor_settings_all', array( $this, 'filter_block_editor_settings' ), 20 );
 		add_action( 'admin_head', array( $this, 'output_admin_preview_css' ), 20 );
 
 		add_action( 'admin_post_utilfoge_font_upload', array( $this, 'handle_upload' ) );
+		add_action( 'admin_post_utilfoge_font_install_google', array( $this, 'handle_install_google' ) );
 		add_action( 'admin_post_utilfoge_font_row_action', array( $this, 'handle_row_action' ) );
 		add_action( 'admin_post_utilfoge_font_import_wp', array( $this, 'handle_import_wp_font' ) );
 		add_action( 'admin_post_utilfoge_font_export', array( $this, 'handle_export' ) );
@@ -189,10 +191,248 @@ class UTILFOGE_Font_Library {
 				if ( '' === $safe_u ) {
 					continue;
 				}
-				$css .= "@font-face{font-family:'{$family}';font-style:{$style};font-weight:{$weight};font-display:swap;src:url('{$safe_u}') format('{$format}');}\n";
+				$range_css = ! empty( $face['unicode_range'] ) ? 'unicode-range:' . sanitize_text_field( (string) $face['unicode_range'] ) . ';' : '';
+				$css      .= "@font-face{font-family:'{$family}';font-style:{$style};font-weight:{$weight};font-display:swap;src:url('{$safe_u}') format('{$format}');{$range_css}}\n";
 			}
 		}
 		return $css;
+	}
+
+	/**
+	 * Inject `@font-face` CSS into Block Editor settings so GenerateBlocks iframe canvas renders local fonts.
+	 *
+	 * @param array $settings Editor settings array.
+	 * @return array
+	 */
+	public function filter_block_editor_settings( $settings ) {
+		$css = self::build_font_face_css();
+		if ( '' === $css || ! is_array( $settings ) ) {
+			return $settings;
+		}
+		if ( ! isset( $settings['styles'] ) || ! is_array( $settings['styles'] ) ) {
+			$settings['styles'] = array();
+		}
+		$settings['styles'][] = array(
+			'css'            => $css,
+			'__unstableType' => 'theme',
+			'source'         => 'utilfoge-glyph',
+		);
+		return $settings;
+	}
+
+	/**
+	 * Build a Google Fonts CSS2 stylesheet URL for the requested family, weights, and italic flag.
+	 *
+	 * @param string             $family         Google Font family name (e.g. "Plus Jakarta Sans").
+	 * @param array<int, string> $weights        Numeric weights (e.g. ['400', '600', '700']).
+	 * @param bool               $include_italic Whether to include italic variants.
+	 * @return string
+	 */
+	public static function build_google_css_url( $family, $weights = array( '400', '700' ), $include_italic = false ) {
+		$clean_name = trim( preg_replace( '/\s+/', ' ', (string) $family ) );
+		if ( '' === $clean_name ) {
+			return '';
+		}
+		$clean_weights = array();
+		foreach ( (array) $weights as $w ) {
+			$num = preg_replace( '/[^0-9]/', '', (string) $w );
+			if ( '' !== $num && ! in_array( $num, $clean_weights, true ) ) {
+				$clean_weights[] = $num;
+			}
+		}
+		sort( $clean_weights, SORT_NUMERIC );
+		if ( empty( $clean_weights ) ) {
+			$clean_weights = array( '400' );
+		}
+
+		$encoded = str_replace( ' ', '+', $clean_name );
+		if ( $include_italic ) {
+			$pairs = array();
+			foreach ( $clean_weights as $w ) {
+				$pairs[] = '0,' . $w;
+			}
+			foreach ( $clean_weights as $w ) {
+				$pairs[] = '1,' . $w;
+			}
+			$axis = 'ital,wght@' . implode( ';', $pairs );
+		} else {
+			$axis = 'wght@' . implode( ';', $clean_weights );
+		}
+
+		return 'https://fonts.googleapis.com/css2?family=' . $encoded . ':' . $axis . '&display=swap';
+	}
+
+	/**
+	 * Parse Google Fonts CSS2 response into structured `@font-face` entries.
+	 * Only allows `https://fonts.gstatic.com/` `.woff2` sources.
+	 *
+	 * @param string             $css             Raw CSS2 response body.
+	 * @param array<int, string> $allowed_subsets Allowed subset labels (empty = all).
+	 * @return array<int, array{subset: string, style: string, weight: string, url: string, unicode_range: string}>
+	 */
+	public static function parse_google_css_faces( $css, $allowed_subsets = array( 'latin' ) ) {
+		$results = array();
+		if ( ! is_string( $css ) || '' === trim( $css ) ) {
+			return $results;
+		}
+
+		$pattern = '/(?:\/\*\s*([a-z0-9-]+)\s*\*\/\s*)?@font-face\s*\{([^}]+)\}/i';
+		if ( ! preg_match_all( $pattern, $css, $matches, PREG_SET_ORDER ) ) {
+			return $results;
+		}
+
+		foreach ( $matches as $m ) {
+			$subset = isset( $m[1] ) && '' !== $m[1] ? strtolower( trim( $m[1] ) ) : 'default';
+			if ( ! empty( $allowed_subsets ) && 'default' !== $subset && ! in_array( $subset, $allowed_subsets, true ) ) {
+				continue;
+			}
+			$block = (string) $m[2];
+
+			$style  = 'normal';
+			$weight = '400';
+			$url    = '';
+			$range  = '';
+
+			if ( preg_match( '/font-style\s*:\s*(normal|italic)/i', $block, $sm ) ) {
+				$style = strtolower( $sm[1] );
+			}
+			if ( preg_match( '/font-weight\s*:\s*([0-9]+(?:\s+[0-9]+)?)/i', $block, $wm ) ) {
+				$weight = trim( $wm[1] );
+			}
+			if ( preg_match( '/src\s*:\s*url\(\s*[\'"]?(https:\/\/fonts\.gstatic\.com\/[^\'")\s]+\.woff2)[\'"]?\s*\)/i', $block, $um ) ) {
+				$url = trim( $um[1] );
+			}
+			if ( preg_match( '/unicode-range\s*:\s*([^;]+)/i', $block, $rm ) ) {
+				$range = trim( $rm[1] );
+			}
+
+			if ( '' === $url ) {
+				continue;
+			}
+			$results[] = array(
+				'subset'        => $subset,
+				'style'         => $style,
+				'weight'        => $weight,
+				'url'           => $url,
+				'unicode_range' => $range,
+			);
+		}
+
+		return $results;
+	}
+
+	/**
+	 * Download a Google Font family locally into `uploads/utilfoge-fonts/<slug>/`
+	 * and register it inside Glyph (zero external requests on frontend).
+	 */
+	public function handle_install_google() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Unauthorized.', 'utility-for-generatepress' ) );
+		}
+		check_admin_referer( 'utilfoge_font_install_google' );
+
+		$family         = isset( $_POST['google_family'] ) ? sanitize_text_field( wp_unslash( $_POST['google_family'] ) ) : '';
+		$category       = isset( $_POST['font_category'] ) ? sanitize_key( wp_unslash( $_POST['font_category'] ) ) : 'sans-serif';
+		$raw_weights    = isset( $_POST['weights'] ) && is_array( $_POST['weights'] ) ? wp_unslash( $_POST['weights'] ) : array( '400', '700' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$include_italic = ! empty( $_POST['include_italic'] );
+		$subset_mode    = isset( $_POST['subset_mode'] ) ? sanitize_key( wp_unslash( $_POST['subset_mode'] ) ) : 'latin';
+		$sync_gp        = ! empty( $_POST['sync_gp'] );
+		$preload        = ! empty( $_POST['preload'] );
+
+		if ( '' === $family ) {
+			wp_safe_redirect( add_query_arg( 'font_status', 'invalid', admin_url( 'admin.php?page=utilfoge-fonts&tab=google' ) ) );
+			exit;
+		}
+
+		$css_url = self::build_google_css_url( $family, $raw_weights, $include_italic );
+		if ( '' === $css_url ) {
+			wp_safe_redirect( add_query_arg( 'font_status', 'invalid', admin_url( 'admin.php?page=utilfoge-fonts&tab=google' ) ) );
+			exit;
+		}
+
+		$response = wp_remote_get(
+			$css_url,
+			array(
+				'timeout' => 20,
+				'headers' => array(
+					'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+				),
+			)
+		);
+		if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
+			wp_safe_redirect( add_query_arg( 'font_status', 'google_error', admin_url( 'admin.php?page=utilfoge-fonts&tab=google' ) ) );
+			exit;
+		}
+
+		$allowed_subsets = array( 'latin' );
+		if ( 'latin_ext' === $subset_mode ) {
+			$allowed_subsets = array( 'latin', 'latin-ext' );
+		} elseif ( 'all' === $subset_mode ) {
+			$allowed_subsets = array();
+		}
+
+		$parsed = self::parse_google_css_faces( (string) wp_remote_retrieve_body( $response ), $allowed_subsets );
+		if ( empty( $parsed ) ) {
+			wp_safe_redirect( add_query_arg( 'font_status', 'google_empty', admin_url( 'admin.php?page=utilfoge-fonts&tab=google' ) ) );
+			exit;
+		}
+
+		$slug       = sanitize_title( $family );
+		$upload_dir = wp_upload_dir();
+		$target_dir = trailingslashit( $upload_dir['basedir'] ) . self::FONT_DIR . '/' . $slug;
+		$target_url = trailingslashit( $upload_dir['baseurl'] ) . self::FONT_DIR . '/' . $slug;
+		if ( ! wp_mkdir_p( $target_dir ) ) {
+			wp_safe_redirect( add_query_arg( 'font_status', 'upload_error', admin_url( 'admin.php?page=utilfoge-fonts&tab=google' ) ) );
+			exit;
+		}
+
+		$saved_faces = array();
+		foreach ( $parsed as $idx => $face ) {
+			$font_res = wp_remote_get( $face['url'], array( 'timeout' => 25 ) );
+			if ( is_wp_error( $font_res ) || 200 !== (int) wp_remote_retrieve_response_code( $font_res ) ) {
+				continue;
+			}
+			$body = (string) wp_remote_retrieve_body( $font_res );
+			if ( '' === $body ) {
+				continue;
+			}
+			$safe_w    = preg_replace( '/[^0-9]+/', '-', $face['weight'] );
+			$file_name = sanitize_file_name( $slug . '-' . $face['subset'] . '-' . $safe_w . '-' . $face['style'] . '-' . $idx . '.woff2' );
+			$file_path = trailingslashit( $target_dir ) . $file_name;
+
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+			if ( false === file_put_contents( $file_path, $body ) ) {
+				continue;
+			}
+			$saved_faces[] = array(
+				'weight'        => $face['weight'],
+				'style'         => $face['style'],
+				'format'        => 'woff2',
+				'subset'        => $face['subset'],
+				'unicode_range' => $face['unicode_range'],
+				'url'           => wp_make_link_relative( trailingslashit( $target_url ) . $file_name ),
+			);
+		}
+
+		if ( empty( $saved_faces ) ) {
+			wp_safe_redirect( add_query_arg( 'font_status', 'google_error', admin_url( 'admin.php?page=utilfoge-fonts&tab=google' ) ) );
+			exit;
+		}
+
+		$fonts          = self::get_fonts();
+		$fonts[ $slug ] = array(
+			'name'     => $family,
+			'slug'     => $slug,
+			'category' => in_array( $category, array( 'sans-serif', 'serif', 'monospace', 'display', 'handwriting' ), true ) ? $category : 'sans-serif',
+			'source'   => 'google_local',
+			'sync_gp'  => $sync_gp,
+			'preload'  => $preload,
+			'faces'    => $saved_faces,
+		);
+		self::save_fonts( $fonts );
+
+		wp_safe_redirect( add_query_arg( 'font_status', 'saved', admin_url( 'admin.php?page=utilfoge-fonts' ) ) );
+		exit;
 	}
 
 	/**
@@ -521,6 +761,7 @@ class UTILFOGE_Font_Library {
 
 		$tabs = array(
 			array( 'key' => 'installed', 'label' => __( 'Installed fonts', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-fonts&tab=installed' ) ),
+			array( 'key' => 'google', 'label' => __( 'Google Fonts', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-fonts&tab=google' ) ),
 			array( 'key' => 'upload', 'label' => __( 'Upload font', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-fonts&tab=upload' ) ),
 		);
 		if ( $has_wp_fonts ) {
@@ -534,11 +775,117 @@ class UTILFOGE_Font_Library {
 					<div class="uf-notice-bar"><?php esc_html_e( 'Glyph updated and synced with GeneratePress Customizer.', 'utility-for-generatepress' ); ?></div>
 				<?php elseif ( 'bad_ext' === $status ) : ?>
 					<div class="uf-notice-bar uf-notice-bar--error"><?php esc_html_e( 'Only .woff2 and .woff font files are supported.', 'utility-for-generatepress' ); ?></div>
+				<?php elseif ( 'google_error' === $status ) : ?>
+					<div class="uf-notice-bar uf-notice-bar--error"><?php esc_html_e( 'Could not download font files from Google Fonts. Check the exact family name and server outbound access.', 'utility-for-generatepress' ); ?></div>
+				<?php elseif ( 'google_empty' === $status ) : ?>
+					<div class="uf-notice-bar uf-notice-bar--error"><?php esc_html_e( 'No matching .woff2 font faces found for that family and weight selection.', 'utility-for-generatepress' ); ?></div>
 				<?php elseif ( 'upload_error' === $status || 'invalid' === $status ) : ?>
 					<div class="uf-notice-bar uf-notice-bar--error"><?php esc_html_e( 'Could not save font. Check the family name and file.', 'utility-for-generatepress' ); ?></div>
 				<?php endif; ?>
 
-				<?php if ( 'upload' === $tab ) : ?>
+				<?php if ( 'google' === $tab ) : ?>
+					<?php
+					$quick_picks = array(
+						array( 'name' => 'Inter', 'cat' => 'sans-serif' ),
+						array( 'name' => 'Plus Jakarta Sans', 'cat' => 'sans-serif' ),
+						array( 'name' => 'DM Sans', 'cat' => 'sans-serif' ),
+						array( 'name' => 'Outfit', 'cat' => 'sans-serif' ),
+						array( 'name' => 'Space Grotesk', 'cat' => 'display' ),
+						array( 'name' => 'Instrument Serif', 'cat' => 'serif' ),
+						array( 'name' => 'Newsreader', 'cat' => 'serif' ),
+						array( 'name' => 'IBM Plex Mono', 'cat' => 'monospace' ),
+					);
+					UTILFOGE_Admin_UI::render_hero(
+						array(
+							'eyebrow'  => __( 'Glyph', 'utility-for-generatepress' ),
+							'headline' => __( 'Install Google Fonts locally', 'utility-for-generatepress' ),
+							'lede'     => __( 'Downloads .woff2 files directly into uploads/utilfoge-fonts/ so your site serves fonts locally with zero requests to Google.', 'utility-for-generatepress' ),
+						)
+					);
+					?>
+					<div class="gp-admin-page__sections">
+						<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="gp-surface uf-editor-card">
+							<input type="hidden" name="action" value="utilfoge_font_install_google" />
+							<?php wp_nonce_field( 'utilfoge_font_install_google' ); ?>
+							<div class="uf-editor-card__header">
+								<h2 class="uf-editor-card__title"><?php esc_html_e( 'Download Google Font', 'utility-for-generatepress' ); ?></h2>
+								<button type="submit" class="gp-button gp-button--medium gp-button--primary"><?php esc_html_e( 'Download & install locally', 'utility-for-generatepress' ); ?></button>
+							</div>
+
+							<div class="uf-editor-field">
+								<span class="uf-editor-label"><?php esc_html_e( 'Quick picks', 'utility-for-generatepress' ); ?></span>
+								<div style="display:flex;flex-wrap:wrap;gap:8px;">
+									<?php foreach ( $quick_picks as $qp ) : ?>
+										<button type="button" class="uf-btn-ghost" onclick="document.getElementById('uf_g_family').value='<?php echo esc_js( $qp['name'] ); ?>';document.getElementById('uf_g_cat').value='<?php echo esc_js( $qp['cat'] ); ?>';"><?php echo esc_html( $qp['name'] ); ?></button>
+									<?php endforeach; ?>
+								</div>
+							</div>
+
+							<div class="uf-editor-divider"></div>
+
+							<div class="uf-editor-row-2">
+								<div class="uf-editor-field">
+									<label class="uf-editor-label" for="uf_g_family"><?php esc_html_e( 'Google Font family name', 'utility-for-generatepress' ); ?></label>
+									<input id="uf_g_family" type="text" name="google_family" class="uf-editor-input" placeholder="Plus Jakarta Sans" required />
+									<span class="uf-editor-hint"><?php esc_html_e( 'Enter the exact family name from fonts.google.com.', 'utility-for-generatepress' ); ?></span>
+								</div>
+								<div class="uf-editor-field">
+									<label class="uf-editor-label" for="uf_g_cat"><?php esc_html_e( 'Fallback category', 'utility-for-generatepress' ); ?></label>
+									<select id="uf_g_cat" name="font_category" class="uf-editor-select">
+										<option value="sans-serif">Sans-serif</option>
+										<option value="serif">Serif</option>
+										<option value="display">Display</option>
+										<option value="monospace">Monospace</option>
+										<option value="handwriting">Handwriting</option>
+									</select>
+								</div>
+							</div>
+
+							<div class="uf-editor-field" style="margin-top:14px;">
+								<span class="uf-editor-label"><?php esc_html_e( 'Weights', 'utility-for-generatepress' ); ?></span>
+								<div style="display:flex;flex-wrap:wrap;gap:8px;">
+									<?php foreach ( array( '300', '400', '500', '600', '700', '800' ) as $w ) : ?>
+										<label class="uf-editor-check-item" style="padding:6px 12px;">
+											<input type="checkbox" name="weights[]" value="<?php echo esc_attr( $w ); ?>" <?php checked( in_array( $w, array( '400', '500', '600', '700' ), true ) ); ?> />
+											<span class="uf-gb-metabox__mono"><?php echo esc_html( $w ); ?></span>
+										</label>
+									<?php endforeach; ?>
+								</div>
+							</div>
+
+							<div class="uf-editor-row-2" style="margin-top:14px;">
+								<div class="uf-editor-field">
+									<label class="uf-editor-label" for="uf_g_subset"><?php esc_html_e( 'Character subsets', 'utility-for-generatepress' ); ?></label>
+									<select id="uf_g_subset" name="subset_mode" class="uf-editor-select">
+										<option value="latin"><?php esc_html_e( 'Latin only (recommended, smallest)', 'utility-for-generatepress' ); ?></option>
+										<option value="latin_ext"><?php esc_html_e( 'Latin + Latin Extended', 'utility-for-generatepress' ); ?></option>
+										<option value="all"><?php esc_html_e( 'All available subsets', 'utility-for-generatepress' ); ?></option>
+									</select>
+								</div>
+								<div class="uf-editor-field" style="justify-content:center;">
+									<label class="uf-gb-metabox__check">
+										<input type="checkbox" name="include_italic" value="1" />
+										<span><?php esc_html_e( 'Include italic variants', 'utility-for-generatepress' ); ?></span>
+									</label>
+								</div>
+							</div>
+
+							<div class="uf-editor-divider"></div>
+
+							<div style="display:flex;gap:24px;flex-wrap:wrap;">
+								<label class="uf-gb-metabox__check">
+									<input type="checkbox" name="sync_gp" value="1" checked="checked" />
+									<span><?php esc_html_e( 'Sync to GeneratePress Customizer Font Manager', 'utility-for-generatepress' ); ?></span>
+								</label>
+								<label class="uf-gb-metabox__check">
+									<input type="checkbox" name="preload" value="1" />
+									<span><?php esc_html_e( 'Preload .woff2 in document head', 'utility-for-generatepress' ); ?></span>
+								</label>
+							</div>
+						</form>
+					</div>
+
+				<?php elseif ( 'upload' === $tab ) : ?>
 					<?php
 					UTILFOGE_Admin_UI::render_hero(
 						array(
@@ -657,7 +1004,11 @@ class UTILFOGE_Font_Library {
 								array( 'label' => __( 'Import from file...', 'utility-for-generatepress' ), 'attrs' => array( 'data-uf-open-modal' => 'uf-font-import-modal' ) ),
 								array( 'label' => __( 'Export all', 'utility-for-generatepress' ), 'href' => wp_nonce_url( admin_url( 'admin-post.php?action=utilfoge_font_export' ), 'utilfoge_font_export' ) ),
 							),
-							'primary'        => array( 'label' => __( 'Add font', 'utility-for-generatepress' ), 'href' => admin_url( 'admin.php?page=utilfoge-fonts&tab=upload' ) ),
+							'primary'        => array( 'label' => __( 'Add font', 'utility-for-generatepress' ), 'href' => admin_url( 'admin.php?page=utilfoge-fonts&tab=google' ) ),
+							'split_items'    => array(
+								array( 'label' => __( 'Google Fonts (local)', 'utility-for-generatepress' ), 'description' => __( 'Download .woff2 files locally with zero Google requests.', 'utility-for-generatepress' ), 'href' => admin_url( 'admin.php?page=utilfoge-fonts&tab=google' ) ),
+								array( 'label' => __( 'Upload .woff2 / .woff', 'utility-for-generatepress' ), 'description' => __( 'Upload your own licensed font files.', 'utility-for-generatepress' ), 'href' => admin_url( 'admin.php?page=utilfoge-fonts&tab=upload' ) ),
+							),
 						)
 					);
 					?>
@@ -694,7 +1045,18 @@ class UTILFOGE_Font_Library {
 											<div class="gp-table-row__meta uf-mono"><?php echo esc_html( (string) ( $font['category'] ?? 'sans-serif' ) ); ?><?php echo ! empty( $font['preload'] ) ? ' · preload' : ''; ?></div>
 										</div>
 										<div class="gp-table-row__cell uf-mono"><?php echo esc_html( $weights_label ); ?></div>
-										<div class="gp-table-row__cell"><?php echo 'wp_core' === ( $font['source'] ?? 'local' ) ? esc_html__( 'WP Core', 'utility-for-generatepress' ) : esc_html__( 'Local', 'utility-for-generatepress' ); ?></div>
+										<div class="gp-table-row__cell">
+											<?php
+											$src_key = $font['source'] ?? 'local';
+											if ( 'google_local' === $src_key ) {
+												esc_html_e( 'Google (local)', 'utility-for-generatepress' );
+											} elseif ( 'wp_core' === $src_key ) {
+												esc_html_e( 'WP Core', 'utility-for-generatepress' );
+											} else {
+												esc_html_e( 'Local', 'utility-for-generatepress' );
+											}
+											?>
+										</div>
 										<div class="gp-table-row__cell">
 											<span class="uf-status-pill <?php echo $synced ? 'uf-status-pill--publish' : ''; ?>"><?php echo $synced ? esc_html__( 'Synced', 'utility-for-generatepress' ) : esc_html__( 'Off', 'utility-for-generatepress' ); ?></span>
 										</div>
