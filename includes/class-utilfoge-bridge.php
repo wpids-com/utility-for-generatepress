@@ -349,6 +349,7 @@ class UTILFOGE_Bridge {
 					'clause'          => class_exists( 'UTILFOGE_Clause_Module' ) ? UTILFOGE_Clause_Module::should_activate() : false,
 					'nuance'          => UTILFOGE_Nuance_Module::should_activate(),
 					'lexicon'         => class_exists( 'UTILFOGE_Foundry' ) ? UTILFOGE_Foundry::is_active() : false,
+					'font_library'    => class_exists( 'UTILFOGE_Font_Library' ) ? UTILFOGE_Font_Library::should_activate() : false,
 					'customizer_sync' => ! empty( $options['enable_editor_sync'] ),
 					'dark_mode'       => ! empty( $options['enable_dark_mode'] ),
 					'mcp'             => isset( $options['enable_mcp_server'] ) ? (bool) $options['enable_mcp_server'] : true,

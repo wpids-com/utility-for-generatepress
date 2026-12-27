@@ -1,0 +1,735 @@
+<?php
+/**
+ * Foundry Font Library (Part of Foundry — Design group).
+ *
+ * Self-hosted font management compatible with WordPress 6.7+ and GeneratePress /
+ * GenerateBlocks Free without relying on GP Premium or WP 7.1+:
+ * - Upload local `.woff2` / `.woff` font faces into `uploads/utilfoge-fonts/`.
+ * - Optional one-click bridge for WP Core `wp_font_family` entries when available.
+ * - Sync active families into GeneratePress `generate_settings['font_manager']`
+ *   and `generate_typography_default_fonts` filter so fonts never hit Google CDN.
+ * - Print `@font-face` rules on frontend and Block Editor canvas + optional preload.
+ * - JSON export/import and clean `.gp-admin-page` UI aligned with Lexicon.
+ *
+ * Automatically pauses whenever Foundry pauses (GP Pro / GB Pro / GB missing).
+ *
+ * @package UtilityForGeneratePress
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class UTILFOGE_Font_Library {
+
+	const OPTION_KEY = 'utilfoge_font_library';
+	const FONT_DIR   = 'utilfoge-fonts';
+
+	/**
+	 * Whether Font Library runtime should activate (strictly tied to Foundry).
+	 *
+	 * @return bool
+	 */
+	public static function should_activate() {
+		return class_exists( 'UTILFOGE_Foundry' ) && UTILFOGE_Foundry::is_active();
+	}
+
+	/**
+	 * Register WordPress hooks.
+	 */
+	public function init() {
+		if ( ! self::should_activate() ) {
+			return;
+		}
+
+		add_filter( 'generate_typography_default_fonts', array( $this, 'filter_gp_local_fonts' ), 20 );
+		add_action( 'wp_head', array( $this, 'output_preload_links' ), 2 );
+		add_action( 'wp_head', array( $this, 'output_font_face_css' ), 5 );
+		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_editor_font_css' ), 20 );
+		add_action( 'admin_head', array( $this, 'output_admin_preview_css' ), 20 );
+
+		add_action( 'admin_post_utilfoge_font_upload', array( $this, 'handle_upload' ) );
+		add_action( 'admin_post_utilfoge_font_row_action', array( $this, 'handle_row_action' ) );
+		add_action( 'admin_post_utilfoge_font_import_wp', array( $this, 'handle_import_wp_font' ) );
+		add_action( 'admin_post_utilfoge_font_export', array( $this, 'handle_export' ) );
+		add_action( 'admin_post_utilfoge_font_import_json', array( $this, 'handle_import_json' ) );
+	}
+
+	/**
+	 * Retrieve all stored font families.
+	 *
+	 * @return array<string, array>
+	 */
+	public static function get_fonts() {
+		$raw = get_option( self::OPTION_KEY, array() );
+		return is_array( $raw ) ? $raw : array();
+	}
+
+	/**
+	 * Persist font families and keep GeneratePress Customizer Font Manager in sync.
+	 *
+	 * @param array<string, array> $fonts Font library map keyed by family slug.
+	 */
+	public static function save_fonts( $fonts ) {
+		if ( ! is_array( $fonts ) ) {
+			$fonts = array();
+		}
+		update_option( self::OPTION_KEY, $fonts, false );
+		self::sync_generatepress_font_manager( $fonts );
+	}
+
+	/**
+	 * Expose active font family choices for Nuance / Cadence integrations.
+	 *
+	 * @return array<string, string> Map of slug => display name.
+	 */
+	public static function get_font_choices() {
+		$choices = array();
+		foreach ( self::get_fonts() as $slug => $font ) {
+			if ( ! empty( $font['name'] ) ) {
+				$choices[ $slug ] = (string) $font['name'];
+			}
+		}
+		return $choices;
+	}
+
+	/**
+	 * Mark all locally managed families as non-Google so GP Free never queries Google CDN.
+	 *
+	 * @param array<int, string> $default_fonts Existing local/system fonts.
+	 * @return array<int, string>
+	 */
+	public function filter_gp_local_fonts( $default_fonts ) {
+		if ( ! is_array( $default_fonts ) ) {
+			$default_fonts = array();
+		}
+		foreach ( self::get_fonts() as $font ) {
+			if ( empty( $font['sync_gp'] ) || empty( $font['name'] ) ) {
+				continue;
+			}
+			$name = (string) $font['name'];
+			if ( ! in_array( $name, $default_fonts, true ) ) {
+				$default_fonts[] = $name;
+			}
+		}
+		return $default_fonts;
+	}
+
+	/**
+	 * Synchronize Foundry fonts flagged `sync_gp` into `generate_settings['font_manager']`.
+	 * Leaves all user-added GeneratePress font entries untouched.
+	 *
+	 * @param array<string, array> $fonts Stored font definitions.
+	 */
+	public static function sync_generatepress_font_manager( $fonts ) {
+		$gp = get_option( 'generate_settings', array() );
+		if ( ! is_array( $gp ) ) {
+			$gp = array();
+		}
+		$manager = isset( $gp['font_manager'] ) && is_array( $gp['font_manager'] ) ? $gp['font_manager'] : array();
+
+		// Remove stale entries previously managed by Utilfoge.
+		$retained = array();
+		foreach ( $manager as $entry ) {
+			if ( is_array( $entry ) && ! empty( $entry['_uf_managed'] ) ) {
+				continue;
+			}
+			$retained[] = $entry;
+		}
+
+		// Append currently synced Foundry font families.
+		foreach ( $fonts as $font ) {
+			if ( empty( $font['sync_gp'] ) || empty( $font['name'] ) ) {
+				continue;
+			}
+			$weights = array();
+			if ( ! empty( $font['faces'] ) && is_array( $font['faces'] ) ) {
+				foreach ( $font['faces'] as $face ) {
+					$w = (string) ( $face['weight'] ?? '400' );
+					if ( ! in_array( $w, $weights, true ) ) {
+						$weights[] = $w;
+					}
+				}
+			}
+			$retained[] = array(
+				'fontFamily'       => (string) $font['name'],
+				'googleFont'       => false,
+				'googleFontApi'    => 1,
+				'googleFontCategory' => sanitize_key( (string) ( $font['category'] ?? 'sans-serif' ) ),
+				'googleFontVariants' => implode( ', ', $weights ),
+				'_uf_managed'      => 1,
+			);
+		}
+
+		$gp['font_manager'] = array_values( $retained );
+		update_option( 'generate_settings', $gp );
+	}
+
+	/**
+	 * Build `@font-face` CSS rules for all stored fonts with at least one face URL.
+	 *
+	 * @return string
+	 */
+	public static function build_font_face_css() {
+		$css = '';
+		foreach ( self::get_fonts() as $font ) {
+			if ( empty( $font['name'] ) || empty( $font['faces'] ) || ! is_array( $font['faces'] ) ) {
+				continue;
+			}
+			$family = str_replace( array( "'", '"' ), '', (string) $font['name'] );
+			foreach ( $font['faces'] as $face ) {
+				$url = isset( $face['url'] ) ? trim( (string) $face['url'] ) : '';
+				if ( '' === $url ) {
+					continue;
+				}
+				$weight = isset( $face['weight'] ) ? preg_replace( '/[^0-9 ]/', '', (string) $face['weight'] ) : '400';
+				$style  = ( isset( $face['style'] ) && 'italic' === $face['style'] ) ? 'italic' : 'normal';
+				$format = ( isset( $face['format'] ) && 'woff' === $face['format'] ) ? 'woff' : 'woff2';
+				$safe_u = esc_url_raw( $url );
+				if ( '' === $safe_u ) {
+					continue;
+				}
+				$css .= "@font-face{font-family:'{$family}';font-style:{$style};font-weight:{$weight};font-display:swap;src:url('{$safe_u}') format('{$format}');}\n";
+			}
+		}
+		return $css;
+	}
+
+	/**
+	 * Print `<link rel="preload">` tags for fonts marked `preload`.
+	 */
+	public function output_preload_links() {
+		foreach ( self::get_fonts() as $font ) {
+			if ( empty( $font['preload'] ) || empty( $font['faces'] ) || ! is_array( $font['faces'] ) ) {
+				continue;
+			}
+			foreach ( $font['faces'] as $face ) {
+				$url    = isset( $face['url'] ) ? trim( (string) $face['url'] ) : '';
+				$format = ( isset( $face['format'] ) && 'woff' === $face['format'] ) ? 'woff' : 'woff2';
+				if ( '' === $url || 'woff2' !== $format ) {
+					continue;
+				}
+				echo '<link rel="preload" href="' . esc_url( $url ) . '" as="font" type="font/woff2" crossorigin />' . "\n";
+			}
+		}
+	}
+
+	/**
+	 * Print `@font-face` CSS on the frontend.
+	 */
+	public function output_font_face_css() {
+		$css = self::build_font_face_css();
+		if ( '' === $css ) {
+			return;
+		}
+		echo "<style id=\"utilfoge-font-library\">\n" . $css . "</style>\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Sanitized font-face declarations.
+	}
+
+	/**
+	 * Load `@font-face` CSS inside the Block Editor so GenerateBlocks previews fonts accurately.
+	 */
+	public function enqueue_editor_font_css() {
+		$css = self::build_font_face_css();
+		if ( '' === $css ) {
+			return;
+		}
+		wp_register_style( 'utilfoge-font-library-editor', false, array(), UTILFOGE_VERSION );
+		wp_enqueue_style( 'utilfoge-font-library-editor' );
+		wp_add_inline_style( 'utilfoge-font-library-editor', $css );
+	}
+
+	/**
+	 * Load `@font-face` CSS on the Font Library admin screen for live family previews.
+	 */
+	public function output_admin_preview_css() {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen || 'foundry_page_utilfoge-fonts' !== $screen->id ) {
+			return;
+		}
+		$this->output_font_face_css();
+	}
+
+	/**
+	 * Scoped upload directory callback for local font files.
+	 *
+	 * @param array $dirs Upload directory array.
+	 * @return array
+	 */
+	public function filter_upload_dir( $dirs ) {
+		$dirs['subdir'] = '/' . self::FONT_DIR;
+		$dirs['path']   = $dirs['basedir'] . $dirs['subdir'];
+		$dirs['url']    = $dirs['baseurl'] . $dirs['subdir'];
+		return $dirs;
+	}
+
+	/**
+	 * Scoped MIME allow-list for `.woff2` and `.woff` font uploads.
+	 *
+	 * @param array $mimes Allowed MIME types.
+	 * @return array
+	 */
+	public function filter_font_mimes( $mimes ) {
+		$mimes['woff2'] = 'font/woff2';
+		$mimes['woff']  = 'font/woff';
+		return $mimes;
+	}
+
+	/**
+	 * Handle `.woff2` / `.woff` upload and register font face inside Foundry Font Library.
+	 */
+	public function handle_upload() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Unauthorized.', 'utility-for-generatepress' ) );
+		}
+		check_admin_referer( 'utilfoge_font_upload' );
+
+		$name     = isset( $_POST['font_name'] ) ? sanitize_text_field( wp_unslash( $_POST['font_name'] ) ) : '';
+		$category = isset( $_POST['font_category'] ) ? sanitize_key( wp_unslash( $_POST['font_category'] ) ) : 'sans-serif';
+		$weight   = isset( $_POST['font_weight'] ) ? preg_replace( '/[^0-9 ]/', '', (string) wp_unslash( $_POST['font_weight'] ) ) : '400';
+		$style    = ( isset( $_POST['font_style'] ) && 'italic' === sanitize_key( wp_unslash( $_POST['font_style'] ) ) ) ? 'italic' : 'normal';
+		$sync_gp  = ! empty( $_POST['sync_gp'] );
+		$preload  = ! empty( $_POST['preload'] );
+
+		if ( '' === $name || empty( $_FILES['font_file']['name'] ) ) {
+			wp_safe_redirect( add_query_arg( 'font_status', 'invalid', admin_url( 'admin.php?page=utilfoge-fonts' ) ) );
+			exit;
+		}
+
+		$ext = strtolower( pathinfo( sanitize_file_name( (string) $_FILES['font_file']['name'] ), PATHINFO_EXTENSION ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		if ( ! in_array( $ext, array( 'woff2', 'woff' ), true ) ) {
+			wp_safe_redirect( add_query_arg( 'font_status', 'bad_ext', admin_url( 'admin.php?page=utilfoge-fonts' ) ) );
+			exit;
+		}
+
+		if ( ! function_exists( 'wp_handle_upload' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+		}
+
+		add_filter( 'upload_dir', array( $this, 'filter_upload_dir' ) );
+		add_filter( 'upload_mimes', array( $this, 'filter_font_mimes' ) );
+		$uploaded = wp_handle_upload(
+			$_FILES['font_file'], // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			array(
+				'test_form' => false,
+				'mimes'     => array(
+					'woff2' => 'font/woff2',
+					'woff'  => 'font/woff',
+				),
+			)
+		);
+		remove_filter( 'upload_mimes', array( $this, 'filter_font_mimes' ) );
+		remove_filter( 'upload_dir', array( $this, 'filter_upload_dir' ) );
+
+		if ( ! is_array( $uploaded ) || ! empty( $uploaded['error'] ) || empty( $uploaded['url'] ) ) {
+			wp_safe_redirect( add_query_arg( 'font_status', 'upload_error', admin_url( 'admin.php?page=utilfoge-fonts' ) ) );
+			exit;
+		}
+
+		// Store root-relative path for staging-to-production portability.
+		$rel_url = wp_make_link_relative( (string) $uploaded['url'] );
+		$slug    = sanitize_title( $name );
+		$fonts   = self::get_fonts();
+
+		if ( ! isset( $fonts[ $slug ] ) ) {
+			$fonts[ $slug ] = array(
+				'name'     => $name,
+				'slug'     => $slug,
+				'category' => in_array( $category, array( 'sans-serif', 'serif', 'monospace', 'display', 'handwriting' ), true ) ? $category : 'sans-serif',
+				'source'   => 'local',
+				'sync_gp'  => $sync_gp,
+				'preload'  => $preload,
+				'faces'    => array(),
+			);
+		} else {
+			$fonts[ $slug ]['sync_gp'] = $sync_gp;
+			$fonts[ $slug ]['preload'] = $preload;
+		}
+
+		$fonts[ $slug ]['faces'][] = array(
+			'weight' => '' !== $weight ? $weight : '400',
+			'style'  => $style,
+			'format' => $ext,
+			'url'    => $rel_url,
+		);
+
+		self::save_fonts( $fonts );
+		wp_safe_redirect( add_query_arg( 'font_status', 'saved', admin_url( 'admin.php?page=utilfoge-fonts' ) ) );
+		exit;
+	}
+
+	/**
+	 * Handle per-row actions (`toggle_gp`, `toggle_preload`, `delete`).
+	 */
+	public function handle_row_action() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Unauthorized.', 'utility-for-generatepress' ) );
+		}
+		check_admin_referer( 'utilfoge_font_row_action' );
+
+		$slug  = isset( $_POST['slug'] ) ? sanitize_title( wp_unslash( $_POST['slug'] ) ) : '';
+		$op    = isset( $_POST['op'] ) ? sanitize_key( wp_unslash( $_POST['op'] ) ) : '';
+		$fonts = self::get_fonts();
+
+		if ( isset( $fonts[ $slug ] ) ) {
+			if ( 'toggle_gp' === $op ) {
+				$fonts[ $slug ]['sync_gp'] = empty( $fonts[ $slug ]['sync_gp'] );
+			} elseif ( 'toggle_preload' === $op ) {
+				$fonts[ $slug ]['preload'] = empty( $fonts[ $slug ]['preload'] );
+			} elseif ( 'delete' === $op ) {
+				unset( $fonts[ $slug ] );
+			}
+			self::save_fonts( $fonts );
+		}
+
+		wp_safe_redirect( add_query_arg( 'font_status', 'updated', admin_url( 'admin.php?page=utilfoge-fonts' ) ) );
+		exit;
+	}
+
+	/**
+	 * Optional bridge: import a font family already registered in WP Core Font Library (WP 6.5+ / 7.x).
+	 * Does not require WP 7.1+; skipped automatically when CPT is absent.
+	 */
+	public function handle_import_wp_font() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Unauthorized.', 'utility-for-generatepress' ) );
+		}
+		check_admin_referer( 'utilfoge_font_import_wp' );
+
+		$family_id = isset( $_POST['family_id'] ) ? absint( wp_unslash( $_POST['family_id'] ) ) : 0;
+		$post      = $family_id ? get_post( $family_id ) : null;
+		if ( ! $post || 'wp_font_family' !== $post->post_type ) {
+			wp_safe_redirect( add_query_arg( 'font_status', 'invalid', admin_url( 'admin.php?page=utilfoge-fonts&tab=wp_fonts' ) ) );
+			exit;
+		}
+
+		$settings = json_decode( (string) $post->post_content, true );
+		$name     = ! empty( $settings['name'] ) ? sanitize_text_field( (string) $settings['name'] ) : $post->post_title;
+		$slug     = sanitize_title( $name );
+		$faces    = array();
+
+		$face_posts = get_posts(
+			array(
+				'post_type'      => 'wp_font_face',
+				'post_parent'    => $family_id,
+				'post_status'    => 'publish',
+				'posts_per_page' => 50,
+			)
+		);
+		foreach ( $face_posts as $fp ) {
+			$fs  = json_decode( (string) $fp->post_content, true );
+			$src = isset( $fs['src'] ) ? ( is_array( $fs['src'] ) ? ( $fs['src'][0] ?? '' ) : $fs['src'] ) : '';
+			if ( '' === $src ) {
+				continue;
+			}
+			$ext     = strtolower( pathinfo( (string) wp_parse_url( $src, PHP_URL_PATH ), PATHINFO_EXTENSION ) );
+			$faces[] = array(
+				'weight' => isset( $fs['fontWeight'] ) ? preg_replace( '/[^0-9 ]/', '', (string) $fs['fontWeight'] ) : '400',
+				'style'  => ( isset( $fs['fontStyle'] ) && 'italic' === $fs['fontStyle'] ) ? 'italic' : 'normal',
+				'format' => 'woff' === $ext ? 'woff' : 'woff2',
+				'url'    => wp_make_link_relative( (string) $src ),
+			);
+		}
+
+		$fonts          = self::get_fonts();
+		$fonts[ $slug ] = array(
+			'name'     => $name,
+			'slug'     => $slug,
+			'category' => 'sans-serif',
+			'source'   => 'wp_core',
+			'sync_gp'  => true,
+			'preload'  => false,
+			'faces'    => $faces,
+		);
+		self::save_fonts( $fonts );
+
+		wp_safe_redirect( add_query_arg( 'font_status', 'saved', admin_url( 'admin.php?page=utilfoge-fonts' ) ) );
+		exit;
+	}
+
+	/**
+	 * Export Font Library definitions as JSON.
+	 */
+	public function handle_export() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Unauthorized.', 'utility-for-generatepress' ) );
+		}
+		check_admin_referer( 'utilfoge_font_export' );
+
+		nocache_headers();
+		header( 'Content-Type: application/json; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename="utilfoge-font-library.json"' );
+		echo wp_json_encode( array( 'schema' => 'utilfoge-fonts/v1', 'fonts' => self::get_fonts() ), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES );
+		exit;
+	}
+
+	/**
+	 * Import Font Library definitions from JSON file or pasted payload.
+	 */
+	public function handle_import_json() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Unauthorized.', 'utility-for-generatepress' ) );
+		}
+		check_admin_referer( 'utilfoge_font_import_json' );
+
+		$raw = '';
+		if ( ! empty( $_FILES['import_file']['tmp_name'] ) && is_uploaded_file( $_FILES['import_file']['tmp_name'] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			$raw = (string) file_get_contents( $_FILES['import_file']['tmp_name'] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		} elseif ( isset( $_POST['import_json'] ) ) {
+			$raw = (string) wp_unslash( $_POST['import_json'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		}
+		$decoded = json_decode( $raw, true );
+		$items   = ( is_array( $decoded ) && isset( $decoded['fonts'] ) && is_array( $decoded['fonts'] ) ) ? $decoded['fonts'] : ( is_array( $decoded ) ? $decoded : array() );
+		$mode    = isset( $_POST['conflict_mode'] ) ? sanitize_key( wp_unslash( $_POST['conflict_mode'] ) ) : 'skip';
+		$status  = 'invalid';
+
+		if ( ! empty( $items ) ) {
+			$fonts = self::get_fonts();
+			foreach ( $items as $key => $item ) {
+				if ( ! is_array( $item ) || empty( $item['name'] ) ) {
+					continue;
+				}
+				$slug = sanitize_title( (string) ( $item['slug'] ?? $key ) );
+				if ( isset( $fonts[ $slug ] ) && 'skip' === $mode ) {
+					continue;
+				}
+				$fonts[ $slug ] = array(
+					'name'     => sanitize_text_field( (string) $item['name'] ),
+					'slug'     => $slug,
+					'category' => sanitize_key( (string) ( $item['category'] ?? 'sans-serif' ) ),
+					'source'   => sanitize_key( (string) ( $item['source'] ?? 'local' ) ),
+					'sync_gp'  => ! empty( $item['sync_gp'] ),
+					'preload'  => ! empty( $item['preload'] ),
+					'faces'    => isset( $item['faces'] ) && is_array( $item['faces'] ) ? array_values( $item['faces'] ) : array(),
+				);
+			}
+			self::save_fonts( $fonts );
+			$status = 'saved';
+		}
+
+		wp_safe_redirect( add_query_arg( 'font_status', $status, admin_url( 'admin.php?page=utilfoge-fonts' ) ) );
+		exit;
+	}
+
+	/**
+	 * Render Foundry > Font Library `.gp-admin-page` screen.
+	 */
+	public function render_admin_page() {
+		$has_wp_fonts = post_type_exists( 'wp_font_family' );
+		$tab          = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'installed'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$status       = isset( $_GET['font_status'] ) ? sanitize_key( wp_unslash( $_GET['font_status'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$fonts        = self::get_fonts();
+
+		$tabs = array(
+			array( 'key' => 'installed', 'label' => __( 'Installed fonts', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-fonts&tab=installed' ) ),
+			array( 'key' => 'upload', 'label' => __( 'Upload font', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-fonts&tab=upload' ) ),
+		);
+		if ( $has_wp_fonts ) {
+			$tabs[] = array( 'key' => 'wp_fonts', 'label' => __( 'WordPress fonts', 'utility-for-generatepress' ), 'url' => admin_url( 'admin.php?page=utilfoge-fonts&tab=wp_fonts' ) );
+		}
+		?>
+		<div class="gp-admin-page">
+			<?php UTILFOGE_Admin_UI::render_page_header( __( 'Font Library', 'utility-for-generatepress' ), $tabs, $tab ); ?>
+			<main class="gp-admin-page__main">
+				<?php if ( 'saved' === $status ) : ?>
+					<div class="uf-notice-bar"><?php esc_html_e( 'Font library updated and synced with GeneratePress Customizer.', 'utility-for-generatepress' ); ?></div>
+				<?php elseif ( 'bad_ext' === $status ) : ?>
+					<div class="uf-notice-bar uf-notice-bar--error"><?php esc_html_e( 'Only .woff2 and .woff font files are supported.', 'utility-for-generatepress' ); ?></div>
+				<?php elseif ( 'upload_error' === $status || 'invalid' === $status ) : ?>
+					<div class="uf-notice-bar uf-notice-bar--error"><?php esc_html_e( 'Could not save font. Check the family name and file.', 'utility-for-generatepress' ); ?></div>
+				<?php endif; ?>
+
+				<?php if ( 'upload' === $tab ) : ?>
+					<?php
+					UTILFOGE_Admin_UI::render_hero(
+						array(
+							'eyebrow'  => __( 'Font Library', 'utility-for-generatepress' ),
+							'headline' => __( 'Upload self-hosted webfont files', 'utility-for-generatepress' ),
+							'lede'     => __( 'Files are stored in uploads/utilfoge-fonts/ using root-relative URLs and synced directly to GeneratePress Font Manager.', 'utility-for-generatepress' ),
+						)
+					);
+					?>
+					<div class="gp-admin-page__sections">
+						<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" enctype="multipart/form-data" class="gp-surface uf-editor-card">
+							<input type="hidden" name="action" value="utilfoge_font_upload" />
+							<?php wp_nonce_field( 'utilfoge_font_upload' ); ?>
+							<div class="uf-editor-card__header">
+								<h2 class="uf-editor-card__title"><?php esc_html_e( 'Add font face', 'utility-for-generatepress' ); ?></h2>
+								<button type="submit" class="gp-button gp-button--medium gp-button--primary"><?php esc_html_e( 'Upload font', 'utility-for-generatepress' ); ?></button>
+							</div>
+							<div class="uf-editor-row-2">
+								<div class="uf-editor-field">
+									<label class="uf-editor-label" for="uf_font_name"><?php esc_html_e( 'Font family name', 'utility-for-generatepress' ); ?></label>
+									<input id="uf_font_name" type="text" name="font_name" class="uf-editor-input" placeholder="Plus Jakarta Sans" required />
+								</div>
+								<div class="uf-editor-field">
+									<label class="uf-editor-label" for="uf_font_category"><?php esc_html_e( 'Fallback category', 'utility-for-generatepress' ); ?></label>
+									<select id="uf_font_category" name="font_category" class="uf-editor-select">
+										<option value="sans-serif">Sans-serif</option>
+										<option value="serif">Serif</option>
+										<option value="display">Display</option>
+										<option value="monospace">Monospace</option>
+										<option value="handwriting">Handwriting</option>
+									</select>
+								</div>
+								<div class="uf-editor-field">
+									<label class="uf-editor-label" for="uf_font_weight"><?php esc_html_e( 'Weight', 'utility-for-generatepress' ); ?></label>
+									<input id="uf_font_weight" type="text" name="font_weight" class="uf-editor-input uf-gb-metabox__mono" value="400" placeholder="400 or 100 900" />
+								</div>
+								<div class="uf-editor-field">
+									<label class="uf-editor-label" for="uf_font_style"><?php esc_html_e( 'Style', 'utility-for-generatepress' ); ?></label>
+									<select id="uf_font_style" name="font_style" class="uf-editor-select">
+										<option value="normal"><?php esc_html_e( 'Normal', 'utility-for-generatepress' ); ?></option>
+										<option value="italic"><?php esc_html_e( 'Italic', 'utility-for-generatepress' ); ?></option>
+									</select>
+								</div>
+							</div>
+							<div class="uf-editor-field" style="margin-top:14px;">
+								<label class="uf-editor-label" for="uf_font_file"><?php esc_html_e( 'Font file (.woff2 recommended, .woff supported)', 'utility-for-generatepress' ); ?></label>
+								<input id="uf_font_file" type="file" name="font_file" accept=".woff2,.woff" required />
+							</div>
+							<div class="uf-editor-divider"></div>
+							<div style="display:flex;gap:24px;flex-wrap:wrap;">
+								<label class="uf-gb-metabox__check">
+									<input type="checkbox" name="sync_gp" value="1" checked="checked" />
+									<span><?php esc_html_e( 'Sync to GeneratePress Customizer Font Manager', 'utility-for-generatepress' ); ?></span>
+								</label>
+								<label class="uf-gb-metabox__check">
+									<input type="checkbox" name="preload" value="1" />
+									<span><?php esc_html_e( 'Preload .woff2 in document head', 'utility-for-generatepress' ); ?></span>
+								</label>
+							</div>
+						</form>
+					</div>
+
+				<?php elseif ( 'wp_fonts' === $tab && $has_wp_fonts ) : ?>
+					<?php
+					$wp_families = get_posts( array( 'post_type' => 'wp_font_family', 'post_status' => 'publish', 'posts_per_page' => 100 ) );
+					UTILFOGE_Admin_UI::render_hero(
+						array(
+							'eyebrow'  => __( 'WordPress fonts', 'utility-for-generatepress' ),
+							'headline' => __( 'Bridge core fonts into GeneratePress Customizer', 'utility-for-generatepress' ),
+							'lede'     => __( 'Optional integration for WordPress installations that include Appearance > Fonts. Not required on WordPress 6.7.', 'utility-for-generatepress' ),
+						)
+					);
+					?>
+					<div class="gp-admin-page__sections">
+						<div class="gp-surface uf-editor-card">
+							<?php if ( empty( $wp_families ) ) : ?>
+								<p class="uf-editor-hint"><?php esc_html_e( 'No font families found in WordPress core Font Library.', 'utility-for-generatepress' ); ?></p>
+							<?php else : ?>
+								<div class="uf-gp-table-wrap">
+									<table class="uf-gp-table">
+										<thead><tr><th><?php esc_html_e( 'Family', 'utility-for-generatepress' ); ?></th><th><?php esc_html_e( 'Status', 'utility-for-generatepress' ); ?></th><th></th></tr></thead>
+										<tbody>
+											<?php foreach ( $wp_families as $wf ) :
+												$fs     = json_decode( (string) $wf->post_content, true );
+												$fname  = ! empty( $fs['name'] ) ? (string) $fs['name'] : $wf->post_title;
+												$synced = isset( $fonts[ sanitize_title( $fname ) ] );
+												?>
+												<tr>
+													<td><strong><?php echo esc_html( $fname ); ?></strong></td>
+													<td><span class="uf-status-pill <?php echo $synced ? 'uf-status-pill--publish' : ''; ?>"><?php echo $synced ? esc_html__( 'Synced', 'utility-for-generatepress' ) : esc_html__( 'Not synced', 'utility-for-generatepress' ); ?></span></td>
+													<td style="text-align:right;">
+														<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline;">
+															<input type="hidden" name="action" value="utilfoge_font_import_wp" />
+															<input type="hidden" name="family_id" value="<?php echo esc_attr( (string) $wf->ID ); ?>" />
+															<?php wp_nonce_field( 'utilfoge_font_import_wp' ); ?>
+															<button type="submit" class="uf-btn-ghost"><?php echo $synced ? esc_html__( 'Re-sync', 'utility-for-generatepress' ) : esc_html__( 'Import & sync to GP', 'utility-for-generatepress' ); ?></button>
+														</form>
+													</td>
+												</tr>
+											<?php endforeach; ?>
+										</tbody>
+									</table>
+								</div>
+							<?php endif; ?>
+						</div>
+					</div>
+
+				<?php else : ?>
+					<?php
+					UTILFOGE_Admin_UI::render_hero(
+						array(
+							'eyebrow'        => __( 'Font Library', 'utility-for-generatepress' ),
+							'headline'       => __( 'Local fonts synced with GeneratePress and GenerateBlocks', 'utility-for-generatepress' ),
+							'lede'           => __( 'Register self-hosted fonts once and use them across the Customizer, Block Editor canvas, and frontend.', 'utility-for-generatepress' ),
+							'overflow_items' => array(
+								array( 'label' => __( 'Import from file...', 'utility-for-generatepress' ), 'attrs' => array( 'data-uf-open-modal' => 'uf-font-import-modal' ) ),
+								array( 'label' => __( 'Export all', 'utility-for-generatepress' ), 'href' => wp_nonce_url( admin_url( 'admin-post.php?action=utilfoge_font_export' ), 'utilfoge_font_export' ) ),
+							),
+							'primary'        => array( 'label' => __( 'Add font', 'utility-for-generatepress' ), 'href' => admin_url( 'admin.php?page=utilfoge-fonts&tab=upload' ) ),
+						)
+					);
+					?>
+					<div class="gp-admin-page__sections">
+						<div class="gp-surface" data-uf-filter-table>
+							<div class="gp-table__toolbar">
+								<div class="gp-filter-tabs">
+									<button type="button" class="gp-filter-tabs__tab is-active" data-uf-filter-tab="all"><?php esc_html_e( 'All', 'utility-for-generatepress' ); ?> <span class="gp-filter-tabs__count"><?php echo esc_html( (string) count( $fonts ) ); ?></span></button>
+								</div>
+								<div class="gp-table-toolbar__controls">
+									<input type="search" class="gp-search-field" placeholder="<?php esc_attr_e( 'Search', 'utility-for-generatepress' ); ?>" data-uf-search />
+								</div>
+							</div>
+
+							<div class="gp-table" style="--gp-table-columns: 1.6fr 120px 100px 130px 48px; --gp-table-align: left;">
+								<div class="gp-table__header">
+									<span class="gp-section-label"><?php esc_html_e( 'Family', 'utility-for-generatepress' ); ?></span>
+									<span class="gp-section-label"><?php esc_html_e( 'Weights', 'utility-for-generatepress' ); ?></span>
+									<span class="gp-section-label"><?php esc_html_e( 'Source', 'utility-for-generatepress' ); ?></span>
+									<span class="gp-section-label"><?php esc_html_e( 'Customizer', 'utility-for-generatepress' ); ?></span>
+									<span></span>
+								</div>
+								<?php $idx = 0; foreach ( $fonts as $slug => $font ) :
+									$weights = array();
+									foreach ( (array) ( $font['faces'] ?? array() ) as $fc ) {
+										$weights[] = (string) ( $fc['weight'] ?? '400' );
+									}
+									$weights_label = ! empty( $weights ) ? implode( ', ', array_unique( $weights ) ) : '–';
+									$synced        = ! empty( $font['sync_gp'] );
+									?>
+									<div class="gp-table-row <?php echo 0 === $idx ? 'gp-table-row--first' : ''; ?>" data-uf-row data-uf-tabs="all" data-uf-search-text="<?php echo esc_attr( strtolower( (string) $font['name'] ) ); ?>">
+										<div>
+											<div class="gp-table-row__title" style="font-family:'<?php echo esc_attr( (string) $font['name'] ); ?>',system-ui,sans-serif;"><?php echo esc_html( (string) $font['name'] ); ?></div>
+											<div class="gp-table-row__meta uf-mono"><?php echo esc_html( (string) ( $font['category'] ?? 'sans-serif' ) ); ?><?php echo ! empty( $font['preload'] ) ? ' · preload' : ''; ?></div>
+										</div>
+										<div class="gp-table-row__cell uf-mono"><?php echo esc_html( $weights_label ); ?></div>
+										<div class="gp-table-row__cell"><?php echo 'wp_core' === ( $font['source'] ?? 'local' ) ? esc_html__( 'WP Core', 'utility-for-generatepress' ) : esc_html__( 'Local', 'utility-for-generatepress' ); ?></div>
+										<div class="gp-table-row__cell">
+											<span class="uf-status-pill <?php echo $synced ? 'uf-status-pill--publish' : ''; ?>"><?php echo $synced ? esc_html__( 'Synced', 'utility-for-generatepress' ) : esc_html__( 'Off', 'utility-for-generatepress' ); ?></span>
+										</div>
+										<div class="gp-table-row__action">
+											<?php
+											UTILFOGE_Admin_UI::render_overflow_menu(
+												array(
+													array( 'label' => $synced ? __( 'Disable GP sync', 'utility-for-generatepress' ) : __( 'Sync to GP Customizer', 'utility-for-generatepress' ), 'form_action' => 'utilfoge_font_row_action', 'nonce_action' => 'utilfoge_font_row_action', 'hidden_fields' => array( 'slug' => $slug, 'op' => 'toggle_gp' ) ),
+													array( 'label' => ! empty( $font['preload'] ) ? __( 'Disable preload', 'utility-for-generatepress' ) : __( 'Enable preload', 'utility-for-generatepress' ), 'form_action' => 'utilfoge_font_row_action', 'nonce_action' => 'utilfoge_font_row_action', 'hidden_fields' => array( 'slug' => $slug, 'op' => 'toggle_preload' ) ),
+													array( 'label' => __( 'Delete', 'utility-for-generatepress' ), 'destructive' => true, 'form_action' => 'utilfoge_font_row_action', 'nonce_action' => 'utilfoge_font_row_action', 'hidden_fields' => array( 'slug' => $slug, 'op' => 'delete' ) ),
+												)
+											);
+											?>
+										</div>
+									</div>
+									<?php ++$idx; endforeach; ?>
+								<div class="gp-table-empty" data-uf-empty <?php echo ! empty( $fonts ) ? 'hidden' : ''; ?>>
+									<strong><?php esc_html_e( 'No local fonts added yet', 'utility-for-generatepress' ); ?></strong>
+									<span><?php esc_html_e( 'Upload a .woff2 font file to sync it directly with GeneratePress Font Manager and GenerateBlocks.', 'utility-for-generatepress' ); ?></span>
+								</div>
+							</div>
+						</div>
+					</div>
+					<?php
+					UTILFOGE_Admin_UI::render_import_modal(
+						'uf-font-import-modal',
+						__( 'Import font library', 'utility-for-generatepress' ),
+						'utilfoge_font_import_json',
+						'utilfoge_font_import_json',
+						__( 'Upload or paste a JSON file exported from Foundry Font Library.', 'utility-for-generatepress' )
+					);
+					?>
+				<?php endif; ?>
+			</main>
+		</div>
+		<?php
+	}
+}

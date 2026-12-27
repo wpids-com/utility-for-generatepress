@@ -284,6 +284,7 @@ class UTILFOGE_Foundry {
 			'toplevel_page_utilfoge-foundry',
 			'foundry_page_utilfoge-nuance',
 			'foundry_page_utilfoge-lexicon',
+			'foundry_page_utilfoge-fonts',
 			'foundry_page_utilfoge-inlay',
 			'foundry_page_utilfoge-aperture',
 			'foundry_page_utilfoge-clause',
@@ -341,6 +342,15 @@ class UTILFOGE_Foundry {
 			'manage_options',
 			'utilfoge-lexicon',
 			array( $this, 'render_lexicon_submenu' )
+		);
+
+		add_submenu_page(
+			self::MENU_SLUG,
+			__( 'Font Library', 'utility-for-generatepress' ),
+			__( 'Font Library', 'utility-for-generatepress' ),
+			'manage_options',
+			'utilfoge-fonts',
+			array( $this, 'render_fonts_submenu' )
 		);
 
 		// BUILD
@@ -452,6 +462,14 @@ class UTILFOGE_Foundry {
 	public function render_lexicon_submenu() {
 		$lexicon = new UTILFOGE_Lexicon_Module();
 		$lexicon->render_admin_page();
+	}
+
+	/**
+	 * Render Foundry > Font Library screen (part of Foundry Design group).
+	 */
+	public function render_fonts_submenu() {
+		$fonts = new UTILFOGE_Font_Library();
+		$fonts->render_admin_page();
 	}
 
 	/**

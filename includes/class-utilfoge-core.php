@@ -31,6 +31,7 @@ class UTILFOGE_Core {
 		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-admin-ui.php';
 		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-foundry.php';
 		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-lexicon-module.php';
+		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-font-library.php';
 		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-clause-module.php';
 		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-aperture-module.php';
 		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-hook-module.php';
@@ -140,6 +141,9 @@ class UTILFOGE_Core {
 
 		$lexicon_module = new UTILFOGE_Lexicon_Module();
 		$lexicon_module->init();
+
+		$font_library = new UTILFOGE_Font_Library();
+		$font_library->init();
 
 		$clause_module = new UTILFOGE_Clause_Module();
 		$clause_module->init();
