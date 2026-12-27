@@ -152,45 +152,54 @@ class UTILFOGE_Foundry {
 	}
 
 	/**
-	 * Inject lightweight CSS group labels (Design / Build / Data) inside Foundry sidebar submenu.
+	 * Inject crisp group labels (Design / Build / Data) on `<li>::before` inside Foundry sidebar submenu,
+	 * matching GenerateBlocks Pro so the active left indicator bar stays aligned with the link row only.
 	 */
 	public function render_sidebar_group_styles() {
 		?>
-		<style>
-			#toplevel_page_utilfoge-foundry .wp-submenu a[href*="page=utilfoge-nuance"]::before {
-				content: "DESIGN";
-				display: block;
-				font-size: 10px;
-				font-weight: 600;
-				letter-spacing: 0.08em;
-				color: rgba(240, 246, 252, 0.48);
-				margin-bottom: 4px;
-				margin-top: 4px;
+		<style id="utilfoge-foundry-menu-groups">
+			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-nuance"]),
+			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-inlay"]),
+			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-archetype"]) {
+				margin-top: 8px;
 			}
-			#toplevel_page_utilfoge-foundry .wp-submenu a[href*="page=utilfoge-inlay"]::before {
-				content: "BUILD";
-				display: block;
-				font-size: 10px;
-				font-weight: 600;
-				letter-spacing: 0.08em;
-				color: rgba(240, 246, 252, 0.48);
-				margin-bottom: 4px;
-				margin-top: 10px;
+			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li.wp-first-item:has(a[href*="page=utilfoge-nuance"]) {
+				margin-top: 0;
 			}
-			#toplevel_page_utilfoge-foundry .wp-submenu a[href*="page=utilfoge-archetype"]::before {
-				content: "DATA";
+			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-nuance"])::before,
+			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-inlay"])::before,
+			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-archetype"])::before {
 				display: block;
-				font-size: 10px;
+				padding: 8px 12px 4px;
+				color: rgba(240, 246, 252, 0.58);
+				font-size: 11px;
 				font-weight: 600;
-				letter-spacing: 0.08em;
-				color: rgba(240, 246, 252, 0.48);
-				margin-bottom: 4px;
-				margin-top: 10px;
+				line-height: 1.4;
+				letter-spacing: 0.04em;
+				text-transform: uppercase;
+				pointer-events: none;
 			}
-			#toplevel_page_utilfoge-foundry .wp-submenu a[href="admin.php?page=utilfoge-foundry"] {
+			body.admin-color-light #adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-nuance"])::before,
+			body.admin-color-light #adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-inlay"])::before,
+			body.admin-color-light #adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-archetype"])::before {
+				color: rgba(30, 30, 30, 0.58);
+			}
+			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-nuance"])::before {
+				content: <?php echo wp_json_encode( __( 'Design', 'utility-for-generatepress' ) ); ?>;
+			}
+			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-inlay"])::before {
+				content: <?php echo wp_json_encode( __( 'Build', 'utility-for-generatepress' ) ); ?>;
+			}
+			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-archetype"])::before {
+				content: <?php echo wp_json_encode( __( 'Data', 'utility-for-generatepress' ) ); ?>;
+			}
+			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href="admin.php?page=utilfoge-foundry"]) {
 				border-top: 1px solid rgba(240, 246, 252, 0.1);
 				margin-top: 8px;
-				padding-top: 8px;
+				padding-top: 6px;
+			}
+			body.admin-color-light #adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href="admin.php?page=utilfoge-foundry"]) {
+				border-top-color: rgba(30, 30, 30, 0.12);
 			}
 		</style>
 		<?php
