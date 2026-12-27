@@ -1187,6 +1187,16 @@ class UTILFOGE_Content_Model {
 				<?php endif; ?>
 
 				<?php if ( 'option_pages' === $tab ) : ?>
+					<?php
+					UTILFOGE_Admin_UI::render_hero(
+						array(
+							'eyebrow'  => __( 'Option pages', 'utility-for-generatepress' ),
+							'headline' => __( 'Site-wide settings stored cleanly in WordPress', 'utility-for-generatepress' ),
+							'lede'     => __( 'Register lightweight option pages under Settings for business details, links, and reusable values.', 'utility-for-generatepress' ),
+						)
+					);
+					?>
+					<div class="gp-admin-page__sections">
 					<div class="gp-surface uf-editor-card">
 						<div class="uf-editor-card__header">
 							<div>
@@ -1269,8 +1279,19 @@ class UTILFOGE_Content_Model {
 						wrap.appendChild(row);
 					}
 					</script>
+					</div>
 
 				<?php elseif ( 'site_profile' === $tab ) : ?>
+					<?php
+					UTILFOGE_Admin_UI::render_hero(
+						array(
+							'eyebrow'  => __( 'Site profile', 'utility-for-generatepress' ),
+							'headline' => __( 'Conversion and SEO defaults for this site', 'utility-for-generatepress' ),
+							'lede'     => __( 'Exposed via /wp-json/utilfoge/v1/site-profile so Relay and AI builders stay aligned.', 'utility-for-generatepress' ),
+						)
+					);
+					?>
+					<div class="gp-admin-page__sections">
 					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="gp-surface uf-editor-card">
 						<input type="hidden" name="action" value="utilfoge_save_content_model" />
 						<input type="hidden" name="section" value="site_profile" />
@@ -1293,8 +1314,19 @@ class UTILFOGE_Content_Model {
 							<div class="uf-editor-field"><label class="uf-editor-label" for="uf_schema"><?php esc_html_e( 'Default schema type', 'utility-for-generatepress' ); ?></label><input id="uf_schema" type="text" name="profile[schema_type]" class="uf-editor-input" value="<?php echo esc_attr( $profile['schema_type'] ?? '' ); ?>" /></div>
 						</div>
 					</form>
+					</div>
 
 				<?php elseif ( 'json' === $tab ) : ?>
+					<?php
+					UTILFOGE_Admin_UI::render_hero(
+						array(
+							'eyebrow'  => __( 'Facet JSON', 'utility-for-generatepress' ),
+							'headline' => __( 'Edit your content model schemas as code', 'utility-for-generatepress' ),
+							'lede'     => __( 'Export or import Field Groups and Option Pages definitions directly in JSON format.', 'utility-for-generatepress' ),
+						)
+					);
+					?>
+					<div class="gp-admin-page__sections">
 					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="gp-surface uf-editor-card">
 						<input type="hidden" name="action" value="utilfoge_save_content_model" />
 						<input type="hidden" name="section" value="facet_json" />
@@ -1316,8 +1348,19 @@ class UTILFOGE_Content_Model {
 							<textarea id="uf_op_json" name="option_pages_json" rows="10" class="uf-editor-code-textarea" style="min-height:180px;"><?php echo esc_textarea( (string) wp_json_encode( $pages, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) ); ?></textarea>
 						</div>
 					</form>
+					</div>
 
 				<?php else : ?>
+					<?php
+					UTILFOGE_Admin_UI::render_hero(
+						array(
+							'eyebrow'  => __( 'Facet', 'utility-for-generatepress' ),
+							'headline' => __( 'Structured custom fields for your content model', 'utility-for-generatepress' ),
+							'lede'     => __( 'Create lightweight field groups with 10 core types and delegate complex repeaters to ACF/SCF or Meta Box.', 'utility-for-generatepress' ),
+						)
+					);
+					?>
+					<div class="gp-admin-page__sections">
 					<!-- Field Bridge Status -->
 					<div class="gp-surface uf-editor-card">
 						<div class="uf-editor-card__header" style="margin-bottom:0;padding-bottom:0;border-bottom:0;">
@@ -1493,18 +1536,19 @@ class UTILFOGE_Content_Model {
 						var types = <?php echo wp_json_encode( self::FACET_TYPES ); ?>;
 						var opts = types.map(function(t) { return '<option value="' + t + '">' + t + '</option>'; }).join('');
 						var tr = document.createElement('tr');
-						tr.innerHTML = '<td><input type="text" name="f_label[]" placeholder="Subtitle" style="width:100%;" /></td>'
-							+ '<td><input type="text" name="f_key[]" placeholder="hero_subtitle" style="width:100%;font-family:monospace;" /></td>'
-							+ '<td><select name="f_type[]" style="width:100%;">' + opts + '</select></td>'
-							+ '<td><input type="text" name="f_extra[]" placeholder="a, b, c OR title:Title, url:URL" style="width:100%;" /></td>'
+						tr.innerHTML = '<td><input type="text" name="f_label[]" class="uf-editor-input" placeholder="Subtitle" /></td>'
+							+ '<td><input type="text" name="f_key[]" class="uf-editor-input uf-gb-metabox__mono" placeholder="hero_subtitle" /></td>'
+							+ '<td><select name="f_type[]" class="uf-editor-select">' + opts + '</select></td>'
+							+ '<td><input type="text" name="f_extra[]" class="uf-editor-input" placeholder="a, b, c OR title:Title, url:URL" /></td>'
 							+ '<td style="white-space:nowrap;">'
-							+ '<button type="button" class="button button-small" onclick="ufMoveRow(this,-1);">&uarr;</button> '
-							+ '<button type="button" class="button button-small" onclick="ufMoveRow(this,1);">&darr;</button> '
-							+ '<button type="button" class="button button-small" onclick="this.closest(\'tr\').remove();">&times;</button>'
+							+ '<button type="button" class="uf-btn-ghost" style="height:28px;padding:0 8px;" onclick="ufMoveRow(this,-1);">&uarr;</button> '
+							+ '<button type="button" class="uf-btn-ghost" style="height:28px;padding:0 8px;" onclick="ufMoveRow(this,1);">&darr;</button> '
+							+ '<button type="button" class="uf-btn-danger-text" onclick="this.closest(\'tr\').remove();">&times;</button>'
 							+ '</td>';
 						tbody.appendChild(tr);
 					}
 					</script>
+					</div>
 				<?php endif; ?>
 			</main>
 		</div>

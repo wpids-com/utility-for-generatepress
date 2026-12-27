@@ -1506,3 +1506,56 @@ body.utilfoge-gp-shell input[type="checkbox"][hidden],
 	border-radius: 5px;
 	color: var(--gp-ink, #111112);
 }
+
+/* Fix: Seamless Split Button pill (Add new | ▾) matching GB Pro exactly */
+body.utilfoge-gp-shell .gp-split-button {
+	display: inline-flex !important;
+	align-items: stretch !important;
+	gap: 0 !important;
+	border-radius: var(--gp-radius-pill, 999px) !important;
+	overflow: visible;
+}
+body.utilfoge-gp-shell .gp-split-button__primary {
+	border-radius: 999px 0 0 999px !important;
+	margin: 0 !important;
+	cursor: pointer !important;
+}
+body.utilfoge-gp-shell .gp-split-button__divider {
+	width: 1px !important;
+	background: rgba(255, 255, 255, 0.28) !important;
+	align-self: stretch !important;
+	flex-shrink: 0 !important;
+	margin: 0 !important;
+}
+body.utilfoge-gp-shell .gp-split-button__toggle {
+	border-radius: 0 999px 999px 0 !important;
+	padding: 0 13px 0 10px !important;
+	min-width: 38px !important;
+	margin: 0 !important;
+	cursor: pointer !important;
+}
+
+/* Fix: Ensure cursor: pointer on all interactive controls & kebab icons */
+body.utilfoge-gp-shell .gp-overflow-menu__trigger,
+body.utilfoge-gp-shell .gp-overflow-menu__trigger svg,
+body.utilfoge-gp-shell .uf-popover-item,
+body.utilfoge-gp-shell .gp-filter-tabs__tab,
+body.utilfoge-gp-shell .gp-switch,
+body.utilfoge-gp-shell .gp-button,
+body.utilfoge-gp-shell .uf-btn-ghost,
+body.utilfoge-gp-shell .uf-btn-danger-text,
+body.utilfoge-gp-shell [data-uf-menu-toggle],
+body.utilfoge-gp-shell [data-uf-open-modal],
+body.utilfoge-gp-shell [data-uf-modal-close] {
+	cursor: pointer !important;
+}
+
+/* Match GB Pro generous breathing room on .gp-surface cards & .gp-admin-page__sections */
+body.utilfoge-gp-shell .gp-admin-page__sections {
+	display: flex;
+	flex-direction: column;
+	gap: 24px;
+}
+body.utilfoge-gp-shell .uf-editor-card {
+	padding: 28px;
+}
