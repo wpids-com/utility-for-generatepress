@@ -1305,12 +1305,12 @@ class UTILFOGE_Hook_Module {
 			array(),
 			UTILFOGE_Core::asset_version( 'assets/css/utilfoge-admin-common.css' )
 		);
-		if ( class_exists( 'UTILFOGE_Admin_UI' ) && ! wp_style_is( 'generateblocks-settings', 'registered' ) ) {
+		if ( defined( 'GENERATEBLOCKS_DIR' ) && defined( 'GENERATEBLOCKS_DIR_URL' ) && file_exists( GENERATEBLOCKS_DIR . 'dist/settings.css' ) ) {
 			wp_enqueue_style(
-				'utilfoge-gp-ui-fallback',
-				UTILFOGE_PLUGIN_URL . 'assets/css/utilfoge-gp-ui-fallback.css',
+				'utilfoge-gp-design-system',
+				GENERATEBLOCKS_DIR_URL . 'dist/settings.css',
 				array(),
-				UTILFOGE_Core::asset_version( 'assets/css/utilfoge-gp-ui-fallback.css' )
+				defined( 'GENERATEBLOCKS_VERSION' ) ? GENERATEBLOCKS_VERSION : UTILFOGE_VERSION
 			);
 		}
 

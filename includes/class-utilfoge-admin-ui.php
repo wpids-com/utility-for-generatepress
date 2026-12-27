@@ -3,8 +3,8 @@
  * Shared GenerateBlocks-Native Admin UI Shell (`UTILFOGE_Admin_UI`).
  *
  * Reuses GenerateBlocks Free 2.5.2's `.gp-*` Design System stylesheet
- * (`dist/settings.css`) whenever available, with a lightweight GPL-2.0+
- * fallback (`assets/css/utilfoge-gp-ui-fallback.css`) for older/missing GB.
+ * (`dist/settings.css`) directly so Foundry syncs with GenerateBlocks natively
+ * without duplicating or imitating its design system CSS.
  *
  * @package UtilityForGeneratePress
  */
@@ -22,6 +22,7 @@ class UTILFOGE_Admin_UI {
 	 */
 	const SHELL_PAGES = array(
 		'utilfoge-foundry',
+		'utilfoge-mandate',
 		'utilfoge-nuance',
 		'utilfoge-lexicon',
 		'utilfoge-fonts',
@@ -64,11 +65,12 @@ class UTILFOGE_Admin_UI {
 	}
 
 	/**
-	 * Enqueue GB Free `dist/settings.css` (or local fallback) plus Utilfoge UI JS/CSS.
+	 * Enqueue GenerateBlocks Free `dist/settings.css` directly plus Utilfoge UI JS/CSS.
 	 */
 	public static function enqueue_assets() {
 		$gb_css_path = defined( 'GENERATEBLOCKS_DIR' ) ? GENERATEBLOCKS_DIR . 'dist/settings.css' : '';
 		$gb_css_url  = defined( 'GENERATEBLOCKS_DIR_URL' ) ? GENERATEBLOCKS_DIR_URL . 'dist/settings.css' : '';
+		$deps        = array();
 
 		if ( '' !== $gb_css_path && '' !== $gb_css_url && file_exists( $gb_css_path ) ) {
 			wp_enqueue_style(
@@ -77,19 +79,13 @@ class UTILFOGE_Admin_UI {
 				array( 'wp-components' ),
 				defined( 'GENERATEBLOCKS_VERSION' ) ? GENERATEBLOCKS_VERSION : UTILFOGE_VERSION
 			);
-		} else {
-			wp_enqueue_style(
-				'utilfoge-gp-design-system',
-				UTILFOGE_PLUGIN_URL . 'assets/css/utilfoge-gp-ui-fallback.css',
-				array( 'wp-components' ),
-				UTILFOGE_Core::asset_version( 'assets/css/utilfoge-gp-ui-fallback.css' )
-			);
+			$deps[] = 'utilfoge-gp-design-system';
 		}
 
 		wp_enqueue_style(
 			'utilfoge-admin-common',
 			UTILFOGE_PLUGIN_URL . 'assets/css/utilfoge-admin-common.css',
-			array( 'utilfoge-gp-design-system' ),
+			$deps,
 			UTILFOGE_Core::asset_version( 'assets/css/utilfoge-admin-common.css' )
 		);
 

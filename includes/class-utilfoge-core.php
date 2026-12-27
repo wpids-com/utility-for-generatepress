@@ -32,6 +32,7 @@ class UTILFOGE_Core {
 		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-foundry.php';
 		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-lexicon-module.php';
 		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-font-library.php';
+		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-mandate-module.php';
 		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-clause-module.php';
 		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-aperture-module.php';
 		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-hook-module.php';
@@ -76,7 +77,7 @@ class UTILFOGE_Core {
 	 * @return string
 	 */
 	public static function get_menu_icon_data_uri() {
-		$svg = self::get_brand_icon_svg( '#a7aaad', '' );
+		$svg = self::get_brand_icon_svg( '', '' );
 		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Required by WP add_menu_page() SVG icon spec.
 		return 'data:image/svg+xml;base64,' . base64_encode( $svg );
 	}
@@ -144,6 +145,9 @@ class UTILFOGE_Core {
 
 		$font_library = new UTILFOGE_Font_Library();
 		$font_library->init();
+
+		$mandate_module = new UTILFOGE_Mandate_Module();
+		$mandate_module->init();
 
 		$clause_module = new UTILFOGE_Clause_Module();
 		$clause_module->init();

@@ -177,7 +177,8 @@ class UTILFOGE_Foundry {
 		<style id="utilfoge-foundry-menu-groups">
 			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-nuance"]),
 			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-inlay"]),
-			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-archetype"]) {
+			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-archetype"]),
+			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href="admin.php?page=utilfoge-foundry"]) {
 				margin-top: 8px;
 			}
 			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li.wp-first-item:has(a[href*="page=utilfoge-nuance"]) {
@@ -185,7 +186,8 @@ class UTILFOGE_Foundry {
 			}
 			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-nuance"])::before,
 			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-inlay"])::before,
-			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-archetype"])::before {
+			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-archetype"])::before,
+			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href="admin.php?page=utilfoge-foundry"])::before {
 				display: block;
 				padding: 8px 12px 4px;
 				color: rgba(240, 246, 252, 0.58);
@@ -198,7 +200,8 @@ class UTILFOGE_Foundry {
 			}
 			body.admin-color-light #adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-nuance"])::before,
 			body.admin-color-light #adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-inlay"])::before,
-			body.admin-color-light #adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-archetype"])::before {
+			body.admin-color-light #adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-archetype"])::before,
+			body.admin-color-light #adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href="admin.php?page=utilfoge-foundry"])::before {
 				color: rgba(30, 30, 30, 0.58);
 			}
 			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-nuance"])::before {
@@ -209,6 +212,9 @@ class UTILFOGE_Foundry {
 			}
 			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href*="page=utilfoge-archetype"])::before {
 				content: <?php echo wp_json_encode( __( 'Data', 'utility-for-generatepress' ) ); ?>;
+			}
+			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href="admin.php?page=utilfoge-foundry"])::before {
+				content: <?php echo wp_json_encode( __( 'Settings', 'utility-for-generatepress' ) ); ?>;
 			}
 			#adminmenu #toplevel_page_utilfoge-foundry .wp-submenu li:has(a[href="admin.php?page=utilfoge-foundry"]) {
 				border-top: 1px solid rgba(240, 246, 252, 0.1);
@@ -290,6 +296,7 @@ class UTILFOGE_Foundry {
 			'foundry_page_utilfoge-clause',
 			'foundry_page_utilfoge-archetype',
 			'foundry_page_utilfoge-facet',
+			'foundry_page_utilfoge-mandate',
 		);
 		if ( ! in_array( $hook, $foundry_hooks, true ) ) {
 			return;
@@ -403,11 +410,20 @@ class UTILFOGE_Foundry {
 		// SETTINGS
 		add_submenu_page(
 			self::MENU_SLUG,
-			__( 'Settings', 'utility-for-generatepress' ),
-			__( 'Settings', 'utility-for-generatepress' ),
+			__( 'Calibrate', 'utility-for-generatepress' ),
+			__( 'Calibrate', 'utility-for-generatepress' ),
 			'manage_options',
 			self::MENU_SLUG,
 			array( $this, 'render_settings_page' )
+		);
+
+		add_submenu_page(
+			self::MENU_SLUG,
+			__( 'Mandate', 'utility-for-generatepress' ),
+			__( 'Mandate', 'utility-for-generatepress' ),
+			'manage_options',
+			'utilfoge-mandate',
+			array( $this, 'render_mandate_submenu' )
 		);
 
 		// Remove the auto-generated duplicate "Foundry" submenu entry so only Settings points here.
@@ -470,6 +486,14 @@ class UTILFOGE_Foundry {
 	public function render_fonts_submenu() {
 		$fonts = new UTILFOGE_Font_Library();
 		$fonts->render_admin_page();
+	}
+
+	/**
+	 * Render Foundry > Mandate (Editor Access profiles) screen.
+	 */
+	public function render_mandate_submenu() {
+		$mandate = new UTILFOGE_Mandate_Module();
+		$mandate->render_admin_page();
 	}
 
 	/**
