@@ -58,6 +58,8 @@ class UTILFOGE_Aperture_Module {
 		}
 
 		add_action( 'init', array( $this, 'register_post_type' ), 11 );
+		add_action( 'load-edit.php', array( $this, 'redirect_raw_edit_screen' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_block_editor_assets' ) );
 		add_action( 'add_meta_boxes', array( $this, 'register_meta_box' ) );
 		add_action( 'save_post_' . self::POST_TYPE, array( $this, 'save_meta_box' ) );
 		add_action( 'wp_footer', array( $this, 'render_frontend_overlays' ), 30 );
@@ -104,6 +106,42 @@ class UTILFOGE_Aperture_Module {
 	}
 
 	/**
+	 * Redirect raw `edit.php?post_type=utilfoge_overlay` back to Foundry > Aperture `.gp-admin-page`.
+	 */
+	public function redirect_raw_edit_screen() {
+		$pt = isset( $_GET['post_type'] ) ? sanitize_key( wp_unslash( $_GET['post_type'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( self::POST_TYPE !== $pt ) {
+			return;
+		}
+		wp_safe_redirect( admin_url( 'admin.php?page=utilfoge-aperture' ) );
+		exit;
+	}
+
+	/**
+	 * Enqueue `--gp-*` tokens and scoped metabox styles on Aperture Gutenberg editor.
+	 */
+	public function enqueue_block_editor_assets() {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen || self::POST_TYPE !== $screen->post_type ) {
+			return;
+		}
+		if ( ! wp_style_is( 'generateblocks-settings', 'registered' ) ) {
+			wp_enqueue_style(
+				'utilfoge-gp-ui-fallback',
+				UTILFOGE_PLUGIN_URL . 'assets/css/utilfoge-gp-ui-fallback.css',
+				array(),
+				UTILFOGE_Core::asset_version( 'assets/css/utilfoge-gp-ui-fallback.css' )
+			);
+		}
+		wp_enqueue_style(
+			'utilfoge-admin-common',
+			UTILFOGE_PLUGIN_URL . 'assets/css/utilfoge-admin-common.css',
+			array(),
+			UTILFOGE_Core::asset_version( 'assets/css/utilfoge-admin-common.css' )
+		);
+	}
+
+	/**
 	 * Register Overlay settings meta box.
 	 */
 	public function register_meta_box() {
@@ -142,56 +180,63 @@ class UTILFOGE_Aperture_Module {
 		$cur_terms = wp_get_post_terms( $post->ID, self::TAXONOMY, array( 'fields' => 'ids' ) );
 		$cur_cat   = ( ! is_wp_error( $cur_terms ) && ! empty( $cur_terms ) ) ? (int) $cur_terms[0] : 0;
 		?>
-		<p>
-			<label for="uf_ap_type"><strong><?php esc_html_e( 'Overlay type', 'utility-for-generatepress' ); ?></strong></label><br/>
-			<select id="uf_ap_type" name="utilfoge_aperture_type" style="width:100%;">
-				<?php foreach ( self::get_types() as $tk => $tl ) : ?>
-					<option value="<?php echo esc_attr( $tk ); ?>" <?php selected( $type, $tk ); ?>><?php echo esc_html( $tl ); ?></option>
-				<?php endforeach; ?>
-			</select>
-		</p>
-		<p>
-			<label for="uf_ap_trigger"><strong><?php esc_html_e( 'Trigger', 'utility-for-generatepress' ); ?></strong></label><br/>
-			<select id="uf_ap_trigger" name="utilfoge_aperture_trigger" style="width:100%;">
-				<option value="click" <?php selected( $trigger, 'click' ); ?>><?php esc_html_e( 'Click selector / data attribute', 'utility-for-generatepress' ); ?></option>
-				<option value="load" <?php selected( $trigger, 'load' ); ?>><?php esc_html_e( 'On page load (delay)', 'utility-for-generatepress' ); ?></option>
-				<option value="exit" <?php selected( $trigger, 'exit' ); ?>><?php esc_html_e( 'Exit intent (desktop)', 'utility-for-generatepress' ); ?></option>
-			</select>
-		</p>
-		<p>
-			<label for="uf_ap_selector"><strong><?php esc_html_e( 'Trigger CSS selector', 'utility-for-generatepress' ); ?></strong></label><br/>
-			<input id="uf_ap_selector" type="text" name="utilfoge_aperture_selector" value="<?php echo esc_attr( $selector ); ?>" placeholder=".open-contact" style="width:100%;font-family:monospace;font-size:12px;" />
-			<span class="description" style="font-size:11px;display:block;margin-top:4px;">
-				<?php echo esc_html( 'Or add data-aperture="' . $post->ID . '" to any button/link.' ); ?>
-			</span>
-		</p>
-		<p>
-			<label for="uf_ap_delay"><strong><?php esc_html_e( 'Delay (ms)', 'utility-for-generatepress' ); ?></strong></label><br/>
-			<input id="uf_ap_delay" type="number" min="0" step="100" name="utilfoge_aperture_delay" value="<?php echo esc_attr( (string) $delay ); ?>" style="width:100%;" />
-		</p>
-		<p>
-			<label for="uf_ap_cond"><strong><?php esc_html_e( 'Display condition (Clause)', 'utility-for-generatepress' ); ?></strong></label><br/>
-			<select id="uf_ap_cond" name="utilfoge_aperture_condition" style="width:100%;">
-				<option value="0"><?php esc_html_e( 'Entire site', 'utility-for-generatepress' ); ?></option>
-				<?php foreach ( $clauses as $c ) : ?>
-					<option value="<?php echo esc_attr( (string) $c['id'] ); ?>" <?php selected( $cond_id, (int) $c['id'] ); ?>><?php echo esc_html( $c['title'] ); ?></option>
-				<?php endforeach; ?>
-			</select>
-		</p>
-		<p>
-			<label for="uf_ap_cat"><strong><?php esc_html_e( 'Category', 'utility-for-generatepress' ); ?></strong></label><br/>
-			<select id="uf_ap_cat" name="utilfoge_aperture_cat" style="width:100%;">
-				<option value="0"><?php esc_html_e( 'None', 'utility-for-generatepress' ); ?></option>
-				<?php if ( ! is_wp_error( $terms ) ) : ?>
-					<?php foreach ( $terms as $term ) : ?>
-						<option value="<?php echo esc_attr( (string) $term->term_id ); ?>" <?php selected( $cur_cat, (int) $term->term_id ); ?>><?php echo esc_html( $term->name ); ?></option>
+		<div class="uf-gb-metabox">
+			<div class="uf-editor-field">
+				<label class="uf-editor-label" for="uf_ap_type"><?php esc_html_e( 'Overlay type', 'utility-for-generatepress' ); ?></label>
+				<select id="uf_ap_type" name="utilfoge_aperture_type" class="uf-editor-select">
+					<?php foreach ( self::get_types() as $tk => $tl ) : ?>
+						<option value="<?php echo esc_attr( $tk ); ?>" <?php selected( $type, $tk ); ?>><?php echo esc_html( $tl ); ?></option>
 					<?php endforeach; ?>
-				<?php endif; ?>
-			</select>
-		</p>
-		<p>
-			<label><input type="checkbox" name="utilfoge_aperture_backdrop" value="1" <?php checked( $backdrop ); ?> /> <?php esc_html_e( 'Close on backdrop click', 'utility-for-generatepress' ); ?></label>
-		</p>
+				</select>
+			</div>
+			<div class="uf-editor-field">
+				<label class="uf-editor-label" for="uf_ap_trigger"><?php esc_html_e( 'Trigger', 'utility-for-generatepress' ); ?></label>
+				<select id="uf_ap_trigger" name="utilfoge_aperture_trigger" class="uf-editor-select">
+					<option value="click" <?php selected( $trigger, 'click' ); ?>><?php esc_html_e( 'Click selector / data attribute', 'utility-for-generatepress' ); ?></option>
+					<option value="load" <?php selected( $trigger, 'load' ); ?>><?php esc_html_e( 'On page load (delay)', 'utility-for-generatepress' ); ?></option>
+					<option value="exit" <?php selected( $trigger, 'exit' ); ?>><?php esc_html_e( 'Exit intent (desktop)', 'utility-for-generatepress' ); ?></option>
+				</select>
+			</div>
+			<div class="uf-editor-field">
+				<label class="uf-editor-label" for="uf_ap_selector"><?php esc_html_e( 'Trigger CSS selector', 'utility-for-generatepress' ); ?></label>
+				<input id="uf_ap_selector" type="text" name="utilfoge_aperture_selector" class="uf-editor-input uf-gb-metabox__mono" value="<?php echo esc_attr( $selector ); ?>" placeholder=".open-contact" />
+				<span class="uf-editor-hint">
+					<?php echo esc_html( 'Or add data-aperture="' . $post->ID . '" to any button/link.' ); ?>
+				</span>
+			</div>
+			<div class="uf-editor-field">
+				<label class="uf-editor-label" for="uf_ap_delay"><?php esc_html_e( 'Delay (ms)', 'utility-for-generatepress' ); ?></label>
+				<input id="uf_ap_delay" type="number" min="0" step="100" name="utilfoge_aperture_delay" class="uf-editor-input" value="<?php echo esc_attr( (string) $delay ); ?>" />
+			</div>
+			<div class="uf-editor-field">
+				<label class="uf-editor-label" for="uf_ap_cond"><?php esc_html_e( 'Display condition (Clause)', 'utility-for-generatepress' ); ?></label>
+				<select id="uf_ap_cond" name="utilfoge_aperture_condition" class="uf-editor-select">
+					<option value="0"><?php esc_html_e( 'Entire site', 'utility-for-generatepress' ); ?></option>
+					<?php foreach ( $clauses as $c ) : ?>
+						<option value="<?php echo esc_attr( (string) $c['id'] ); ?>" <?php selected( $cond_id, (int) $c['id'] ); ?>><?php echo esc_html( $c['title'] ); ?></option>
+					<?php endforeach; ?>
+				</select>
+			</div>
+			<div class="uf-editor-field">
+				<label class="uf-editor-label" for="uf_ap_cat"><?php esc_html_e( 'Category', 'utility-for-generatepress' ); ?></label>
+				<select id="uf_ap_cat" name="utilfoge_aperture_cat" class="uf-editor-select">
+					<option value="0"><?php esc_html_e( 'None', 'utility-for-generatepress' ); ?></option>
+					<?php if ( ! is_wp_error( $terms ) ) : ?>
+						<?php foreach ( $terms as $term ) : ?>
+							<option value="<?php echo esc_attr( (string) $term->term_id ); ?>" <?php selected( $cur_cat, (int) $term->term_id ); ?>><?php echo esc_html( $term->name ); ?></option>
+						<?php endforeach; ?>
+					<?php endif; ?>
+				</select>
+			</div>
+			<label class="uf-gb-metabox__check">
+				<input type="checkbox" name="utilfoge_aperture_backdrop" value="1" <?php checked( $backdrop ); ?> />
+				<span><?php esc_html_e( 'Close on backdrop click', 'utility-for-generatepress' ); ?></span>
+			</label>
+			<div class="uf-editor-divider" style="margin:4px 0;"></div>
+			<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-aperture' ) ); ?>" class="uf-btn-ghost" style="width:100%;box-sizing:border-box;">
+				&larr; <?php esc_html_e( 'All overlay panels', 'utility-for-generatepress' ); ?>
+			</a>
+		</div>
 		<?php
 	}
 

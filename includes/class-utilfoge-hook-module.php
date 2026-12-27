@@ -397,6 +397,9 @@ class UTILFOGE_Hook_Module {
 
 		add_action( 'init', array( $this, 'register_post_type' ) );
 		add_filter( 'use_block_editor_for_post', array( $this, 'filter_block_editor_for_inlay' ), 20, 2 );
+		add_action( 'load-edit.php', array( $this, 'redirect_raw_edit_screen' ) );
+		add_action( 'load-post.php', array( $this, 'redirect_non_block_editor_screen' ), 5 );
+		add_action( 'load-post-new.php', array( $this, 'redirect_non_block_editor_screen' ), 5 );
 		add_action( 'load-post.php', array( $this, 'configure_editor_supports' ) );
 		add_action( 'load-post-new.php', array( $this, 'configure_editor_supports' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_assets' ) );
@@ -406,6 +409,7 @@ class UTILFOGE_Hook_Module {
 		add_action( 'admin_post_utilfoge_inlay_row_action', array( $this, 'handle_row_action' ) );
 		add_action( 'admin_post_utilfoge_inlay_export', array( $this, 'handle_export' ) );
 		add_action( 'admin_post_utilfoge_inlay_import', array( $this, 'handle_import' ) );
+		add_action( 'admin_post_utilfoge_inlay_save_editor', array( $this, 'handle_save_editor' ) );
 
 		// Admin list table columns & filter dropdown.
 		add_filter( 'manage_' . self::POST_TYPE . '_posts_columns', array( $this, 'register_list_columns' ) );
@@ -549,9 +553,204 @@ class UTILFOGE_Hook_Module {
 	}
 
 	/**
-	 * Render Foundry > Inlay `.gp-admin-page` list view (replacing default WP list table).
+	 * Redirect raw `edit.php?post_type=utilfoge_hook` back to Foundry > Inlay `.gp-admin-page`.
+	 */
+	public function redirect_raw_edit_screen() {
+		$pt = isset( $_GET['post_type'] ) ? sanitize_key( wp_unslash( $_GET['post_type'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( self::POST_TYPE !== $pt ) {
+			return;
+		}
+		wp_safe_redirect( admin_url( 'admin.php?page=utilfoge-inlay' ) );
+		exit;
+	}
+
+	/**
+	 * Redirect non-Gutenberg Inlay types (`hook` and `layout`) to the custom `.gp-admin-page` editor.
+	 */
+	public function redirect_non_block_editor_screen() {
+		global $pagenow;
+		if ( 'post-new.php' === $pagenow ) {
+			$pt = isset( $_GET['post_type'] ) ? sanitize_key( wp_unslash( $_GET['post_type'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			if ( self::POST_TYPE !== $pt ) {
+				return;
+			}
+			$type = isset( $_GET['inlay_type'] ) ? sanitize_key( wp_unslash( $_GET['inlay_type'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			if ( in_array( $type, array( 'hook', 'layout' ), true ) ) {
+				wp_safe_redirect( admin_url( 'admin.php?page=utilfoge-inlay&action=new&inlay_type=' . $type ) );
+				exit;
+			}
+			return;
+		}
+		if ( 'post.php' === $pagenow ) {
+			$action = isset( $_GET['action'] ) ? sanitize_key( wp_unslash( $_GET['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			if ( 'edit' !== $action ) {
+				return;
+			}
+			$post_id = isset( $_GET['post'] ) ? absint( wp_unslash( $_GET['post'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			if ( ! $post_id ) {
+				return;
+			}
+			$post = get_post( $post_id );
+			if ( ! $post || self::POST_TYPE !== $post->post_type ) {
+				return;
+			}
+			$mode = self::get_post_type_mode( $post_id );
+			if ( in_array( $mode, array( 'hook', 'layout' ), true ) ) {
+				wp_safe_redirect( admin_url( 'admin.php?page=utilfoge-inlay&action=edit&id=' . $post_id ) );
+				exit;
+			}
+		}
+	}
+
+	/**
+	 * Save handler for custom `.gp-admin-page` Inlay Hook / Layout editor.
+	 */
+	public function handle_save_editor() {
+		if ( ! current_user_can( 'edit_pages' ) ) {
+			wp_die( esc_html__( 'Unauthorized.', 'utility-for-generatepress' ) );
+		}
+		check_admin_referer( 'utilfoge_inlay_save_editor' );
+
+		$post_id = isset( $_POST['post_id'] ) ? absint( wp_unslash( $_POST['post_id'] ) ) : 0;
+		$type    = isset( $_POST['utilfoge_inlay_type'] ) ? self::normalize_type( sanitize_key( wp_unslash( $_POST['utilfoge_inlay_type'] ) ) ) : 'hook';
+		if ( ! in_array( $type, array( 'hook', 'layout' ), true ) ) {
+			$type = 'hook';
+		}
+
+		$title = isset( $_POST['post_title'] ) ? sanitize_text_field( wp_unslash( $_POST['post_title'] ) ) : '';
+		if ( '' === $title ) {
+			$title = sprintf( /* translators: %s: inlay type */ __( 'Untitled %s', 'utility-for-generatepress' ), $type );
+		}
+		$status = ( isset( $_POST['post_status'] ) && 'publish' === sanitize_key( wp_unslash( $_POST['post_status'] ) ) ) ? 'publish' : 'draft';
+		if ( isset( $_POST['save_mode'] ) ) {
+			$save_mode = sanitize_key( wp_unslash( $_POST['save_mode'] ) );
+			if ( 'publish' === $save_mode ) {
+				$status = 'publish';
+			} elseif ( 'draft' === $save_mode ) {
+				$status = 'draft';
+			}
+		}
+
+		if ( $post_id ) {
+			$existing = get_post( $post_id );
+			if ( ! $existing || self::POST_TYPE !== $existing->post_type || ! current_user_can( 'edit_post', $post_id ) ) {
+				wp_die( esc_html__( 'Unauthorized.', 'utility-for-generatepress' ) );
+			}
+			wp_update_post(
+				array(
+					'ID'          => $post_id,
+					'post_title'  => $title,
+					'post_status' => $status,
+				)
+			);
+		} else {
+			$post_id = wp_insert_post(
+				array(
+					'post_type'   => self::POST_TYPE,
+					'post_title'  => $title,
+					'post_status' => $status,
+				)
+			);
+		}
+
+		if ( ! $post_id || is_wp_error( $post_id ) ) {
+			wp_safe_redirect( add_query_arg( 'inlay_status', 'invalid', admin_url( 'admin.php?page=utilfoge-inlay' ) ) );
+			exit;
+		}
+
+		update_post_meta( $post_id, '_utilfoge_inlay_type', $type );
+
+		if ( isset( $_POST['utilfoge_hook_name'] ) ) {
+			update_post_meta( $post_id, '_utilfoge_hook_name', sanitize_key( wp_unslash( $_POST['utilfoge_hook_name'] ) ) );
+		}
+		if ( isset( $_POST['utilfoge_custom_hook'] ) ) {
+			update_post_meta( $post_id, '_utilfoge_custom_hook', sanitize_key( wp_unslash( $_POST['utilfoge_custom_hook'] ) ) );
+		}
+		if ( isset( $_POST['utilfoge_hook_priority'] ) ) {
+			update_post_meta( $post_id, '_utilfoge_hook_priority', max( 1, min( 999, absint( wp_unslash( $_POST['utilfoge_hook_priority'] ) ) ) ) );
+		}
+		update_post_meta( $post_id, '_utilfoge_execute_shortcodes', ! empty( $_POST['utilfoge_execute_shortcodes'] ) ? '1' : '0' );
+
+		if ( isset( $_POST['utilfoge_hook_code'] ) ) {
+			$raw_code = (string) wp_unslash( $_POST['utilfoge_hook_code'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			if ( current_user_can( 'unfiltered_html' ) ) {
+				update_post_meta( $post_id, '_utilfoge_hook_code', $raw_code );
+			} else {
+				update_post_meta( $post_id, '_utilfoge_hook_code', wp_kses_post( $raw_code ) );
+			}
+		}
+
+		if ( isset( $_POST['utilfoge_php_hook_file'] ) ) {
+			$raw_file = sanitize_file_name( (string) wp_unslash( $_POST['utilfoge_php_hook_file'] ) );
+			if ( '' !== $raw_file && '.php' !== strtolower( substr( $raw_file, -4 ) ) ) {
+				$raw_file = '';
+			}
+			update_post_meta( $post_id, '_utilfoge_php_hook_file', $raw_file );
+		}
+
+		if ( isset( $_POST['utilfoge_internal_notes'] ) ) {
+			update_post_meta( $post_id, '_utilfoge_internal_notes', sanitize_textarea_field( wp_unslash( $_POST['utilfoge_internal_notes'] ) ) );
+		}
+
+		$allowed_sidebars = array( '', 'right-sidebar', 'left-sidebar', 'no-sidebar', 'both-sidebars', 'both-left', 'both-right' );
+		if ( isset( $_POST['utilfoge_layout_sidebar'] ) ) {
+			$sb = sanitize_key( wp_unslash( $_POST['utilfoge_layout_sidebar'] ) );
+			update_post_meta( $post_id, '_utilfoge_layout_sidebar', in_array( $sb, $allowed_sidebars, true ) ? $sb : '' );
+		}
+		if ( isset( $_POST['utilfoge_layout_footer_widgets'] ) ) {
+			$fw = sanitize_text_field( wp_unslash( $_POST['utilfoge_layout_footer_widgets'] ) );
+			update_post_meta( $post_id, '_utilfoge_layout_footer_widgets', in_array( $fw, array( '', '0', '1', '2', '3', '4', '5' ), true ) ? $fw : '' );
+		}
+		if ( isset( $_POST['utilfoge_layout_content_area'] ) ) {
+			$ca = sanitize_key( wp_unslash( $_POST['utilfoge_layout_content_area'] ) );
+			update_post_meta( $post_id, '_utilfoge_layout_content_area', in_array( $ca, array( '', 'full-width', 'contained' ), true ) ? $ca : '' );
+		}
+		if ( isset( $_POST['utilfoge_layout_content_width'] ) ) {
+			$cw_raw = trim( (string) wp_unslash( $_POST['utilfoge_layout_content_width'] ) );
+			update_post_meta( $post_id, '_utilfoge_layout_content_width', '' !== $cw_raw ? (string) max( 300, min( 2560, absint( $cw_raw ) ) ) : '' );
+		}
+		$valid_disable = array_keys( self::get_disable_element_options() );
+		$raw_disable   = isset( $_POST['utilfoge_layout_disable_elements'] ) && is_array( $_POST['utilfoge_layout_disable_elements'] )
+			? array_map( 'sanitize_key', wp_unslash( $_POST['utilfoge_layout_disable_elements'] ) )
+			: array();
+		update_post_meta( $post_id, '_utilfoge_layout_disable_elements', array_values( array_intersect( $raw_disable, $valid_disable ) ) );
+
+		$include_rules = self::sanitize_rule_rows(
+			isset( $_POST['utilfoge_dr_include_rule'] ) ? wp_unslash( $_POST['utilfoge_dr_include_rule'] ) : array(), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			isset( $_POST['utilfoge_dr_include_ids'] ) ? wp_unslash( $_POST['utilfoge_dr_include_ids'] ) : array()    // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		);
+		$exclude_rules = self::sanitize_rule_rows(
+			isset( $_POST['utilfoge_dr_exclude_rule'] ) ? wp_unslash( $_POST['utilfoge_dr_exclude_rule'] ) : array(), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			isset( $_POST['utilfoge_dr_exclude_ids'] ) ? wp_unslash( $_POST['utilfoge_dr_exclude_ids'] ) : array()    // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		);
+		$user_rule = isset( $_POST['utilfoge_dr_user'] ) ? sanitize_text_field( wp_unslash( $_POST['utilfoge_dr_user'] ) ) : 'all';
+		$lang_rule = isset( $_POST['utilfoge_dr_language'] ) ? sanitize_key( wp_unslash( $_POST['utilfoge_dr_language'] ) ) : '';
+		update_post_meta(
+			$post_id,
+			'_utilfoge_display_rules',
+			array(
+				'include'  => ! empty( $include_rules ) ? $include_rules : array( array( 'rule' => 'entire_site', 'ids' => '' ) ),
+				'exclude'  => $exclude_rules,
+				'user'     => $user_rule,
+				'language' => $lang_rule,
+			)
+		);
+		$primary_loc = ! empty( $include_rules[0]['rule'] ) ? $include_rules[0]['rule'] : 'entire_site';
+		update_post_meta( $post_id, '_utilfoge_display_location', $primary_loc );
+
+		wp_safe_redirect( admin_url( 'admin.php?page=utilfoge-inlay&action=edit&id=' . $post_id . '&inlay_status=saved' ) );
+		exit;
+	}
+
+	/**
+	 * Render Foundry > Inlay `.gp-admin-page` list view (or custom editor for Hook/Layout).
 	 */
 	public function render_admin_list_page() {
+		$action = isset( $_GET['action'] ) ? sanitize_key( wp_unslash( $_GET['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( in_array( $action, array( 'new', 'edit' ), true ) ) {
+			$this->render_custom_editor_page();
+			return;
+		}
 		$status = isset( $_GET['inlay_status'] ) ? sanitize_key( wp_unslash( $_GET['inlay_status'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$posts  = get_posts( array( 'post_type' => self::POST_TYPE, 'post_status' => array( 'publish', 'draft' ), 'posts_per_page' => 200, 'orderby' => 'modified', 'order' => 'DESC' ) );
 		$counts = array( 'block' => 0, 'hook' => 0, 'layout' => 0 );
@@ -593,8 +792,8 @@ class UTILFOGE_Hook_Module {
 						'primary'        => array( 'label' => __( 'Add new', 'utility-for-generatepress' ), 'href' => admin_url( 'post-new.php?post_type=' . self::POST_TYPE . '&inlay_type=block' ) ),
 						'split_items'    => array(
 							array( 'label' => __( 'Block', 'utility-for-generatepress' ), 'description' => __( 'Visual headers, footers, heroes, and reusable sections.', 'utility-for-generatepress' ), 'href' => admin_url( 'post-new.php?post_type=' . self::POST_TYPE . '&inlay_type=block' ) ),
-							array( 'label' => __( 'Hook', 'utility-for-generatepress' ), 'description' => __( 'HTML, CSS, JS, or file-based PHP hook (no eval()).', 'utility-for-generatepress' ), 'href' => admin_url( 'post-new.php?post_type=' . self::POST_TYPE . '&inlay_type=hook' ) ),
-							array( 'label' => __( 'Layout', 'utility-for-generatepress' ), 'description' => __( 'Sidebar, content width, and Disable Elements overrides.', 'utility-for-generatepress' ), 'href' => admin_url( 'post-new.php?post_type=' . self::POST_TYPE . '&inlay_type=layout' ) ),
+							array( 'label' => __( 'Hook', 'utility-for-generatepress' ), 'description' => __( 'HTML, CSS, JS, or file-based PHP hook (no eval()).', 'utility-for-generatepress' ), 'href' => admin_url( 'admin.php?page=utilfoge-inlay&action=new&inlay_type=hook' ) ),
+							array( 'label' => __( 'Layout', 'utility-for-generatepress' ), 'description' => __( 'Sidebar, content width, and Disable Elements overrides.', 'utility-for-generatepress' ), 'href' => admin_url( 'admin.php?page=utilfoge-inlay&action=new&inlay_type=layout' ) ),
 						),
 					)
 				);
@@ -634,7 +833,9 @@ class UTILFOGE_Hook_Module {
 								$type     = self::get_post_type_mode( $p->ID );
 								$hook     = (string) get_post_meta( $p->ID, '_utilfoge_hook_name', true );
 								$loc      = (string) ( get_post_meta( $p->ID, '_utilfoge_display_location', true ) ?: 'entire_site' );
-								$edit_url = admin_url( 'post.php?post=' . $p->ID . '&action=edit' );
+								$edit_url = in_array( $type, array( 'hook', 'layout' ), true )
+									? admin_url( 'admin.php?page=utilfoge-inlay&action=edit&id=' . $p->ID )
+									: admin_url( 'post.php?post=' . $p->ID . '&action=edit' );
 								?>
 								<div class="gp-table-row <?php echo 0 === $idx ? 'gp-table-row--first' : ''; ?>" data-uf-row data-uf-tabs="<?php echo esc_attr( $type ); ?>" data-uf-status="<?php echo esc_attr( $p->post_status ); ?>" data-uf-search-text="<?php echo esc_attr( strtolower( $p->post_title . ' ' . $type . ' ' . $hook . ' ' . $loc ) ); ?>">
 									<div class="gp-table-row__title">
@@ -677,6 +878,354 @@ class UTILFOGE_Hook_Module {
 			'utilfoge_inlay_import',
 			__( 'Upload or paste a JSON file exported from Inlay.', 'utility-for-generatepress' )
 		);
+	}
+
+	/**
+	 * Render custom `.gp-admin-page` editor for Inlay Hook and Layout types.
+	 */
+	public function render_custom_editor_page() {
+		$post_id = isset( $_GET['id'] ) ? absint( wp_unslash( $_GET['id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$post    = $post_id ? get_post( $post_id ) : null;
+		if ( $post_id && ( ! $post || self::POST_TYPE !== $post->post_type ) ) {
+			wp_safe_redirect( admin_url( 'admin.php?page=utilfoge-inlay' ) );
+			exit;
+		}
+
+		$mode = $post ? self::get_post_type_mode( $post->ID ) : ( isset( $_GET['inlay_type'] ) ? sanitize_key( wp_unslash( $_GET['inlay_type'] ) ) : 'hook' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( 'block' === $mode && $post ) {
+			wp_safe_redirect( admin_url( 'post.php?post=' . $post->ID . '&action=edit' ) );
+			exit;
+		}
+		if ( ! in_array( $mode, array( 'hook', 'layout' ), true ) ) {
+			$mode = 'hook';
+		}
+
+		$saved_notice = isset( $_GET['inlay_status'] ) && 'saved' === sanitize_key( wp_unslash( $_GET['inlay_status'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$title        = $post ? $post->post_title : '';
+		$post_status  = $post ? $post->post_status : 'draft';
+		$hook         = $post ? (string) get_post_meta( $post->ID, '_utilfoge_hook_name', true ) : 'generate_before_footer';
+		$custom_hook  = $post ? (string) get_post_meta( $post->ID, '_utilfoge_custom_hook', true ) : '';
+		$priority     = $post ? get_post_meta( $post->ID, '_utilfoge_hook_priority', true ) : 10;
+		if ( '' === $hook ) {
+			$hook = 'generate_before_footer';
+		}
+		if ( '' === $priority ) {
+			$priority = 10;
+		}
+		$exec_sc         = $post && '1' === (string) get_post_meta( $post->ID, '_utilfoge_execute_shortcodes', true );
+		$code            = $post ? (string) get_post_meta( $post->ID, '_utilfoge_hook_code', true ) : '';
+		$php_file        = $post ? (string) get_post_meta( $post->ID, '_utilfoge_php_hook_file', true ) : '';
+		$notes           = $post ? (string) get_post_meta( $post->ID, '_utilfoge_internal_notes', true ) : '';
+		$sidebar_layout  = $post ? (string) get_post_meta( $post->ID, '_utilfoge_layout_sidebar', true ) : '';
+		$footer_widgets  = $post ? (string) get_post_meta( $post->ID, '_utilfoge_layout_footer_widgets', true ) : '';
+		$content_area    = $post ? (string) get_post_meta( $post->ID, '_utilfoge_layout_content_area', true ) : '';
+		$content_width   = $post ? (string) get_post_meta( $post->ID, '_utilfoge_layout_content_width', true ) : '';
+		$disabled_els    = $post ? get_post_meta( $post->ID, '_utilfoge_layout_disable_elements', true ) : array();
+		$disabled_els    = is_array( $disabled_els ) ? $disabled_els : array();
+		$rules           = $post ? self::get_display_rules( $post->ID ) : array( 'include' => array( array( 'rule' => 'entire_site', 'ids' => '' ) ), 'exclude' => array(), 'user' => 'all', 'language' => '' );
+		$choices         = self::get_location_choices();
+		$langs           = self::get_detected_languages();
+		$roles           = wp_roles()->get_names();
+		$groups          = self::get_available_hooks();
+		$child_theme_dir = get_stylesheet_directory();
+		$file_slug       = ( $post && $post->post_name ) ? sanitize_file_name( $post->post_name ) : 'inlay-' . ( $post ? (int) $post->ID : 'new' );
+		$php_exists      = '' !== $php_file && self::resolve_safe_php_hook_path( $php_file );
+		$back_url        = admin_url( 'admin.php?page=utilfoge-inlay' );
+		?>
+		<div class="gp-admin-page">
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" id="uf-inlay-custom-editor-form">
+				<input type="hidden" name="action" value="utilfoge_inlay_save_editor" />
+				<input type="hidden" name="post_id" value="<?php echo esc_attr( (string) $post_id ); ?>" />
+				<input type="hidden" name="utilfoge_inlay_type" value="<?php echo esc_attr( $mode ); ?>" />
+				<?php wp_nonce_field( 'utilfoge_inlay_save_editor' ); ?>
+
+				<header class="gp-page-header">
+					<div class="gp-page-header__inner">
+						<div class="gp-page-header__brand">
+							<a href="<?php echo esc_url( $back_url ); ?>" class="uf-editor-back">
+								&larr; <?php esc_html_e( 'Inlay', 'utility-for-generatepress' ); ?>
+							</a>
+							<span class="gp-section-label"><?php echo esc_html( ucfirst( $mode ) ); ?></span>
+							<span class="uf-status-pill <?php echo 'publish' === $post_status ? 'uf-status-pill--publish' : ''; ?>">
+								<?php echo 'publish' === $post_status ? esc_html__( 'Published', 'utility-for-generatepress' ) : esc_html__( 'Draft', 'utility-for-generatepress' ); ?>
+							</span>
+						</div>
+						<div class="uf-editor-header-actions">
+							<button type="submit" name="save_mode" value="draft" class="uf-btn-ghost"><?php esc_html_e( 'Save draft', 'utility-for-generatepress' ); ?></button>
+							<button type="submit" name="save_mode" value="publish" class="gp-button gp-button--primary"><?php echo 'publish' === $post_status ? esc_html__( 'Update', 'utility-for-generatepress' ) : esc_html__( 'Publish', 'utility-for-generatepress' ); ?></button>
+						</div>
+					</div>
+				</header>
+
+				<main class="gp-admin-page__main">
+					<?php if ( $saved_notice ) : ?>
+						<div class="uf-notice-bar"><?php esc_html_e( 'Inlay saved', 'utility-for-generatepress' ); ?></div>
+					<?php endif; ?>
+
+					<div class="uf-editor-grid">
+						<div class="uf-editor-main">
+							<div class="gp-surface uf-editor-card">
+								<input type="text" name="post_title" class="uf-editor-title-input" value="<?php echo esc_attr( $title ); ?>" placeholder="<?php echo 'hook' === $mode ? esc_attr__( 'Hook name (e.g. Global Analytics Script)', 'utility-for-generatepress' ) : esc_attr__( 'Layout name (e.g. Full-width landing pages)', 'utility-for-generatepress' ); ?>" required />
+							</div>
+
+							<?php if ( 'hook' === $mode ) : ?>
+								<div class="gp-surface uf-editor-card">
+									<div class="uf-editor-card__header">
+										<h2 class="uf-editor-card__title"><?php esc_html_e( 'Hook code', 'utility-for-generatepress' ); ?></h2>
+										<span class="uf-editor-hint"><?php esc_html_e( 'HTML, CSS, JS, JSON-LD, or shortcodes (no eval())', 'utility-for-generatepress' ); ?></span>
+									</div>
+									<div class="uf-editor-code-wrap">
+										<textarea id="uf_inlay_code_editor" name="utilfoge_hook_code" class="uf-editor-code-textarea" rows="14" placeholder="<!-- Wrap CSS in <style>...</style> and JS in <script>...</script> -->"><?php echo esc_textarea( $code ); ?></textarea>
+									</div>
+								</div>
+
+								<div class="gp-surface uf-editor-card">
+									<div class="uf-editor-card__header">
+										<h2 class="uf-editor-card__title"><?php esc_html_e( 'PHP hook file (optional)', 'utility-for-generatepress' ); ?></h2>
+										<?php if ( '' !== $php_file ) : ?>
+											<span class="uf-status-pill <?php echo $php_exists ? 'uf-status-pill--publish' : ''; ?>">
+												<?php echo $php_exists ? esc_html__( 'File found', 'utility-for-generatepress' ) : esc_html__( 'File missing', 'utility-for-generatepress' ); ?>
+											</span>
+										<?php endif; ?>
+									</div>
+									<div class="uf-editor-field">
+										<input type="text" name="utilfoge_php_hook_file" class="uf-editor-input uf-gb-metabox__mono" value="<?php echo esc_attr( $php_file ); ?>" placeholder="<?php echo esc_attr( $file_slug . '.php' ); ?>" />
+										<p class="uf-editor-hint">
+											<?php
+											printf(
+												/* translators: %s: directory path */
+												esc_html__( 'Loaded strictly from version-controlled files inside %s (never executed from the database).', 'utility-for-generatepress' ),
+												'<code>' . esc_html( basename( $child_theme_dir ) . '/utilfoge-hooks/' ) . '</code>'
+											);
+											?>
+										</p>
+									</div>
+								</div>
+							<?php else : ?>
+								<div class="gp-surface uf-editor-card">
+									<div class="uf-editor-card__header">
+										<h2 class="uf-editor-card__title"><?php esc_html_e( 'Layout overrides', 'utility-for-generatepress' ); ?></h2>
+									</div>
+									<div class="uf-editor-row-2">
+										<div class="uf-editor-field">
+											<label class="uf-editor-label" for="uf_layout_sidebar"><?php esc_html_e( 'Sidebar layout', 'utility-for-generatepress' ); ?></label>
+											<select id="uf_layout_sidebar" name="utilfoge_layout_sidebar" class="uf-editor-select">
+												<option value="" <?php selected( $sidebar_layout, '' ); ?>><?php esc_html_e( 'Default', 'utility-for-generatepress' ); ?></option>
+												<option value="right-sidebar" <?php selected( $sidebar_layout, 'right-sidebar' ); ?>><?php esc_html_e( 'Right sidebar', 'utility-for-generatepress' ); ?></option>
+												<option value="left-sidebar" <?php selected( $sidebar_layout, 'left-sidebar' ); ?>><?php esc_html_e( 'Left sidebar', 'utility-for-generatepress' ); ?></option>
+												<option value="no-sidebar" <?php selected( $sidebar_layout, 'no-sidebar' ); ?>><?php esc_html_e( 'No sidebars', 'utility-for-generatepress' ); ?></option>
+												<option value="both-sidebars" <?php selected( $sidebar_layout, 'both-sidebars' ); ?>><?php esc_html_e( 'Both sidebars', 'utility-for-generatepress' ); ?></option>
+												<option value="both-left" <?php selected( $sidebar_layout, 'both-left' ); ?>><?php esc_html_e( 'Both sidebars on left', 'utility-for-generatepress' ); ?></option>
+												<option value="both-right" <?php selected( $sidebar_layout, 'both-right' ); ?>><?php esc_html_e( 'Both sidebars on right', 'utility-for-generatepress' ); ?></option>
+											</select>
+										</div>
+										<div class="uf-editor-field">
+											<label class="uf-editor-label" for="uf_layout_footer"><?php esc_html_e( 'Footer widgets', 'utility-for-generatepress' ); ?></label>
+											<select id="uf_layout_footer" name="utilfoge_layout_footer_widgets" class="uf-editor-select">
+												<option value="" <?php selected( $footer_widgets, '' ); ?>><?php esc_html_e( 'Default', 'utility-for-generatepress' ); ?></option>
+												<option value="0" <?php selected( $footer_widgets, '0' ); ?>><?php esc_html_e( '0 widgets', 'utility-for-generatepress' ); ?></option>
+												<option value="1" <?php selected( $footer_widgets, '1' ); ?>><?php esc_html_e( '1 widget', 'utility-for-generatepress' ); ?></option>
+												<option value="2" <?php selected( $footer_widgets, '2' ); ?>><?php esc_html_e( '2 widgets', 'utility-for-generatepress' ); ?></option>
+												<option value="3" <?php selected( $footer_widgets, '3' ); ?>><?php esc_html_e( '3 widgets', 'utility-for-generatepress' ); ?></option>
+												<option value="4" <?php selected( $footer_widgets, '4' ); ?>><?php esc_html_e( '4 widgets', 'utility-for-generatepress' ); ?></option>
+												<option value="5" <?php selected( $footer_widgets, '5' ); ?>><?php esc_html_e( '5 widgets', 'utility-for-generatepress' ); ?></option>
+											</select>
+										</div>
+									</div>
+									<div class="uf-editor-divider"></div>
+									<div class="uf-editor-row-2">
+										<div class="uf-editor-field">
+											<label class="uf-editor-label" for="uf_layout_content_area"><?php esc_html_e( 'Content area', 'utility-for-generatepress' ); ?></label>
+											<select id="uf_layout_content_area" name="utilfoge_layout_content_area" class="uf-editor-select">
+												<option value="" <?php selected( $content_area, '' ); ?>><?php esc_html_e( 'Default', 'utility-for-generatepress' ); ?></option>
+												<option value="full-width" <?php selected( $content_area, 'full-width' ); ?>><?php esc_html_e( 'Full width (no padding)', 'utility-for-generatepress' ); ?></option>
+												<option value="contained" <?php selected( $content_area, 'contained' ); ?>><?php esc_html_e( 'Contained (no padding)', 'utility-for-generatepress' ); ?></option>
+											</select>
+										</div>
+										<div class="uf-editor-field">
+											<label class="uf-editor-label" for="uf_layout_content_width"><?php esc_html_e( 'Content width (px)', 'utility-for-generatepress' ); ?></label>
+											<input id="uf_layout_content_width" type="number" min="300" max="2560" name="utilfoge_layout_content_width" class="uf-editor-input" value="<?php echo esc_attr( $content_width ); ?>" placeholder="1200" />
+										</div>
+									</div>
+								</div>
+
+								<div class="gp-surface uf-editor-card">
+									<div class="uf-editor-card__header">
+										<h2 class="uf-editor-card__title"><?php esc_html_e( 'Disable elements', 'utility-for-generatepress' ); ?></h2>
+									</div>
+									<div class="uf-editor-check-grid">
+										<?php foreach ( self::get_disable_element_options() as $el_key => $el_label ) : ?>
+											<label class="uf-editor-check-item">
+												<input type="checkbox" name="utilfoge_layout_disable_elements[]" value="<?php echo esc_attr( $el_key ); ?>" <?php checked( in_array( $el_key, $disabled_els, true ) ); ?> />
+												<span><?php echo esc_html( $el_label ); ?></span>
+											</label>
+										<?php endforeach; ?>
+									</div>
+									<p class="uf-editor-hint" style="margin-top:12px;"><?php esc_html_e( 'Uses native GeneratePress Free hooks and filters to remove selected markup cleanly.', 'utility-for-generatepress' ); ?></p>
+								</div>
+							<?php endif; ?>
+
+							<div class="gp-surface uf-editor-card">
+								<div class="uf-editor-card__header">
+									<h2 class="uf-editor-card__title"><?php esc_html_e( 'Display rules', 'utility-for-generatepress' ); ?></h2>
+								</div>
+								<div class="uf-editor-field">
+									<span class="uf-editor-label"><?php esc_html_e( 'Location', 'utility-for-generatepress' ); ?></span>
+									<div class="uf-editor-rule-list" id="uf-dr-include-list">
+										<?php foreach ( $rules['include'] as $inc ) :
+											$sel_rule = isset( $inc['rule'] ) ? (string) $inc['rule'] : 'entire_site';
+											$sel_ids  = isset( $inc['ids'] ) ? (string) $inc['ids'] : '';
+											?>
+											<div class="uf-editor-rule-row">
+												<select name="utilfoge_dr_include_rule[]" class="uf-editor-select" onchange="var inp=this.nextElementSibling;if(inp){inp.style.visibility=(this.value==='specific_ids'?'visible':'hidden');}">
+													<?php foreach ( $choices as $ck => $cl ) : ?>
+														<option value="<?php echo esc_attr( $ck ); ?>" <?php selected( $sel_rule, $ck ); ?>><?php echo esc_html( $cl ); ?></option>
+													<?php endforeach; ?>
+												</select>
+												<input type="text" name="utilfoge_dr_include_ids[]" class="uf-editor-input" value="<?php echo esc_attr( $sel_ids ); ?>" placeholder="<?php esc_attr_e( 'IDs: 12, 45', 'utility-for-generatepress' ); ?>" style="visibility:<?php echo 'specific_ids' === $sel_rule ? 'visible' : 'hidden'; ?>;" />
+												<button type="button" class="uf-btn-danger-text" onclick="var list=document.getElementById('uf-dr-include-list');if(list.querySelectorAll('.uf-editor-rule-row').length>1){this.closest('.uf-editor-rule-row').remove();}"><?php esc_html_e( 'Remove', 'utility-for-generatepress' ); ?></button>
+											</div>
+										<?php endforeach; ?>
+									</div>
+									<div style="margin-top:6px;">
+										<button type="button" class="uf-btn-ghost" onclick="ufCloneRuleRow('uf-dr-include-list');"><?php esc_html_e( '+ Add location rule', 'utility-for-generatepress' ); ?></button>
+									</div>
+								</div>
+
+								<div class="uf-editor-divider"></div>
+
+								<div class="uf-editor-field">
+									<span class="uf-editor-label"><?php esc_html_e( 'Exclude', 'utility-for-generatepress' ); ?></span>
+									<div class="uf-editor-rule-list" id="uf-dr-exclude-list">
+										<?php foreach ( $rules['exclude'] as $exc ) :
+											$sel_rule = isset( $exc['rule'] ) ? (string) $exc['rule'] : '';
+											$sel_ids  = isset( $exc['ids'] ) ? (string) $exc['ids'] : '';
+											?>
+											<div class="uf-editor-rule-row">
+												<select name="utilfoge_dr_exclude_rule[]" class="uf-editor-select" onchange="var inp=this.nextElementSibling;if(inp){inp.style.visibility=(this.value==='specific_ids'?'visible':'hidden');}">
+													<?php foreach ( $choices as $ck => $cl ) : ?>
+														<option value="<?php echo esc_attr( $ck ); ?>" <?php selected( $sel_rule, $ck ); ?>><?php echo esc_html( $cl ); ?></option>
+													<?php endforeach; ?>
+												</select>
+												<input type="text" name="utilfoge_dr_exclude_ids[]" class="uf-editor-input" value="<?php echo esc_attr( $sel_ids ); ?>" placeholder="<?php esc_attr_e( 'IDs: 12, 45', 'utility-for-generatepress' ); ?>" style="visibility:<?php echo 'specific_ids' === $sel_rule ? 'visible' : 'hidden'; ?>;" />
+												<button type="button" class="uf-btn-danger-text" onclick="this.closest('.uf-editor-rule-row').remove();"><?php esc_html_e( 'Remove', 'utility-for-generatepress' ); ?></button>
+											</div>
+										<?php endforeach; ?>
+									</div>
+									<div style="margin-top:6px;">
+										<button type="button" class="uf-btn-ghost" onclick="ufCloneExcludeRow();"><?php esc_html_e( '+ Add exclusion rule', 'utility-for-generatepress' ); ?></button>
+									</div>
+								</div>
+							</div>
+						</div>
+
+						<aside class="uf-editor-aside">
+							<?php if ( 'hook' === $mode ) : ?>
+								<div class="gp-surface uf-editor-card">
+									<div class="uf-editor-card__header">
+										<h2 class="uf-editor-card__title"><?php esc_html_e( 'Hook settings', 'utility-for-generatepress' ); ?></h2>
+									</div>
+									<div class="uf-editor-field">
+										<label class="uf-editor-label" for="uf_editor_hook_name"><?php esc_html_e( 'Target hook', 'utility-for-generatepress' ); ?></label>
+										<select id="uf_editor_hook_name" name="utilfoge_hook_name" class="uf-editor-select" onchange="document.getElementById('uf-editor-custom-hook-wrap').style.display=(this.value==='custom'?'flex':'none');">
+											<?php foreach ( $groups as $group_data ) : ?>
+												<optgroup label="<?php echo esc_attr( $group_data['group'] ); ?>">
+													<?php foreach ( $group_data['hooks'] as $hk ) : ?>
+														<option value="<?php echo esc_attr( $hk ); ?>" <?php selected( $hook, $hk ); ?>><?php echo esc_html( $hk ); ?></option>
+													<?php endforeach; ?>
+												</optgroup>
+											<?php endforeach; ?>
+											<option value="custom" <?php selected( $hook, 'custom' ); ?>><?php esc_html_e( 'Custom hook...', 'utility-for-generatepress' ); ?></option>
+										</select>
+									</div>
+									<div class="uf-editor-field" id="uf-editor-custom-hook-wrap" style="display:<?php echo 'custom' === $hook ? 'flex' : 'none'; ?>;">
+										<label class="uf-editor-label" for="uf_editor_custom_hook"><?php esc_html_e( 'Custom hook name', 'utility-for-generatepress' ); ?></label>
+										<input id="uf_editor_custom_hook" type="text" name="utilfoge_custom_hook" class="uf-editor-input uf-gb-metabox__mono" value="<?php echo esc_attr( $custom_hook ); ?>" placeholder="my_custom_action" />
+									</div>
+									<div class="uf-editor-field">
+										<label class="uf-editor-label" for="uf_editor_priority"><?php esc_html_e( 'Priority', 'utility-for-generatepress' ); ?></label>
+										<input id="uf_editor_priority" type="number" min="1" max="999" name="utilfoge_hook_priority" class="uf-editor-input" value="<?php echo esc_attr( (string) (int) $priority ); ?>" />
+									</div>
+									<div class="uf-editor-field">
+										<label class="uf-gb-metabox__check">
+											<input type="checkbox" name="utilfoge_execute_shortcodes" value="1" <?php checked( $exec_sc ); ?> />
+											<span><?php esc_html_e( 'Execute shortcodes', 'utility-for-generatepress' ); ?></span>
+										</label>
+									</div>
+								</div>
+							<?php endif; ?>
+
+							<div class="gp-surface uf-editor-card">
+								<div class="uf-editor-card__header">
+									<h2 class="uf-editor-card__title"><?php esc_html_e( 'Audience', 'utility-for-generatepress' ); ?></h2>
+								</div>
+								<div class="uf-editor-field">
+									<label class="uf-editor-label" for="uf_editor_user"><?php esc_html_e( 'Users', 'utility-for-generatepress' ); ?></label>
+									<select id="uf_editor_user" name="utilfoge_dr_user" class="uf-editor-select">
+										<option value="all" <?php selected( $rules['user'], 'all' ); ?>><?php esc_html_e( 'All users', 'utility-for-generatepress' ); ?></option>
+										<option value="logged_in" <?php selected( $rules['user'], 'logged_in' ); ?>><?php esc_html_e( 'Logged in', 'utility-for-generatepress' ); ?></option>
+										<option value="logged_out" <?php selected( $rules['user'], 'logged_out' ); ?>><?php esc_html_e( 'Logged out', 'utility-for-generatepress' ); ?></option>
+										<?php if ( is_array( $roles ) ) : ?>
+											<optgroup label="<?php esc_attr_e( 'User roles', 'utility-for-generatepress' ); ?>">
+												<?php foreach ( $roles as $role_slug => $role_label ) : ?>
+													<option value="<?php echo esc_attr( 'role:' . $role_slug ); ?>" <?php selected( $rules['user'], 'role:' . $role_slug ); ?>><?php echo esc_html( translate_user_role( $role_label ) ); ?></option>
+												<?php endforeach; ?>
+											</optgroup>
+										<?php endif; ?>
+									</select>
+								</div>
+								<div class="uf-editor-field">
+									<label class="uf-editor-label" for="uf_editor_lang"><?php esc_html_e( 'Language', 'utility-for-generatepress' ); ?></label>
+									<?php if ( ! empty( $langs ) ) : ?>
+										<select id="uf_editor_lang" name="utilfoge_dr_language" class="uf-editor-select">
+											<option value="" <?php selected( $rules['language'], '' ); ?>><?php esc_html_e( 'All languages', 'utility-for-generatepress' ); ?></option>
+											<?php foreach ( $langs as $code_key => $lang_label ) : ?>
+												<option value="<?php echo esc_attr( $code_key ); ?>" <?php selected( $rules['language'], $code_key ); ?>><?php echo esc_html( $lang_label ); ?></option>
+											<?php endforeach; ?>
+										</select>
+									<?php else : ?>
+										<input id="uf_editor_lang" type="text" name="utilfoge_dr_language" class="uf-editor-input" value="<?php echo esc_attr( $rules['language'] ); ?>" placeholder="<?php esc_attr_e( 'All languages (e.g. en, id)', 'utility-for-generatepress' ); ?>" />
+									<?php endif; ?>
+								</div>
+							</div>
+
+							<div class="gp-surface uf-editor-card">
+								<div class="uf-editor-card__header">
+									<h2 class="uf-editor-card__title"><?php esc_html_e( 'Internal notes', 'utility-for-generatepress' ); ?></h2>
+								</div>
+								<textarea name="utilfoge_internal_notes" class="uf-editor-textarea" placeholder="<?php esc_attr_e( 'Optional developer or editor notes.', 'utility-for-generatepress' ); ?>"><?php echo esc_textarea( $notes ); ?></textarea>
+							</div>
+						</aside>
+					</div>
+				</main>
+			</form>
+		</div>
+		<template id="uf-dr-options-tpl">
+			<?php foreach ( $choices as $ck => $cl ) : ?>
+				<option value="<?php echo esc_attr( $ck ); ?>"><?php echo esc_html( $cl ); ?></option>
+			<?php endforeach; ?>
+		</template>
+		<script>
+		function ufCloneRuleRow(listId){
+			var list=document.getElementById(listId);
+			var tpl=document.getElementById('uf-dr-options-tpl');
+			if(!list||!tpl)return;
+			var row=document.createElement('div');
+			row.className='uf-editor-rule-row';
+			row.innerHTML='<select name="utilfoge_dr_include_rule[]" class="uf-editor-select" onchange="var inp=this.nextElementSibling;if(inp){inp.style.visibility=(this.value===\'specific_ids\'?\'visible\':\'hidden\');}">'+tpl.innerHTML+'</select><input type="text" name="utilfoge_dr_include_ids[]" class="uf-editor-input" placeholder="IDs: 12, 45" style="visibility:hidden;" /><button type="button" class="uf-btn-danger-text" onclick="if(document.getElementById(\'uf-dr-include-list\').querySelectorAll(\'.uf-editor-rule-row\').length>1){this.closest(\'.uf-editor-rule-row\').remove();}">Remove</button>';
+			list.appendChild(row);
+		}
+		function ufCloneExcludeRow(){
+			var list=document.getElementById('uf-dr-exclude-list');
+			var tpl=document.getElementById('uf-dr-options-tpl');
+			if(!list||!tpl)return;
+			var row=document.createElement('div');
+			row.className='uf-editor-rule-row';
+			row.innerHTML='<select name="utilfoge_dr_exclude_rule[]" class="uf-editor-select" onchange="var inp=this.nextElementSibling;if(inp){inp.style.visibility=(this.value===\'specific_ids\'?\'visible\':\'hidden\');}">'+tpl.innerHTML+'</select><input type="text" name="utilfoge_dr_exclude_ids[]" class="uf-editor-input" placeholder="IDs: 12, 45" style="visibility:hidden;" /><button type="button" class="uf-btn-danger-text" onclick="this.closest(\'.uf-editor-rule-row\').remove();">Remove</button>';
+			list.appendChild(row);
+		}
+		</script>
+		<?php
 	}
 
 	/**
@@ -756,6 +1305,14 @@ class UTILFOGE_Hook_Module {
 			array(),
 			UTILFOGE_Core::asset_version( 'assets/css/utilfoge-admin-common.css' )
 		);
+		if ( class_exists( 'UTILFOGE_Admin_UI' ) && ! wp_style_is( 'generateblocks-settings', 'registered' ) ) {
+			wp_enqueue_style(
+				'utilfoge-gp-ui-fallback',
+				UTILFOGE_PLUGIN_URL . 'assets/css/utilfoge-gp-ui-fallback.css',
+				array(),
+				UTILFOGE_Core::asset_version( 'assets/css/utilfoge-gp-ui-fallback.css' )
+			);
+		}
 
 		wp_enqueue_style(
 			'utilfoge-inlay-admin',
@@ -828,7 +1385,7 @@ class UTILFOGE_Hook_Module {
 				</div>
 				<div class="utilfoge-modal__footer">
 					<?php if ( $auto_open ) : ?>
-						<a href="<?php echo esc_url( admin_url( 'edit.php?post_type=' . self::POST_TYPE ) ); ?>" class="components-button is-secondary"><?php esc_html_e( 'Back to Inlay List', 'utility-for-generatepress' ); ?></a>
+						<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-inlay' ) ); ?>" class="components-button is-secondary"><?php esc_html_e( 'Back to Inlay List', 'utility-for-generatepress' ); ?></a>
 					<?php else : ?>
 						<button type="button" class="components-button is-secondary" id="uf-inlay-modal-cancel"><?php esc_html_e( 'Cancel', 'utility-for-generatepress' ); ?></button>
 					<?php endif; ?>
@@ -940,11 +1497,11 @@ class UTILFOGE_Hook_Module {
 		$default_tab = ( 'layout' === $mode ) ? 'sidebar' : 'settings';
 		?>
 		<input type="hidden" name="utilfoge_inlay_type" value="<?php echo esc_attr( $mode ); ?>" />
-		<div class="uf-inlay-metabox-wrap">
-			<div class="uf-inlay-editor-banner" style="margin:0;border:0;border-bottom:1px solid #e2e4e7;border-radius:0;">
+		<div class="uf-inlay-metabox-wrap uf-inlay-gb-wrap">
+			<div class="uf-inlay-editor-banner" style="margin:0;border:0;border-bottom:1px solid var(--gp-border,#ebebea);border-radius:0;">
 				<div>
 					<span class="uf-inlay-badge uf-inlay-badge--<?php echo esc_attr( $mode ); ?>"><?php echo esc_html( ucfirst( $mode ) ); ?></span>
-					<span style="margin-left:8px;color:#50575e;">
+					<span style="margin-left:8px;color:var(--gp-ink-muted,#696863);">
 						<?php
 						if ( 'block' === $mode ) {
 							esc_html_e( 'Design your layout using the Block Editor above, then choose a hook location and Display Rules below.', 'utility-for-generatepress' );
@@ -956,7 +1513,7 @@ class UTILFOGE_Hook_Module {
 						?>
 					</span>
 				</div>
-				<a href="<?php echo esc_url( admin_url( 'edit.php?post_type=' . self::POST_TYPE ) ); ?>"><?php esc_html_e( 'All Inlays', 'utility-for-generatepress' ); ?></a>
+				<a href="<?php echo esc_url( admin_url( 'admin.php?page=utilfoge-inlay' ) ); ?>"><?php esc_html_e( 'All Inlays', 'utility-for-generatepress' ); ?></a>
 			</div>
 
 			<div class="uf-inlay-tabs" role="tablist">

@@ -1053,3 +1053,355 @@ body.utilfoge-gp-shell .gp-page-header {
         grid-template-columns: 1fr;
     }
 }
+
+/* Custom .gp-admin-page Editor Layout (Inlay Hook, Inlay Layout, Clause) */
+.uf-editor-back {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 13px;
+	font-weight: 500;
+	color: var(--gp-ink-muted, #696863);
+	text-decoration: none;
+	padding: 6px 10px;
+	border-radius: 6px;
+	transition: background-color 0.12s ease, color 0.12s ease;
+}
+.uf-editor-back:hover {
+	background: var(--gp-surface-hover, #f4f4f2);
+	color: var(--gp-ink, #1d1d1b);
+}
+.uf-editor-header-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+.uf-editor-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 300px;
+	gap: 20px;
+	align-items: start;
+}
+@media (max-width: 960px) {
+	.uf-editor-grid {
+		grid-template-columns: 1fr;
+	}
+}
+.uf-editor-main,
+.uf-editor-aside {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	min-width: 0;
+}
+.uf-editor-card {
+	padding: 20px;
+}
+.uf-editor-card__header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding-bottom: 12px;
+	margin-bottom: 16px;
+	border-bottom: 1px solid var(--gp-border, #ebebea);
+}
+.uf-editor-card__title {
+	margin: 0;
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--gp-ink, #1d1d1b);
+	letter-spacing: -0.01em;
+}
+.uf-editor-title-input {
+	width: 100%;
+	border: 1px solid transparent;
+	border-radius: 8px;
+	padding: 8px 12px;
+	font-size: 20px;
+	font-weight: 600;
+	letter-spacing: -0.02em;
+	color: var(--gp-ink, #1d1d1b);
+	background: var(--gp-surface-subtle, #f8f8f7);
+	box-sizing: border-box;
+	transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+.uf-editor-title-input:focus {
+	outline: none;
+	border-color: var(--gp-accent, #2241ff);
+	background: #ffffff;
+}
+.uf-editor-field {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin-bottom: 14px;
+}
+.uf-editor-field:last-child {
+	margin-bottom: 0;
+}
+.uf-editor-row-2 {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
+}
+@media (max-width: 640px) {
+	.uf-editor-row-2 {
+		grid-template-columns: 1fr;
+	}
+}
+.uf-editor-label {
+	font-size: 12px;
+	font-weight: 500;
+	color: var(--gp-ink, #1d1d1b);
+}
+.uf-editor-hint {
+	margin: 0;
+	font-size: 12px;
+	line-height: 1.5;
+	color: var(--gp-ink-muted, #696863);
+}
+.uf-editor-input,
+.uf-editor-select,
+.uf-editor-textarea {
+	width: 100%;
+	max-width: 100%;
+	border: 1px solid var(--gp-border-strong, #dcdcd9);
+	border-radius: 8px;
+	padding: 7px 11px;
+	font-size: 13px;
+	line-height: 1.4;
+	color: var(--gp-ink, #1d1d1b);
+	background: #ffffff;
+	box-sizing: border-box;
+	transition: border-color 0.12s ease;
+}
+.uf-editor-input:focus,
+.uf-editor-select:focus,
+.uf-editor-textarea:focus {
+	outline: none;
+	border-color: var(--gp-accent, #2241ff);
+	box-shadow: 0 0 0 1px var(--gp-accent, #2241ff);
+}
+.uf-editor-textarea {
+	min-height: 96px;
+	resize: vertical;
+}
+.uf-editor-code-textarea {
+	width: 100%;
+	min-height: 300px;
+	border: 1px solid var(--gp-border-strong, #dcdcd9);
+	border-radius: 8px;
+	padding: 12px;
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 12px;
+	line-height: 1.6;
+	background: #fafafa;
+	color: var(--gp-ink, #1d1d1b);
+	box-sizing: border-box;
+}
+.uf-editor-code-wrap .CodeMirror {
+	border: 1px solid var(--gp-border-strong, #dcdcd9);
+	border-radius: 8px;
+	height: 340px;
+	font-size: 12.5px;
+	line-height: 1.6;
+}
+.uf-editor-check-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+	gap: 8px;
+}
+.uf-editor-check-item {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 10px;
+	border: 1px solid var(--gp-border, #ebebea);
+	border-radius: 8px;
+	background: #ffffff;
+	font-size: 13px;
+	color: var(--gp-ink, #1d1d1b);
+	cursor: pointer;
+	transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+.uf-editor-check-item:hover {
+	border-color: var(--gp-border-strong, #dcdcd9);
+	background: var(--gp-surface-subtle, #f8f8f7);
+}
+.uf-editor-rule-list {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+.uf-editor-rule-row {
+	display: grid;
+	grid-template-columns: minmax(160px, 240px) minmax(0, 1fr) auto;
+	gap: 8px;
+	align-items: center;
+}
+@media (max-width: 640px) {
+	.uf-editor-rule-row {
+		grid-template-columns: 1fr;
+	}
+}
+.uf-btn-ghost {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	height: 32px;
+	padding: 0 12px;
+	border-radius: 999px;
+	border: 1px solid var(--gp-border-strong, #dcdcd9);
+	background: #ffffff;
+	color: var(--gp-ink, #1d1d1b);
+	font-size: 12px;
+	font-weight: 500;
+	text-decoration: none;
+	cursor: pointer;
+	transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+.uf-btn-ghost:hover {
+	background: var(--gp-surface-hover, #f4f4f2);
+	border-color: var(--gp-ink-muted, #696863);
+}
+.uf-btn-danger-text {
+	background: transparent;
+	border: 0;
+	padding: 4px 8px;
+	border-radius: 6px;
+	color: #b42318;
+	font-size: 12px;
+	font-weight: 500;
+	cursor: pointer;
+}
+.uf-btn-danger-text:hover {
+	background: #fef3f2;
+}
+.uf-status-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 3px 10px;
+	border-radius: 999px;
+	font-size: 11px;
+	font-weight: 500;
+	background: var(--gp-surface-hover, #f4f4f2);
+	color: var(--gp-ink-muted, #696863);
+}
+.uf-status-pill--publish {
+	background: #ecfdf3;
+	color: #067647;
+}
+.uf-editor-divider {
+	height: 1px;
+	background: var(--gp-border, #ebebea);
+	margin: 14px 0;
+}
+
+/* Scoped Meta Box styling inside Gutenberg (Inlay: Block & Aperture) */
+.uf-gb-metabox {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 4px 0;
+	color: var(--gp-ink, #1d1d1b);
+}
+.uf-gb-metabox .uf-editor-field {
+	margin-bottom: 0;
+}
+.uf-gb-metabox .uf-editor-input,
+.uf-gb-metabox .uf-editor-select {
+	padding: 6px 10px;
+	font-size: 12.5px;
+	border-radius: 6px;
+}
+.uf-gb-metabox__check {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 12.5px;
+	color: var(--gp-ink, #1d1d1b);
+	cursor: pointer;
+}
+.uf-gb-metabox__mono {
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 12px;
+}
+.uf-inlay-gb-wrap {
+	margin: -6px -12px -12px;
+	background: #ffffff;
+}
+.uf-inlay-gb-wrap .uf-inlay-editor-banner {
+	margin: 0;
+	padding: 12px 16px;
+	border: 0;
+	border-bottom: 1px solid var(--gp-border, #ebebea);
+	background: var(--gp-surface-subtle, #f8f8f7);
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	font-size: 12.5px;
+}
+.uf-inlay-gb-wrap .uf-inlay-tabs {
+	display: flex;
+	gap: 4px;
+	padding: 0 16px;
+	border-bottom: 1px solid var(--gp-border, #ebebea);
+	background: #ffffff;
+}
+.uf-inlay-gb-wrap .uf-inlay-tab-btn {
+	border: 0;
+	border-bottom: 2px solid transparent;
+	background: transparent;
+	padding: 10px 12px;
+	font-size: 12.5px;
+	font-weight: 500;
+	color: var(--gp-ink-muted, #696863);
+	cursor: pointer;
+}
+.uf-inlay-gb-wrap .uf-inlay-tab-btn.is-active {
+	color: var(--gp-ink, #1d1d1b);
+	border-bottom-color: var(--gp-accent, #2241ff);
+}
+.uf-inlay-gb-wrap .uf-inlay-tab-pane {
+	padding: 16px;
+}
+.uf-inlay-gb-wrap .uf-inlay-table {
+	width: 100%;
+	border-collapse: collapse;
+}
+.uf-inlay-gb-wrap .uf-inlay-table th {
+	width: 180px;
+	text-align: left;
+	vertical-align: top;
+	padding: 10px 12px 10px 0;
+	font-size: 12.5px;
+	font-weight: 500;
+	color: var(--gp-ink, #1d1d1b);
+}
+.uf-inlay-gb-wrap .uf-inlay-table td {
+	padding: 8px 0;
+	vertical-align: top;
+}
+.uf-inlay-gb-wrap .uf-inlay-table select,
+.uf-inlay-gb-wrap .uf-inlay-table input[type="text"],
+.uf-inlay-gb-wrap .uf-inlay-table input[type="number"],
+.uf-inlay-gb-wrap .uf-inlay-table textarea {
+	border: 1px solid var(--gp-border-strong, #dcdcd9);
+	border-radius: 6px;
+	padding: 6px 10px;
+	font-size: 12.5px;
+	color: var(--gp-ink, #1d1d1b);
+	background: #ffffff;
+}
+.uf-inlay-gb-wrap .uf-inlay-table select:focus,
+.uf-inlay-gb-wrap .uf-inlay-table input[type="text"]:focus,
+.uf-inlay-gb-wrap .uf-inlay-table input[type="number"]:focus,
+.uf-inlay-gb-wrap .uf-inlay-table textarea:focus {
+	outline: none;
+	border-color: var(--gp-accent, #2241ff);
+	box-shadow: 0 0 0 1px var(--gp-accent, #2241ff);
+}

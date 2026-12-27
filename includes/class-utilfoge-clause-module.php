@@ -82,9 +82,13 @@ class UTILFOGE_Clause_Module {
 		}
 
 		add_action( 'init', array( $this, 'register_post_type' ), 11 );
+		add_action( 'load-edit.php', array( $this, 'redirect_raw_edit_screen' ) );
+		add_action( 'load-post.php', array( $this, 'redirect_to_custom_editor' ) );
+		add_action( 'load-post-new.php', array( $this, 'redirect_to_custom_editor' ) );
 		add_action( 'add_meta_boxes', array( $this, 'register_meta_box' ) );
 		add_action( 'save_post_' . self::POST_TYPE, array( $this, 'save_meta_box' ) );
 		add_action( 'admin_post_utilfoge_clause_create_preset', array( $this, 'handle_create_preset' ) );
+		add_action( 'admin_post_utilfoge_clause_save_editor', array( $this, 'handle_save_editor' ) );
 		add_action( 'admin_post_utilfoge_clause_row_action', array( $this, 'handle_row_action' ) );
 		add_action( 'admin_post_utilfoge_clause_export', array( $this, 'handle_export' ) );
 		add_action( 'admin_post_utilfoge_clause_import', array( $this, 'handle_import' ) );
@@ -469,7 +473,7 @@ class UTILFOGE_Clause_Module {
 		if ( $pid && ! is_wp_error( $pid ) ) {
 			update_post_meta( $pid, self::META_LOGIC, $cfg['logic'] );
 			update_post_meta( $pid, self::META_RULES, $cfg['rules'] );
-			wp_safe_redirect( admin_url( 'post.php?post=' . $pid . '&action=edit' ) );
+			wp_safe_redirect( admin_url( 'admin.php?page=utilfoge-clause&action=edit&id=' . $pid ) );
 			exit;
 		}
 		wp_safe_redirect( admin_url( 'admin.php?page=utilfoge-clause' ) );
@@ -614,9 +618,229 @@ class UTILFOGE_Clause_Module {
 	}
 
 	/**
-	 * Render Foundry > Clause `.gp-admin-page` screen.
+	 * Redirect raw `edit.php?post_type=utilfoge_condition` back to Foundry > Clause `.gp-admin-page`.
+	 */
+	public function redirect_raw_edit_screen() {
+		$pt = isset( $_GET['post_type'] ) ? sanitize_key( wp_unslash( $_GET['post_type'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( self::POST_TYPE !== $pt ) {
+			return;
+		}
+		wp_safe_redirect( admin_url( 'admin.php?page=utilfoge-clause' ) );
+		exit;
+	}
+
+	/**
+	 * Redirect `post.php` / `post-new.php` for Clause directly to custom `.gp-admin-page` editor.
+	 */
+	public function redirect_to_custom_editor() {
+		global $pagenow;
+		if ( 'post-new.php' === $pagenow ) {
+			$pt = isset( $_GET['post_type'] ) ? sanitize_key( wp_unslash( $_GET['post_type'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			if ( self::POST_TYPE === $pt ) {
+				wp_safe_redirect( admin_url( 'admin.php?page=utilfoge-clause&action=new' ) );
+				exit;
+			}
+			return;
+		}
+		if ( 'post.php' === $pagenow ) {
+			$action = isset( $_GET['action'] ) ? sanitize_key( wp_unslash( $_GET['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			if ( 'edit' !== $action ) {
+				return;
+			}
+			$pid  = isset( $_GET['post'] ) ? absint( wp_unslash( $_GET['post'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$post = $pid ? get_post( $pid ) : null;
+			if ( $post && self::POST_TYPE === $post->post_type ) {
+				wp_safe_redirect( admin_url( 'admin.php?page=utilfoge-clause&action=edit&id=' . $pid ) );
+				exit;
+			}
+		}
+	}
+
+	/**
+	 * Save handler for custom `.gp-admin-page` Clause editor.
+	 */
+	public function handle_save_editor() {
+		if ( ! current_user_can( 'edit_pages' ) ) {
+			wp_die( esc_html__( 'Unauthorized.', 'utility-for-generatepress' ) );
+		}
+		check_admin_referer( 'utilfoge_clause_save_editor' );
+
+		$post_id = isset( $_POST['post_id'] ) ? absint( wp_unslash( $_POST['post_id'] ) ) : 0;
+		$title   = isset( $_POST['post_title'] ) ? sanitize_text_field( wp_unslash( $_POST['post_title'] ) ) : '';
+		if ( '' === $title ) {
+			$title = __( 'Untitled condition set', 'utility-for-generatepress' );
+		}
+		$status = 'publish';
+		if ( isset( $_POST['save_mode'] ) && 'draft' === sanitize_key( wp_unslash( $_POST['save_mode'] ) ) ) {
+			$status = 'draft';
+		}
+
+		if ( $post_id ) {
+			$existing = get_post( $post_id );
+			if ( ! $existing || self::POST_TYPE !== $existing->post_type || ! current_user_can( 'edit_post', $post_id ) ) {
+				wp_die( esc_html__( 'Unauthorized.', 'utility-for-generatepress' ) );
+			}
+			wp_update_post( array( 'ID' => $post_id, 'post_title' => $title, 'post_status' => $status ) );
+		} else {
+			$post_id = wp_insert_post( array( 'post_type' => self::POST_TYPE, 'post_title' => $title, 'post_status' => $status ) );
+		}
+
+		if ( ! $post_id || is_wp_error( $post_id ) ) {
+			wp_safe_redirect( add_query_arg( 'clause_status', 'invalid', admin_url( 'admin.php?page=utilfoge-clause' ) ) );
+			exit;
+		}
+
+		$logic = isset( $_POST['utilfoge_clause_logic'] ) && 'all' === sanitize_key( wp_unslash( $_POST['utilfoge_clause_logic'] ) ) ? 'all' : 'any';
+		update_post_meta( $post_id, self::META_LOGIC, $logic );
+
+		$raw_types = isset( $_POST['utilfoge_rule_type'] ) && is_array( $_POST['utilfoge_rule_type'] ) ? wp_unslash( $_POST['utilfoge_rule_type'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$raw_vals  = isset( $_POST['utilfoge_rule_value'] ) && is_array( $_POST['utilfoge_rule_value'] ) ? wp_unslash( $_POST['utilfoge_rule_value'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$rules     = array();
+		foreach ( $raw_types as $i => $rt ) {
+			$type = sanitize_key( (string) $rt );
+			if ( '' === $type ) {
+				continue;
+			}
+			$rules[] = array(
+				'type'  => $type,
+				'value' => isset( $raw_vals[ $i ] ) ? sanitize_text_field( (string) $raw_vals[ $i ] ) : '',
+			);
+		}
+		update_post_meta( $post_id, self::META_RULES, $rules );
+
+		if ( isset( $_POST['utilfoge_clause_cat'] ) ) {
+			$cat_id = absint( wp_unslash( $_POST['utilfoge_clause_cat'] ) );
+			wp_set_post_terms( $post_id, $cat_id ? array( $cat_id ) : array(), self::TAXONOMY );
+		}
+
+		wp_safe_redirect( admin_url( 'admin.php?page=utilfoge-clause&action=edit&id=' . $post_id . '&clause_status=saved' ) );
+		exit;
+	}
+
+	/**
+	 * Render custom `.gp-admin-page` Clause rule builder editor.
+	 */
+	public function render_custom_editor_page() {
+		$post_id = isset( $_GET['id'] ) ? absint( wp_unslash( $_GET['id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$post    = $post_id ? get_post( $post_id ) : null;
+		if ( $post_id && ( ! $post || self::POST_TYPE !== $post->post_type ) ) {
+			wp_safe_redirect( admin_url( 'admin.php?page=utilfoge-clause' ) );
+			exit;
+		}
+		$saved_notice = isset( $_GET['clause_status'] ) && 'saved' === sanitize_key( wp_unslash( $_GET['clause_status'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$title        = $post ? $post->post_title : '';
+		$post_status  = $post ? $post->post_status : 'publish';
+		$logic        = $post && 'all' === get_post_meta( $post->ID, self::META_LOGIC, true ) ? 'all' : 'any';
+		$rules        = $post ? self::get_rules( $post->ID ) : array();
+		if ( empty( $rules ) ) {
+			$rules = array( array( 'type' => 'entire_site', 'value' => '' ) );
+		}
+		$types     = self::get_rule_types();
+		$terms     = get_terms( array( 'taxonomy' => self::TAXONOMY, 'hide_empty' => false ) );
+		$terms     = is_wp_error( $terms ) ? array() : $terms;
+		$cur_terms = $post ? wp_get_post_terms( $post->ID, self::TAXONOMY, array( 'fields' => 'ids' ) ) : array();
+		$cur_cat   = ( ! is_wp_error( $cur_terms ) && ! empty( $cur_terms ) ) ? (int) $cur_terms[0] : 0;
+		$back_url  = admin_url( 'admin.php?page=utilfoge-clause' );
+		?>
+		<div class="gp-admin-page">
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="utilfoge_clause_save_editor" />
+				<input type="hidden" name="post_id" value="<?php echo esc_attr( (string) $post_id ); ?>" />
+				<?php wp_nonce_field( 'utilfoge_clause_save_editor' ); ?>
+
+				<header class="gp-page-header">
+					<div class="gp-page-header__inner">
+						<div class="gp-page-header__brand">
+							<a href="<?php echo esc_url( $back_url ); ?>" class="uf-editor-back">
+								&larr; <?php esc_html_e( 'Clause', 'utility-for-generatepress' ); ?>
+							</a>
+							<span class="gp-section-label"><?php esc_html_e( 'Condition set', 'utility-for-generatepress' ); ?></span>
+							<span class="uf-status-pill <?php echo 'publish' === $post_status ? 'uf-status-pill--publish' : ''; ?>">
+								<?php echo 'publish' === $post_status ? esc_html__( 'Published', 'utility-for-generatepress' ) : esc_html__( 'Draft', 'utility-for-generatepress' ); ?>
+							</span>
+						</div>
+						<div class="uf-editor-header-actions">
+							<button type="submit" name="save_mode" value="draft" class="uf-btn-ghost"><?php esc_html_e( 'Save draft', 'utility-for-generatepress' ); ?></button>
+							<button type="submit" name="save_mode" value="publish" class="gp-button gp-button--primary"><?php echo $post ? esc_html__( 'Update', 'utility-for-generatepress' ) : esc_html__( 'Publish', 'utility-for-generatepress' ); ?></button>
+						</div>
+					</div>
+				</header>
+
+				<main class="gp-admin-page__main">
+					<?php if ( $saved_notice ) : ?>
+						<div class="uf-notice-bar"><?php esc_html_e( 'Condition set saved', 'utility-for-generatepress' ); ?></div>
+					<?php endif; ?>
+
+					<div class="uf-editor-grid">
+						<div class="uf-editor-main">
+							<div class="gp-surface uf-editor-card">
+								<input type="text" name="post_title" class="uf-editor-title-input" value="<?php echo esc_attr( $title ); ?>" placeholder="<?php esc_attr_e( 'Condition name (e.g. Display on Home Only)', 'utility-for-generatepress' ); ?>" required />
+							</div>
+
+							<div class="gp-surface uf-editor-card">
+								<div class="uf-editor-card__header">
+									<h2 class="uf-editor-card__title"><?php esc_html_e( 'Rules', 'utility-for-generatepress' ); ?></h2>
+									<select name="utilfoge_clause_logic" class="uf-editor-select" style="width:auto;">
+										<option value="any" <?php selected( $logic, 'any' ); ?>><?php esc_html_e( 'Match any rule (OR)', 'utility-for-generatepress' ); ?></option>
+										<option value="all" <?php selected( $logic, 'all' ); ?>><?php esc_html_e( 'Match all rules (AND)', 'utility-for-generatepress' ); ?></option>
+									</select>
+								</div>
+
+								<div id="uf-clause-rules" class="uf-editor-rule-list">
+									<?php foreach ( $rules as $rule ) : ?>
+										<div class="uf-editor-rule-row">
+											<select name="utilfoge_rule_type[]" class="uf-editor-select">
+												<?php foreach ( $types as $tk => $tl ) : ?>
+													<option value="<?php echo esc_attr( $tk ); ?>" <?php selected( $rule['type'] ?? '', $tk ); ?>><?php echo esc_html( $tl ); ?></option>
+												<?php endforeach; ?>
+											</select>
+											<input type="text" name="utilfoge_rule_value[]" class="uf-editor-input" value="<?php echo esc_attr( (string) ( $rule['value'] ?? '' ) ); ?>" placeholder="<?php esc_attr_e( 'Value (for IDs, role, URL, language)', 'utility-for-generatepress' ); ?>" />
+											<button type="button" class="uf-btn-danger-text" onclick="if(document.querySelectorAll('#uf-clause-rules .uf-editor-rule-row').length>1){this.closest('.uf-editor-rule-row').remove();}"><?php esc_html_e( 'Remove', 'utility-for-generatepress' ); ?></button>
+										</div>
+									<?php endforeach; ?>
+								</div>
+
+								<div style="margin-top:12px;">
+									<button type="button" class="uf-btn-ghost" onclick="var c=document.getElementById('uf-clause-rules'),r=c.querySelector('.uf-editor-rule-row').cloneNode(true);r.querySelector('input').value='';c.appendChild(r);"><?php esc_html_e( '+ Add rule', 'utility-for-generatepress' ); ?></button>
+								</div>
+							</div>
+						</div>
+
+						<aside class="uf-editor-aside">
+							<div class="gp-surface uf-editor-card">
+								<div class="uf-editor-card__header">
+									<h2 class="uf-editor-card__title"><?php esc_html_e( 'Organization', 'utility-for-generatepress' ); ?></h2>
+								</div>
+								<div class="uf-editor-field">
+									<label class="uf-editor-label" for="uf_clause_cat"><?php esc_html_e( 'Category', 'utility-for-generatepress' ); ?></label>
+									<select id="uf_clause_cat" name="utilfoge_clause_cat" class="uf-editor-select">
+										<option value="0"><?php esc_html_e( 'None', 'utility-for-generatepress' ); ?></option>
+										<?php foreach ( $terms as $term ) : ?>
+											<option value="<?php echo esc_attr( (string) $term->term_id ); ?>" <?php selected( $cur_cat, (int) $term->term_id ); ?>><?php echo esc_html( $term->name ); ?></option>
+										<?php endforeach; ?>
+									</select>
+								</div>
+								<p class="uf-editor-hint" style="margin-top:8px;">
+									<?php esc_html_e( 'Reuse this condition set across Inlay elements, Aperture overlays, and GenerateBlocks block visibility.', 'utility-for-generatepress' ); ?>
+								</p>
+							</div>
+						</aside>
+					</div>
+				</main>
+			</form>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render Foundry > Clause `.gp-admin-page` screen (or custom editor view).
 	 */
 	public function render_admin_page() {
+		$action = isset( $_GET['action'] ) ? sanitize_key( wp_unslash( $_GET['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( in_array( $action, array( 'new', 'edit' ), true ) ) {
+			$this->render_custom_editor_page();
+			return;
+		}
 		$tab    = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'conditions'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$status = isset( $_GET['clause_status'] ) ? sanitize_key( wp_unslash( $_GET['clause_status'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$posts  = get_posts( array( 'post_type' => self::POST_TYPE, 'post_status' => array( 'publish', 'draft' ), 'posts_per_page' => 200, 'orderby' => 'modified', 'order' => 'DESC' ) );
@@ -715,7 +939,7 @@ class UTILFOGE_Clause_Module {
 								array( 'label' => __( 'Import from file...', 'utility-for-generatepress' ), 'attrs' => array( 'data-uf-open-modal' => 'uf-clause-import-modal' ) ),
 								array( 'label' => __( 'Export all', 'utility-for-generatepress' ), 'href' => wp_nonce_url( admin_url( 'admin-post.php?action=utilfoge_clause_export' ), 'utilfoge_clause_export' ) ),
 							),
-							'primary'        => array( 'label' => __( 'Add new', 'utility-for-generatepress' ), 'href' => admin_url( 'post-new.php?post_type=' . self::POST_TYPE ) ),
+							'primary'        => array( 'label' => __( 'Add new', 'utility-for-generatepress' ), 'href' => admin_url( 'admin.php?page=utilfoge-clause&action=new' ) ),
 							'split_items'    => array(
 								array( 'label' => __( 'Front page only', 'utility-for-generatepress' ), 'description' => __( 'Show only on the static front page or home.', 'utility-for-generatepress' ), 'href' => wp_nonce_url( admin_url( 'admin-post.php?action=utilfoge_clause_create_preset&preset=front_page' ), 'utilfoge_clause_preset' ) ),
 								array( 'label' => __( 'Logged-in users', 'utility-for-generatepress' ), 'description' => __( 'Restrict content to authenticated visitors.', 'utility-for-generatepress' ), 'href' => wp_nonce_url( admin_url( 'admin-post.php?action=utilfoge_clause_create_preset&preset=logged_in' ), 'utilfoge_clause_preset' ) ),
@@ -762,7 +986,7 @@ class UTILFOGE_Clause_Module {
 									$p_terms   = wp_get_post_terms( $p->ID, self::TAXONOMY );
 									$cat_name  = ( ! is_wp_error( $p_terms ) && ! empty( $p_terms ) ) ? $p_terms[0]->name : '';
 									$cat_slug  = ( ! is_wp_error( $p_terms ) && ! empty( $p_terms ) ) ? $p_terms[0]->slug : '';
-									$edit_url  = admin_url( 'post.php?post=' . $p->ID . '&action=edit' );
+									$edit_url  = admin_url( 'admin.php?page=utilfoge-clause&action=edit&id=' . $p->ID );
 									$rule_text = sprintf(
 										/* translators: 1: rule count, 2: match mode */
 										_n( '%1$d rule · %2$s', '%1$d rules · %2$s', count( $rules ), 'utility-for-generatepress' ),

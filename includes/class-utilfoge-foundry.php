@@ -109,8 +109,46 @@ class UTILFOGE_Foundry {
 		add_action( 'admin_menu', array( $this, 'register_admin_menu' ), 55 );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_styles' ) );
 		add_action( 'admin_head', array( $this, 'render_sidebar_group_styles' ) );
+		add_filter( 'parent_file', array( $this, 'filter_parent_menu_file' ) );
+		add_filter( 'submenu_file', array( $this, 'filter_submenu_menu_file' ) );
 		add_action( 'admin_post_utilfoge_import_foundry_bundle', array( $this, 'handle_import_bundle' ) );
 		add_action( 'admin_post_utilfoge_export_foundry_bundle', array( $this, 'handle_export_bundle' ) );
+	}
+
+	/**
+	 * Keep Foundry top-level menu active when editing CPTs inside Gutenberg.
+	 *
+	 * @param string $parent_file Current parent file.
+	 * @return string
+	 */
+	public function filter_parent_menu_file( $parent_file ) {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( $screen && in_array( $screen->post_type, array( 'utilfoge_hook', 'utilfoge_overlay', 'utilfoge_condition' ), true ) ) {
+			return self::MENU_SLUG;
+		}
+		return $parent_file;
+	}
+
+	/**
+	 * Keep the corresponding Foundry submenu item highlighted when editing CPTs.
+	 *
+	 * @param string|null $submenu_file Current submenu file.
+	 * @return string|null
+	 */
+	public function filter_submenu_menu_file( $submenu_file ) {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen ) {
+			return $submenu_file;
+		}
+		$map = array(
+			'utilfoge_hook'      => 'utilfoge-inlay',
+			'utilfoge_overlay'   => 'utilfoge-aperture',
+			'utilfoge_condition' => 'utilfoge-clause',
+		);
+		if ( isset( $map[ $screen->post_type ] ) ) {
+			return $map[ $screen->post_type ];
+		}
+		return $submenu_file;
 	}
 
 	/**
@@ -203,6 +241,20 @@ class UTILFOGE_Foundry {
 			return;
 		}
 		UTILFOGE_Admin_UI::enqueue_assets();
+
+		// Enqueue CodeMirror for custom Inlay Hook editor screen.
+		if ( 'foundry_page_utilfoge-inlay' === $hook ) {
+			$action = isset( $_GET['action'] ) ? sanitize_key( wp_unslash( $_GET['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			if ( in_array( $action, array( 'edit', 'new' ), true ) ) {
+				$cm = wp_enqueue_code_editor( array( 'type' => 'text/html' ) );
+				if ( false !== $cm ) {
+					wp_add_inline_script(
+						'code-editor',
+						'jQuery(function(){var el=document.getElementById("uf_inlay_code_editor");if(el&&window.wp&&wp.codeEditor){wp.codeEditor.initialize(el,' . wp_json_encode( $cm ) . ');}});'
+					);
+				}
+			}
+		}
 	}
 
 	/**
