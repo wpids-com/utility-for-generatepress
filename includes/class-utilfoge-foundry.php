@@ -45,12 +45,21 @@ class UTILFOGE_Foundry {
 	}
 
 	/**
-	 * Whether Foundry runtime is allowed to run (enabled AND strictly no Pro plugin active).
+	 * Whether GenerateBlocks Free is active (required for Foundry; Utilities and Relay remain independent).
+	 *
+	 * @return bool
+	 */
+	public static function is_gb_free_active() {
+		return defined( 'GENERATEBLOCKS_VERSION' );
+	}
+
+	/**
+	 * Whether Foundry runtime is allowed to run (enabled, GenerateBlocks active, AND strictly no Pro plugin active).
 	 *
 	 * @return bool
 	 */
 	public static function is_active() {
-		return self::is_enabled() && ! self::is_pro_detected();
+		return self::is_enabled() && self::is_gb_free_active() && ! self::is_pro_detected();
 	}
 
 	/**
@@ -64,6 +73,9 @@ class UTILFOGE_Foundry {
 		}
 		if ( self::is_pro_detected() ) {
 			return 'halted_pro';
+		}
+		if ( ! self::is_gb_free_active() ) {
+			return 'missing_gb';
 		}
 		return 'exclusive_free';
 	}
@@ -99,6 +111,11 @@ class UTILFOGE_Foundry {
 	public function init() {
 		if ( self::is_enabled() && self::is_pro_detected() ) {
 			add_action( 'admin_notices', array( $this, 'render_pro_halted_notice' ) );
+			return;
+		}
+
+		if ( self::is_enabled() && ! self::is_gb_free_active() ) {
+			add_action( 'admin_notices', array( $this, 'render_gb_missing_notice' ) );
 			return;
 		}
 
@@ -202,6 +219,33 @@ class UTILFOGE_Foundry {
 				border-top-color: rgba(30, 30, 30, 0.12);
 			}
 		</style>
+		<?php
+	}
+
+	/**
+	 * Show a non-destructive notice when GenerateBlocks Free is missing while Foundry is enabled.
+	 * Utilities and Relay continue operating normally.
+	 */
+	public function render_gb_missing_notice() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$plugin_file = 'generateblocks/plugin.php';
+		$installed   = file_exists( WP_PLUGIN_DIR . '/' . $plugin_file );
+		$action_url  = $installed
+			? wp_nonce_url( admin_url( 'plugins.php?action=activate&plugin=' . rawurlencode( $plugin_file ) ), 'activate-plugin_' . $plugin_file )
+			: admin_url( 'plugin-install.php?s=generateblocks&tab=search&type=term' );
+		$action_text = $installed
+			? __( 'Activate GenerateBlocks', 'utility-for-generatepress' )
+			: __( 'Install GenerateBlocks', 'utility-for-generatepress' );
+		?>
+		<div class="notice notice-warning is-dismissible">
+			<p>
+				<strong><?php esc_html_e( 'Foundry is paused:', 'utility-for-generatepress' ); ?></strong>
+				<?php esc_html_e( 'GenerateBlocks is required for Foundry modules (Nuance, Lexicon, Inlay, Aperture, Clause, Archetype, Facet). Utilities and Relay remain active.', 'utility-for-generatepress' ); ?>
+				<a href="<?php echo esc_url( $action_url ); ?>"><?php echo esc_html( $action_text ); ?></a>
+			</p>
+		</div>
 		<?php
 	}
 
