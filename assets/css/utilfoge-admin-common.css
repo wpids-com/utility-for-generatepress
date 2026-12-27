@@ -1559,3 +1559,21 @@ body.utilfoge-gp-shell .gp-admin-page__sections {
 body.utilfoge-gp-shell .uf-editor-card {
 	padding: 28px;
 }
+
+/* Global safety: ensure [hidden] beats display:flex on empty states, popovers, checkboxes */
+.gp-admin-page [hidden],
+body.utilfoge-gp-shell [hidden] {
+	display: none !important;
+}
+
+/* Guarantee crisp white chevron icon inside Split Button toggle */
+body.utilfoge-gp-shell .gp-split-button__toggle svg {
+	stroke: #ffffff !important;
+	color: #ffffff !important;
+	width: 16px !important;
+	height: 16px !important;
+	min-width: 16px !important;
+	min-height: 16px !important;
+	flex-shrink: 0 !important;
+	display: block !important;
+}

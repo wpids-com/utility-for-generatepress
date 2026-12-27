@@ -24,6 +24,7 @@ class UTILFOGE_Admin_UI {
 		'utilfoge-foundry',
 		'utilfoge-nuance',
 		'utilfoge-lexicon',
+		'utilfoge-fonts',
 		'utilfoge-inlay',
 		'utilfoge-aperture',
 		'utilfoge-clause',

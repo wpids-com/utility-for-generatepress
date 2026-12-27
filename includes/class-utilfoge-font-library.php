@@ -1023,7 +1023,7 @@ class UTILFOGE_Font_Library {
 								</div>
 							</div>
 
-							<div class="gp-table" style="--gp-table-columns: 1.6fr 120px 100px 130px 48px; --gp-table-align: left;">
+							<div class="gp-table" style="--gp-table-columns: 1.6fr 180px 120px 120px 48px; --gp-table-align: left;">
 								<div class="gp-table__header">
 									<span class="gp-section-label"><?php esc_html_e( 'Family', 'utility-for-generatepress' ); ?></span>
 									<span class="gp-section-label"><?php esc_html_e( 'Weights', 'utility-for-generatepress' ); ?></span>
@@ -1073,7 +1073,7 @@ class UTILFOGE_Font_Library {
 										</div>
 									</div>
 									<?php ++$idx; endforeach; ?>
-								<div class="gp-table-empty" data-uf-empty <?php echo ! empty( $fonts ) ? 'hidden' : ''; ?>>
+								<div class="gp-table-empty" data-uf-empty <?php echo ! empty( $fonts ) ? 'hidden style="display:none;"' : ''; ?>>
 									<strong><?php esc_html_e( 'No local fonts added yet', 'utility-for-generatepress' ); ?></strong>
 									<span><?php esc_html_e( 'Upload a .woff2 font file to sync it directly with GeneratePress Font Manager and GenerateBlocks.', 'utility-for-generatepress' ); ?></span>
 								</div>
