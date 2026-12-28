@@ -88,16 +88,61 @@ class UTILFOGE_Nuance_Module {
 	}
 
 	/**
-	 * Load current Nuance config merged with defaults.
+	 * Guard against recursive option sync between Nuance and GeneratePress.
+	 *
+	 * @var bool
+	 */
+	private static $syncing_gp = false;
+
+	/**
+	 * Check whether a string is a valid solid CSS color value safe for GP global_colors.
+	 *
+	 * @param string $value Raw value.
+	 * @return bool
+	 */
+	private static function is_valid_color_value( $value ) {
+		$value = trim( (string) $value );
+		if ( '' === $value ) {
+			return false;
+		}
+		return (bool) preg_match( '/^(#[0-9a-fA-F]{3,8}|rgba?\([^)]+\)|hsla?\([^)]+\))$/i', $value );
+	}
+
+	/**
+	 * Load current Nuance config merged with defaults and live GeneratePress theme colors.
 	 *
 	 * @return array
 	 */
 	public static function get_config() {
-		$saved = get_option( self::OPTION_KEY, array() );
-		if ( ! is_array( $saved ) ) {
-			$saved = array();
+		$saved    = get_option( self::OPTION_KEY, null );
+		$is_fresh = ! is_array( $saved ) || empty( $saved );
+		$saved    = is_array( $saved ) ? $saved : array();
+		$config   = array_merge( self::get_defaults(), $saved );
+
+		// Pull live GeneratePress global_colors so Nuance stays connected to the active theme.
+		$gp_settings = get_option( 'generate_settings', array() );
+		if ( is_array( $gp_settings ) && ! empty( $gp_settings['global_colors'] ) && is_array( $gp_settings['global_colors'] ) ) {
+			$colors = isset( $config['colors'] ) && is_array( $config['colors'] ) ? $config['colors'] : array();
+			if ( $is_fresh ) {
+				$colors = array();
+			}
+			foreach ( $gp_settings['global_colors'] as $entry ) {
+				$slug  = isset( $entry['slug'] ) ? sanitize_key( (string) $entry['slug'] ) : '';
+				$color = isset( $entry['color'] ) ? trim( (string) $entry['color'] ) : '';
+				if ( '' === $slug || ! self::is_valid_color_value( $color ) ) {
+					continue;
+				}
+				$token = '--' . $slug;
+				if ( $is_fresh || ! isset( $colors[ $token ] ) ) {
+					$colors[ $token ] = $color;
+				}
+			}
+			if ( ! empty( $colors ) ) {
+				$config['colors'] = $colors;
+			}
 		}
-		return array_merge( self::get_defaults(), $saved );
+
+		return $config;
 	}
 
 	/**
@@ -122,12 +167,13 @@ class UTILFOGE_Nuance_Module {
 	}
 
 	/**
-	 * Persist Nuance config and update its hash.
+	 * Persist Nuance config, update its hash, and optionally sync color tokens into GeneratePress.
 	 *
 	 * @param array $incoming Incoming partial or full config.
+	 * @param bool  $sync_gp  Whether to mirror color tokens to `generate_settings['global_colors']`.
 	 * @return array Saved config.
 	 */
-	public static function save_config( $incoming ) {
+	public static function save_config( $incoming, $sync_gp = true ) {
 		$current = self::get_config();
 		$rules   = $current['anti_slop_rules'];
 		if ( isset( $incoming['anti_slop_rules'] ) && is_array( $incoming['anti_slop_rules'] ) ) {
@@ -153,7 +199,129 @@ class UTILFOGE_Nuance_Module {
 		);
 		$next['nuance_hash'] = self::compute_hash( $next );
 		update_option( self::OPTION_KEY, $next, false );
+
+		if ( $sync_gp ) {
+			self::sync_colors_to_gp_settings( $next['colors'] );
+		}
+
 		return $next;
+	}
+
+	/**
+	 * Push Nuance color tokens into GeneratePress `generate_settings['global_colors']`.
+	 *
+	 * @param array $colors Map of `--slug => color_value`.
+	 * @return int Number of updated/added GP global colors.
+	 */
+	public static function sync_colors_to_gp_settings( $colors ) {
+		if ( self::$syncing_gp || ! is_array( $colors ) || empty( $colors ) ) {
+			return 0;
+		}
+		self::$syncing_gp = true;
+
+		$gp_settings = get_option( 'generate_settings', array() );
+		if ( ! is_array( $gp_settings ) ) {
+			$gp_settings = array();
+		}
+		$gp_colors = isset( $gp_settings['global_colors'] ) && is_array( $gp_settings['global_colors'] )
+			? $gp_settings['global_colors']
+			: array();
+
+		$slug_index = array();
+		foreach ( $gp_colors as $idx => $entry ) {
+			$s = isset( $entry['slug'] ) ? sanitize_key( (string) $entry['slug'] ) : '';
+			if ( '' !== $s ) {
+				$slug_index[ $s ] = $idx;
+			}
+		}
+
+		$changed = 0;
+		foreach ( $colors as $token => $val ) {
+			$val = trim( (string) $val );
+			if ( ! self::is_valid_color_value( $val ) ) {
+				continue;
+			}
+			$slug = sanitize_key( ltrim( (string) $token, '-' ) );
+			if ( '' === $slug ) {
+				continue;
+			}
+			if ( isset( $slug_index[ $slug ] ) ) {
+				$i = $slug_index[ $slug ];
+				if ( ( $gp_colors[ $i ]['color'] ?? '' ) !== $val ) {
+					$gp_colors[ $i ]['color'] = $val;
+					$changed++;
+				}
+			} else {
+				$gp_colors[] = array(
+					'name'  => ucwords( str_replace( '-', ' ', $slug ) ),
+					'slug'  => $slug,
+					'color' => $val,
+				);
+				$slug_index[ $slug ] = count( $gp_colors ) - 1;
+				$changed++;
+			}
+		}
+
+		if ( $changed > 0 ) {
+			$gp_settings['global_colors'] = array_values( $gp_colors );
+			update_option( 'generate_settings', $gp_settings );
+			delete_option( 'generate_dynamic_css_output' );
+			delete_option( 'generate_dynamic_css_cached_version' );
+		}
+
+		self::$syncing_gp = false;
+		return $changed;
+	}
+
+	/**
+	 * Mirror GeneratePress Customizer `global_colors` changes back into Nuance color tokens.
+	 *
+	 * @param mixed $old_value Previous `generate_settings` option value.
+	 * @param mixed $new_value New `generate_settings` option value.
+	 */
+	public function sync_from_gp_settings( $old_value, $new_value ) {
+		if ( self::$syncing_gp || ! is_array( $new_value ) || empty( $new_value['global_colors'] ) || ! is_array( $new_value['global_colors'] ) ) {
+			return;
+		}
+		self::$syncing_gp = true;
+
+		$current = self::get_config();
+		$colors  = isset( $current['colors'] ) && is_array( $current['colors'] ) ? $current['colors'] : array();
+		$changed = 0;
+
+		foreach ( $new_value['global_colors'] as $entry ) {
+			$slug  = isset( $entry['slug'] ) ? sanitize_key( (string) $entry['slug'] ) : '';
+			$color = isset( $entry['color'] ) ? trim( (string) $entry['color'] ) : '';
+			if ( '' === $slug || ! self::is_valid_color_value( $color ) ) {
+				continue;
+			}
+			$token = '--' . $slug;
+			if ( ( $colors[ $token ] ?? '' ) !== $color ) {
+				$colors[ $token ] = $color;
+				$changed++;
+			}
+		}
+
+		if ( $changed > 0 ) {
+			$current['colors'] = $colors;
+			self::save_config( $current, false );
+		}
+
+		self::$syncing_gp = false;
+	}
+
+	/**
+	 * Hide the WordPress Admin Bar on frontend preview requests inside Nuance Workbench iframes.
+	 *
+	 * @param bool $show Whether to display the admin bar.
+	 * @return bool
+	 */
+	public function maybe_hide_admin_bar_in_preview( $show ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( ! is_admin() && isset( $_GET['utilfoge_preview'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['utilfoge_preview'] ) ) ) {
+			return false;
+		}
+		return $show;
 	}
 
 	/**
@@ -651,6 +819,8 @@ class UTILFOGE_Nuance_Module {
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_workbench_assets' ) );
 		add_action( 'rest_api_init', array( $this, 'register_rest_routes' ) );
 		add_action( 'wp_insert_post', array( $this, 'tag_new_blocks_element' ), 10, 3 );
+		add_action( 'update_option_generate_settings', array( $this, 'sync_from_gp_settings' ), 20, 2 );
+		add_filter( 'show_admin_bar', array( $this, 'maybe_hide_admin_bar_in_preview' ), 999 );
 		add_action( 'admin_post_utilfoge_save_nuance', array( $this, 'handle_admin_save' ) );
 		add_action( 'admin_post_utilfoge_build_child_theme', array( $this, 'handle_build_child_theme' ) );
 		add_action( 'admin_post_utilfoge_download_child_theme', array( $this, 'handle_download_child_theme' ) );
