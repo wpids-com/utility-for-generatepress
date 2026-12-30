@@ -37,7 +37,7 @@ class UTILFOGE_Nuance_Module {
 	}
 
 	/**
-	 * Default starter Nuance constitution + anti-slop rules.
+	 * Default starter Nuance constitution + canonical Design System tokens & classes.
 	 *
 	 * @return array
 	 */
@@ -47,37 +47,76 @@ class UTILFOGE_Nuance_Module {
 				'--accent'     => '#2563eb',
 				'--contrast'   => '#111827',
 				'--contrast-2' => '#374151',
+				'--contrast-3' => '#6b7280',
 				'--base'       => '#f9fafb',
 				'--base-2'     => '#f3f4f6',
 				'--base-3'     => '#ffffff',
+				'--border'     => '#e5e7eb',
+				'--success'    => '#15803d',
+				'--warning'    => '#b45309',
+				'--danger'     => '#b91c1c',
 			),
 			'typography'      => array(
-				'--font-sans' => 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-				'--fs-h1'     => 'clamp(2.25rem, 1.8rem + 2.2vw, 3.75rem)',
-				'--fs-h2'     => 'clamp(1.75rem, 1.4rem + 1.5vw, 2.75rem)',
-				'--fs-h3'     => 'clamp(1.25rem, 1.1rem + 0.8vw, 1.75rem)',
-				'--fs-body'   => 'clamp(1rem, 0.96rem + 0.2vw, 1.0625rem)',
+				'--font-sans'    => 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+				'--font-heading' => 'var(--font-sans)',
+				'--fs-h1'        => 'clamp(2.25rem, 1.8rem + 2.2vw, 3.75rem)',
+				'--fs-h2'        => 'clamp(1.75rem, 1.4rem + 1.5vw, 2.75rem)',
+				'--fs-h3'        => 'clamp(1.375rem, 1.15rem + 0.9vw, 1.875rem)',
+				'--fs-h4'        => 'clamp(1.125rem, 1.05rem + 0.4vw, 1.375rem)',
+				'--fs-h5'        => '1rem',
+				'--fs-h6'        => '0.875rem',
+				'--fs-lead'      => 'clamp(1.125rem, 1.05rem + 0.35vw, 1.25rem)',
+				'--fs-body'      => 'clamp(1rem, 0.96rem + 0.2vw, 1.0625rem)',
+				'--fs-sm'        => '0.875rem',
 			),
 			'spacing'         => array(
+				'--space-xs'      => '0.5rem',
+				'--space-sm'      => '1rem',
+				'--space-md'      => '1.5rem',
+				'--space-lg'      => '2.5rem',
+				'--space-xl'      => '4rem',
 				'--section-pad-y' => 'clamp(3.5rem, 2.5rem + 4vw, 6.5rem)',
 				'--container-max' => '1200px',
 				'--container-pad' => '1.5rem',
+				'--radius-sm'     => '6px',
 				'--radius-md'     => '12px',
+				'--radius-lg'     => '18px',
+				'--radius-pill'   => '999px',
+				'--shadow-sm'     => '0 1px 2px rgba(15, 23, 42, 0.06)',
+				'--shadow-md'     => '0 8px 24px rgba(15, 23, 42, 0.08)',
 			),
 			'global_styles'   => array(
-				'.section'           => 'padding-block: var(--section-pad-y);',
-				'.container'         => 'width: min(100% - (var(--container-pad) * 2), var(--container-max)); margin-inline: auto;',
-				'.wpids-btn-primary' => 'display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.85rem 1.5rem; border-radius: var(--radius-md); background: var(--accent); color: #ffffff; font-weight: 600; text-decoration: none;',
-				'.wpids-btn-ghost'   => 'display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.85rem 1.5rem; border-radius: var(--radius-md); border: 1px solid #d1d5db; background: transparent; color: var(--contrast); font-weight: 600; text-decoration: none;',
-				'.wpids-card'        => 'background: var(--base-3); border: 1px solid #e5e7eb; border-radius: var(--radius-md); padding: 1.5rem;',
-				'.wpids-badge'       => 'display: inline-flex; align-items: center; padding: 0.25rem 0.75rem; border-radius: 999px; background: var(--base-2); color: var(--contrast-2); font-size: 0.8125rem; font-weight: 600;',
-				'.wpids-grid-3'      => 'display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.5rem;',
+				'.section'             => 'padding-block: var(--section-pad-y);',
+				'.container'           => 'width: min(100% - (var(--container-pad) * 2), var(--container-max)); margin-inline: auto;',
+				'.wpids-btn-primary'   => 'display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.75rem 1.35rem; border-radius: var(--radius-md); border: 1px solid transparent; background: var(--accent); color: #ffffff; font-weight: 600; font-size: var(--fs-sm); line-height: 1.2; text-decoration: none; cursor: pointer;',
+				'.wpids-btn-secondary' => 'display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.75rem 1.35rem; border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--base-2); color: var(--contrast); font-weight: 600; font-size: var(--fs-sm); line-height: 1.2; text-decoration: none; cursor: pointer;',
+				'.wpids-btn-ghost'     => 'display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.75rem 1.35rem; border-radius: var(--radius-md); border: 1px solid var(--border); background: transparent; color: var(--contrast); font-weight: 600; font-size: var(--fs-sm); line-height: 1.2; text-decoration: none; cursor: pointer;',
+				'.wpids-btn-link'      => 'display: inline-flex; align-items: center; gap: 0.35rem; padding: 0; border: 0; background: transparent; color: var(--accent); font-weight: 600; font-size: var(--fs-sm); text-decoration: underline; text-underline-offset: 3px; cursor: pointer;',
+				'.wpids-btn-sm'        => 'padding: 0.5rem 0.95rem; font-size: 0.8125rem;',
+				'.wpids-btn-lg'        => 'padding: 0.95rem 1.75rem; font-size: 1rem;',
+				'.wpids-badge'         => 'display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.25rem 0.75rem; border-radius: var(--radius-pill); background: var(--base-2); color: var(--contrast-2); font-size: 0.75rem; font-weight: 600; line-height: 1.2;',
+				'.wpids-badge-accent'  => 'display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.25rem 0.75rem; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); font-size: 0.75rem; font-weight: 600; line-height: 1.2;',
+				'.wpids-alert'         => 'padding: 0.9rem 1.1rem; border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--base); color: var(--contrast); font-size: var(--fs-sm); line-height: 1.5;',
+				'.wpids-alert-success' => 'border-color: color-mix(in srgb, var(--success) 30%, transparent); background: color-mix(in srgb, var(--success) 8%, var(--base-3)); color: var(--success);',
+				'.wpids-alert-warning' => 'border-color: color-mix(in srgb, var(--warning) 30%, transparent); background: color-mix(in srgb, var(--warning) 8%, var(--base-3)); color: var(--warning);',
+				'.wpids-alert-danger'  => 'border-color: color-mix(in srgb, var(--danger) 30%, transparent); background: color-mix(in srgb, var(--danger) 8%, var(--base-3)); color: var(--danger);',
+				'.wpids-field-label'   => 'display: block; margin-bottom: 0.35rem; font-size: var(--fs-sm); font-weight: 600; color: var(--contrast);',
+				'.wpids-input'         => 'width: 100%; padding: 0.65rem 0.85rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--base-3); color: var(--contrast); font-family: inherit; font-size: var(--fs-sm); line-height: 1.4;',
+				'.wpids-textarea'      => 'width: 100%; min-height: 96px; padding: 0.65rem 0.85rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--base-3); color: var(--contrast); font-family: inherit; font-size: var(--fs-sm); line-height: 1.5; resize: vertical;',
+				'.wpids-table'         => 'width: 100%; border-collapse: collapse; font-size: var(--fs-sm); text-align: left;',
+				'.wpids-card'          => 'background: var(--base-3); border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-md); box-shadow: var(--shadow-sm);',
+				'.wpids-accordion'     => 'border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--base-3); padding: 1rem 1.25rem;',
+				'.wpids-grid-2'        => 'display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--space-md);',
+				'.wpids-grid-3'        => 'display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-md);',
+				'.wpids-grid-4'        => 'display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-md);',
+				'.wpids-nav'           => 'display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); padding: 1rem 1.5rem; background: var(--base-3); border: 1px solid var(--border); border-radius: var(--radius-md);',
+				'.wpids-footer'        => 'padding: var(--space-lg) var(--space-md); background: var(--base); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--contrast-2);',
 			),
 			'anti_slop_rules' => array(
 				'Class-first authoring: apply Lexicon/Nuance utility classes before inline block styles.',
 				'Token discipline: reference var(--accent), var(--contrast), var(--base-*), and fluid clamp() tokens instead of raw hardcoded hex or px values.',
 				'Root-relative internal URLs: never hardcode primary domains inside href, src, or CSS url().',
-				'Semantic hierarchy: exactly one H1 per page, ordered H2-H4 structure, explicit accessible button/link labels.',
+				'Semantic hierarchy: exactly one H1 per page, ordered H2-H6 structure, explicit accessible button/link labels.',
 				'Clean layout rhythm: maintain consistent container width, section vertical padding, and WCAG AA contrast ratios.',
 				'Navigation resilience: use semantic CSS classes on menu items instead of positional :nth-child() selectors.',
 				'Zero fake placeholders: write domain-specific copy or clearly marked brief fields instead of generic lorem ipsum.',
@@ -117,7 +156,18 @@ class UTILFOGE_Nuance_Module {
 		$saved    = get_option( self::OPTION_KEY, null );
 		$is_fresh = ! is_array( $saved ) || empty( $saved );
 		$saved    = is_array( $saved ) ? $saved : array();
-		$config   = array_merge( self::get_defaults(), $saved );
+		$defaults = self::get_defaults();
+		$config   = array_merge( $defaults, $saved );
+
+		// Preserve user-saved typography & spacing values while filling newly added canonical tokens.
+		if ( ! $is_fresh ) {
+			if ( isset( $saved['typography'] ) && is_array( $saved['typography'] ) ) {
+				$config['typography'] = array_merge( $defaults['typography'], $saved['typography'] );
+			}
+			if ( isset( $saved['spacing'] ) && is_array( $saved['spacing'] ) ) {
+				$config['spacing'] = array_merge( $defaults['spacing'], $saved['spacing'] );
+			}
+		}
 
 		// Pull live GeneratePress global_colors so Nuance stays connected to the active theme.
 		$gp_settings = get_option( 'generate_settings', array() );
@@ -741,18 +791,24 @@ class UTILFOGE_Nuance_Module {
 		);
 
 		return array(
-			'schema'          => 'utilfoge-nuance-manifest/v1',
-			'version'         => UTILFOGE_VERSION,
-			'nuance_hash'     => $cfg['nuance_hash'] ?: self::compute_hash( $cfg ),
-			'anti_slop_rules' => $cfg['anti_slop_rules'],
-			'tokens'          => array(
+			'schema'                 => 'utilfoge-nuance-manifest/v1',
+			'version'                => UTILFOGE_VERSION,
+			'nuance_hash'            => $cfg['nuance_hash'] ?: self::compute_hash( $cfg ),
+			'anti_slop_rules'        => $cfg['anti_slop_rules'],
+			'design_system_sections' => array(
+				'foundations' => array( 'base', 'colors', 'typography', 'spacing', 'radii', 'elevation' ),
+				'primitives'  => array( 'buttons', 'badges', 'alerts' ),
+				'forms_data'  => array( 'inputs', 'select', 'textarea', 'toggles', 'table' ),
+				'components'  => array( 'navigation', 'hero', 'cards', 'grids', 'accordion', 'footer' ),
+			),
+			'tokens'                 => array(
 				'colors'     => $cfg['colors'],
 				'typography' => $cfg['typography'],
 				'spacing'    => $cfg['spacing'],
 			),
-			'global_classes'  => array_values( $global_classes ),
-			'components'      => $component_catalog,
-			'theme_templates' => $template_catalog,
+			'global_classes'         => array_values( $global_classes ),
+			'components'             => $component_catalog,
+			'theme_templates'        => $template_catalog,
 		);
 	}
 
@@ -959,6 +1015,7 @@ class UTILFOGE_Nuance_Module {
 			array(
 				'initialLens'       => $tab,
 				'classes'           => class_exists( 'UTILFOGE_Lexicon_Module' ) ? UTILFOGE_Lexicon_Module::get_autocomplete_classes() : array(),
+				'canonicalStyles'   => self::get_defaults()['global_styles'],
 				'tokens'            => array(
 					'colors'     => $cfg['colors'],
 					'typography' => $cfg['typography'],

@@ -15,6 +15,7 @@
 		search: '',
 		category: '',
 		classes: Array.isArray( data.classes ) ? data.classes.slice() : [],
+		canonicalStyles: ( data.canonicalStyles && typeof data.canonicalStyles === 'object' ) ? data.canonicalStyles : {},
 		tokens: {
 			colors: Object.assign( {}, ( data.tokens && data.tokens.colors ) || {} ),
 			typography: Object.assign( {}, ( data.tokens && data.tokens.typography ) || {} ),
@@ -84,13 +85,127 @@
 		return css;
 	}
 
+	function parseHexRgb( raw ) {
+		var s = String( raw || '' ).trim();
+		if ( s.charAt( 0 ) !== '#' ) return null;
+		var hex = s.slice( 1 );
+		if ( hex.length === 3 ) {
+			hex = hex.charAt( 0 ) + hex.charAt( 0 ) + hex.charAt( 1 ) + hex.charAt( 1 ) + hex.charAt( 2 ) + hex.charAt( 2 );
+		}
+		if ( ! /^[0-9a-fA-F]{6}$/.test( hex ) ) return null;
+		return [
+			parseInt( hex.slice( 0, 2 ), 16 ),
+			parseInt( hex.slice( 2, 4 ), 16 ),
+			parseInt( hex.slice( 4, 6 ), 16 ),
+		];
+	}
+
+	function relLuminance( rgb ) {
+		var vals = rgb.map( function ( c ) {
+			var v = c / 255;
+			return v <= 0.03928 ? v / 12.92 : Math.pow( ( v + 0.055 ) / 1.055, 2.4 );
+		} );
+		return 0.2126 * vals[ 0 ] + 0.7152 * vals[ 1 ] + 0.0722 * vals[ 2 ];
+	}
+
+	function hexContrastBadge( hex ) {
+		var rgb = parseHexRgb( hex );
+		if ( ! rgb ) return '';
+		var lBg = relLuminance( rgb );
+		var ratioWhite = ( 1.05 ) / ( lBg + 0.05 );
+		var ratioDark = ( lBg + 0.05 ) / ( 0.068 );
+		var best = Math.max( ratioWhite, ratioDark );
+		var label = best >= 7 ? 'AAA' : ( best >= 4.5 ? 'AA' : 'Low' );
+		var onLabel = ratioWhite >= ratioDark ? 'W' : 'D';
+		var cls = best >= 7 ? 'sb-wcag--aaa' : ( best >= 4.5 ? 'sb-wcag--aa' : 'sb-wcag--low' );
+		return '<span class="sb-wcag ' + cls + '" title="Contrast vs ' + ( onLabel === 'W' ? 'white' : 'dark' ) + ': ' + best.toFixed( 1 ) + ':1">' + label + ' ' + best.toFixed( 1 ) + '</span>';
+	}
+
+	function compileCanonicalFallbackCss() {
+		var activeSelectors = {};
+		state.classes.forEach( function ( item ) {
+			if ( item && item.selector ) {
+				activeSelectors[ item.selector ] = true;
+			}
+		} );
+		if ( state.editing && state.editing.selector ) {
+			activeSelectors[ state.editing.selector ] = true;
+		}
+		var out = [];
+		Object.keys( state.canonicalStyles || {} ).forEach( function ( sel ) {
+			if ( activeSelectors[ sel ] ) return;
+			var rules = state.canonicalStyles[ sel ];
+			if ( ! rules ) return;
+			out.push( rules.indexOf( '{' ) !== -1 ? rules : sel + ' { ' + rules + ' }' );
+		} );
+		return out.join( '\n' );
+	}
+
+	function classChip( selector ) {
+		return '<button type="button" class="sb-class-chip" data-edit-class="' + escHtml( selector ) + '">' + escHtml( selector ) + '</button>';
+	}
+
+	function tokenChip( group, key ) {
+		return '<button type="button" class="sb-token-chip" data-token="' + escHtml( key ) + '" data-token-group="' + escHtml( group ) + '">' + escHtml( key ) + '</button>';
+	}
+
 	function buildDesignSystemDoc() {
-		var colorSwatches = Object.keys( state.tokens.colors ).map( function ( k ) {
+		var colorKeys = Object.keys( state.tokens.colors || {} );
+		var colorSwatches = colorKeys.map( function ( k ) {
 			var v = state.tokens.colors[ k ];
-			return '<button type="button" class="sb-swatch" data-token="' + escHtml( k ) + '">'
-				+ '<span class="sb-swatch__box" style="background:' + escHtml( v ) + ';"></span>'
+			return '<button type="button" class="sb-swatch" data-token="' + escHtml( k ) + '" data-token-group="colors">'
+				+ '<span class="sb-swatch__box" style="background:' + escHtml( v ) + ';">' + hexContrastBadge( v ) + '</span>'
 				+ '<span class="sb-swatch__key">' + escHtml( k ) + '</span>'
 				+ '<span class="sb-swatch__val">' + escHtml( v ) + '</span>'
+				+ '</button>';
+		} ).join( '' );
+
+		var typeSpecs = [
+			{ key: '--fs-h1', tag: 'h1', label: 'Heading 1', sample: 'Design systems built on shared tokens' },
+			{ key: '--fs-h2', tag: 'h2', label: 'Heading 2', sample: 'Consistent hierarchy across every page' },
+			{ key: '--fs-h3', tag: 'h3', label: 'Heading 3', sample: 'Reusable sections without inline bloat' },
+			{ key: '--fs-h4', tag: 'h4', label: 'Heading 4', sample: 'Structured card and feature titles' },
+			{ key: '--fs-h5', tag: 'h5', label: 'Heading 5', sample: 'Compact subsection heading label' },
+			{ key: '--fs-h6', tag: 'h6', label: 'Heading 6', sample: 'Kicker or metadata heading style' },
+		].map( function ( item ) {
+			var val = ( state.tokens.typography && state.tokens.typography[ item.key ] ) || '';
+			return '<div class="sb-type-row">'
+				+ '<div class="sb-type-meta">' + tokenChip( 'typography', item.key ) + '<span>' + escHtml( item.label ) + ( val ? ' (' + escHtml( val ) + ')' : '' ) + '</span></div>'
+				+ '<' + item.tag + ' style="font-family:var(--font-heading,var(--font-sans,inherit));font-size:var(' + escHtml( item.key ) + ');margin:0;line-height:1.18;">' + escHtml( item.sample ) + '</' + item.tag + '>'
+				+ '</div>';
+		} ).join( '' );
+
+		var spaceTokens = [ '--space-xs', '--space-sm', '--space-md', '--space-lg', '--space-xl', '--section-pad-y', '--container-max' ];
+		var spaceRows = spaceTokens.filter( function ( k ) {
+			return state.tokens.spacing && state.tokens.spacing[ k ];
+		} ).map( function ( k ) {
+			var val = state.tokens.spacing[ k ];
+			var isBar = k.indexOf( '--space-' ) === 0;
+			return '<button type="button" class="sb-metric-row" data-token="' + escHtml( k ) + '" data-token-group="spacing">'
+				+ '<span class="sb-metric-key">' + escHtml( k ) + '</span>'
+				+ '<span class="sb-metric-val">' + escHtml( val ) + '</span>'
+				+ ( isBar ? '<span class="sb-space-track"><span class="sb-space-bar" style="width:var(' + escHtml( k ) + ');"></span></span>' : '<span class="sb-metric-note">Fluid layout token</span>' )
+				+ '</button>';
+		} ).join( '' );
+
+		var radiusKeys = [ '--radius-sm', '--radius-md', '--radius-lg', '--radius-pill' ].filter( function ( k ) {
+			return state.tokens.spacing && state.tokens.spacing[ k ];
+		} );
+		var radiusCards = radiusKeys.map( function ( k ) {
+			return '<button type="button" class="sb-radius-card" data-token="' + escHtml( k ) + '" data-token-group="spacing">'
+				+ '<span class="sb-radius-sample" style="border-radius:var(' + escHtml( k ) + ');"></span>'
+				+ '<span class="sb-swatch__key">' + escHtml( k ) + '</span>'
+				+ '<span class="sb-swatch__val">' + escHtml( state.tokens.spacing[ k ] ) + '</span>'
+				+ '</button>';
+		} ).join( '' );
+
+		var shadowKeys = [ '--shadow-sm', '--shadow-md' ].filter( function ( k ) {
+			return state.tokens.spacing && state.tokens.spacing[ k ];
+		} );
+		var shadowCards = shadowKeys.map( function ( k ) {
+			return '<button type="button" class="sb-shadow-card" style="box-shadow:var(' + escHtml( k ) + ');" data-token="' + escHtml( k ) + '" data-token-group="spacing">'
+				+ '<strong>' + escHtml( k ) + '</strong>'
+				+ '<span>' + escHtml( state.tokens.spacing[ k ] ) + '</span>'
 				+ '</button>';
 		} ).join( '' );
 
@@ -98,79 +213,285 @@
 			return '<li>' + escHtml( r ) + '</li>';
 		} ).join( '' );
 
+		var editIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+
 		return '<!doctype html><html><head><meta charset="utf-8">'
 			+ '<style>'
 			+ '*,*::before,*::after{box-sizing:border-box;}'
-			+ 'body{margin:0;padding:32px 36px 56px;font-family:var(--font-sans,system-ui,-apple-system,sans-serif);color:var(--contrast,#111827);background:var(--base-3,#ffffff);line-height:1.55;}'
-			+ '.sb-section{margin-bottom:42px;}'
-			+ '.sb-section__head{display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;border-bottom:1px solid #e5e7eb;margin-bottom:18px;font-size:11px;font-weight:700;letter-spacing:0.7px;text-transform:uppercase;color:#6b7280;}'
-			+ '.sb-hint{font-size:13px;color:#6b7280;margin:0 0 14px;}'
-			+ '.sb-base-list{border:1px solid #f3f4f6;border-radius:8px;background:#fafafa;overflow:hidden;}'
-			+ '.sb-base-row{width:100%;display:grid;grid-template-columns:150px 1fr 24px;align-items:center;padding:14px 18px;border:0;border-bottom:1px solid #f0f0f1;background:transparent;text-align:left;cursor:pointer;font-family:inherit;}'
+			+ 'html{scroll-behavior:smooth;}'
+			+ 'body{margin:0;font-family:var(--font-sans,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif);color:var(--contrast,#111827);background:var(--base-3,#ffffff);line-height:1.55;}'
+			+ '.sb-jump{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 32px;background:rgba(255,255,255,0.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--border,#e5e7eb);flex-wrap:wrap;}'
+			+ '.sb-jump__links{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}'
+			+ '.sb-jump__links a{font-size:12px;font-weight:500;color:var(--contrast-2,#374151);text-decoration:none;padding:5px 11px;border-radius:999px;border:1px solid transparent;}'
+			+ '.sb-jump__links a:hover{background:var(--base-2,#f3f4f6);color:var(--contrast,#111827);}'
+			+ '.sb-jump__hint{font-size:11px;color:var(--contrast-3,#6b7280);}'
+			+ '.sb-wrap{padding:28px 36px 64px;max-width:1180px;margin:0 auto;}'
+			+ '.sb-section{margin-bottom:48px;scroll-margin-top:56px;}'
+			+ '.sb-section__head{display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;border-bottom:1px solid var(--border,#e5e7eb);margin-bottom:18px;font-size:11px;font-weight:600;letter-spacing:0.6px;text-transform:uppercase;color:var(--contrast-3,#6b7280);}'
+			+ '.sb-subhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:24px 0 12px;flex-wrap:wrap;}'
+			+ '.sb-subhead h4{margin:0;font-size:13px;font-weight:600;color:var(--contrast,#111827);}'
+			+ '.sb-chips{display:flex;flex-wrap:wrap;gap:6px;}'
+			+ '.sb-class-chip,.sb-token-chip{appearance:none;border:1px solid var(--border,#e5e7eb);background:var(--base,#f9fafb);color:var(--contrast-2,#374151);font-family:inherit;font-size:11px;font-weight:500;padding:2px 8px;border-radius:999px;cursor:pointer;line-height:1.4;}'
+			+ '.sb-class-chip:hover,.sb-token-chip:hover{border-color:var(--accent,#2563eb);color:var(--accent,#2563eb);background:var(--base-3,#fff);}'
+			+ '.sb-hint{font-size:13px;color:var(--contrast-3,#6b7280);margin:0 0 14px;}'
+			+ '.sb-base-list{border:1px solid var(--border,#e5e7eb);border-radius:10px;background:var(--base,#f9fafb);overflow:hidden;}'
+			+ '.sb-base-row{width:100%;display:grid;grid-template-columns:140px 1fr 24px;align-items:center;padding:13px 18px;border:0;border-bottom:1px solid var(--border,#e5e7eb);background:transparent;text-align:left;cursor:pointer;font-family:inherit;}'
 			+ '.sb-base-row:last-child{border-bottom:0;}'
-			+ '.sb-base-row:hover{background:#f0f6fc;}'
-			+ '.sb-base-row strong{font-size:14px;color:#111827;}'
-			+ '.sb-base-row span{font-size:13px;color:#6b7280;}'
-			+ '.sb-base-row svg{color:#9ca3af;justify-self:end;}'
-			+ '.sb-base-row:hover svg{color:#2563eb;}'
-			+ '.sb-type-row{padding:14px 0;border-bottom:1px solid #f3f4f6;}'
+			+ '.sb-base-row:hover{background:var(--base-2,#f3f4f6);}'
+			+ '.sb-base-row strong{font-size:13.5px;color:var(--contrast,#111827);}'
+			+ '.sb-base-row span{font-size:12.5px;color:var(--contrast-3,#6b7280);}'
+			+ '.sb-base-row svg{color:var(--contrast-3,#6b7280);justify-self:end;}'
+			+ '.sb-base-row:hover svg{color:var(--accent,#2563eb);}'
+			+ '.sb-swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:12px;}'
+			+ '.sb-swatch{border:1px solid var(--border,#e5e7eb);border-radius:10px;padding:8px;background:var(--base-3,#fff);text-align:left;cursor:pointer;font-family:inherit;}'
+			+ '.sb-swatch:hover{border-color:var(--accent,#2563eb);}'
+			+ '.sb-swatch__box{display:flex;align-items:flex-end;justify-content:flex-end;height:52px;border-radius:7px;border:1px solid rgba(0,0,0,0.06);margin-bottom:8px;padding:5px;}'
+			+ '.sb-wcag{font-size:10px;font-weight:600;padding:2px 6px;border-radius:999px;background:rgba(255,255,255,0.92);color:#111827;line-height:1.2;}'
+			+ '.sb-wcag--aaa{color:#15803d;}'
+			+ '.sb-wcag--aa{color:#1d4ed8;}'
+			+ '.sb-wcag--low{color:#b45309;}'
+			+ '.sb-swatch__key{display:block;font-size:12px;color:var(--contrast,#111827);font-weight:600;}'
+			+ '.sb-swatch__val{display:block;font-size:11px;color:var(--contrast-3,#6b7280);margin-top:2px;}'
+			+ '.sb-type-row{padding:14px 0;border-bottom:1px solid var(--base-2,#f3f4f6);}'
 			+ '.sb-type-row:last-child{border-bottom:0;}'
-			+ '.sb-type-tag{font-size:11px;font-weight:600;color:#9ca3af;text-transform:uppercase;margin-bottom:4px;font-family:monospace;}'
-			+ '.sb-swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;}'
-			+ '.sb-swatch{border:1px solid #e5e7eb;border-radius:8px;padding:8px;background:#fff;text-align:left;cursor:pointer;font-family:inherit;}'
-			+ '.sb-swatch:hover{border-color:#2563eb;}'
-			+ '.sb-swatch__box{display:block;height:44px;border-radius:6px;border:1px solid rgba(0,0,0,0.06);margin-bottom:6px;}'
-			+ '.sb-swatch__key{display:block;font-size:12px;font-family:monospace;color:#111827;font-weight:600;}'
-			+ '.sb-swatch__val{display:block;font-size:11px;color:#6b7280;font-family:monospace;}'
-			+ '.sb-btn-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:20px;}'
-			+ '.sb-rules summary{cursor:pointer;font-weight:600;font-size:13px;color:#374151;}'
-			+ '.sb-rules ol{margin:10px 0 0;padding-left:20px;font-size:13px;color:#4b5563;line-height:1.65;}'
+			+ '.sb-type-meta{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:11px;color:var(--contrast-3,#6b7280);flex-wrap:wrap;}'
+			+ '.sb-prose-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-top:14px;}'
+			+ '.sb-quote{margin:0;padding:12px 16px;border-left:3px solid var(--accent,#2563eb);background:var(--base,#f9fafb);border-radius:0 8px 8px 0;color:var(--contrast-2,#374151);font-size:var(--fs-body,1rem);}'
+			+ '.sb-inline-code{padding:2px 6px;border-radius:5px;background:var(--base-2,#f3f4f6);border:1px solid var(--border,#e5e7eb);font-size:0.85em;}'
+			+ '.sb-metrics{border:1px solid var(--border,#e5e7eb);border-radius:10px;overflow:hidden;background:var(--base-3,#fff);}'
+			+ '.sb-metric-row{width:100%;display:grid;grid-template-columns:150px 1fr 160px;align-items:center;gap:12px;padding:10px 14px;border:0;border-bottom:1px solid var(--base-2,#f3f4f6);background:transparent;text-align:left;cursor:pointer;font-family:inherit;}'
+			+ '.sb-metric-row:last-child{border-bottom:0;}'
+			+ '.sb-metric-row:hover{background:var(--base,#f9fafb);}'
+			+ '.sb-metric-key{font-size:12px;font-weight:600;color:var(--contrast,#111827);}'
+			+ '.sb-metric-val{font-size:11.5px;color:var(--contrast-3,#6b7280);}'
+			+ '.sb-metric-note{font-size:11px;color:var(--contrast-3,#6b7280);text-align:right;}'
+			+ '.sb-space-track{display:block;height:8px;border-radius:999px;background:var(--base-2,#f3f4f6);overflow:hidden;}'
+			+ '.sb-space-bar{display:block;height:100%;max-width:100%;background:var(--accent,#2563eb);border-radius:999px;}'
+			+ '.sb-radius-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin-top:12px;}'
+			+ '.sb-radius-card{border:1px solid var(--border,#e5e7eb);border-radius:10px;padding:12px;background:var(--base-3,#fff);text-align:left;cursor:pointer;font-family:inherit;}'
+			+ '.sb-radius-card:hover{border-color:var(--accent,#2563eb);}'
+			+ '.sb-radius-sample{display:block;height:40px;background:var(--base-2,#f3f4f6);border:1.5px solid var(--accent,#2563eb);margin-bottom:8px;}'
+			+ '.sb-shadow-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:12px;}'
+			+ '.sb-shadow-card{border:1px solid var(--border,#e5e7eb);border-radius:10px;padding:18px;background:var(--base-3,#fff);text-align:left;cursor:pointer;font-family:inherit;display:flex;flex-direction:column;gap:4px;}'
+			+ '.sb-shadow-card strong{font-size:12.5px;color:var(--contrast,#111827);}'
+			+ '.sb-shadow-card span{font-size:11px;color:var(--contrast-3,#6b7280);}'
+			+ '.sb-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;}'
+			+ '.sb-stack{display:flex;flex-direction:column;gap:10px;}'
+			+ '.sb-dot-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid var(--border,#e5e7eb);font-size:12px;font-weight:500;color:var(--contrast,#111827);background:var(--base-3,#fff);}'
+			+ '.sb-dot{width:7px;height:7px;border-radius:999px;background:var(--contrast-3,#6b7280);}'
+			+ '.sb-dot--ok{background:var(--success,#15803d);}'
+			+ '.sb-dot--warn{background:var(--warning,#b45309);}'
+			+ '.sb-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;}'
+			+ '.sb-input-focus{border-color:var(--accent,#2563eb)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent,#2563eb) 18%,transparent);}'
+			+ '.sb-input-error{border-color:var(--danger,#b91c1c)!important;}'
+			+ '.sb-field-err{display:block;margin-top:4px;font-size:11.5px;color:var(--danger,#b91c1c);}'
+			+ '.sb-choice-row{display:flex;flex-wrap:wrap;gap:20px;align-items:center;padding-top:6px;font-size:var(--fs-sm,0.875rem);}'
+			+ '.sb-choice{display:inline-flex;align-items:center;gap:8px;cursor:pointer;}'
+			+ '.sb-switch{position:relative;display:inline-block;width:36px;height:20px;border-radius:999px;background:var(--accent,#2563eb);vertical-align:middle;}'
+			+ '.sb-switch::after{content:"";position:absolute;top:2px;right:2px;width:16px;height:16px;border-radius:999px;background:#fff;}'
+			+ '.sb-table-wrap{border:1px solid var(--border,#e5e7eb);border-radius:10px;overflow-x:auto;background:var(--base-3,#fff);}'
+			+ '.wpids-table th,.wpids-table td{padding:11px 14px;border-bottom:1px solid var(--border,#e5e7eb);}'
+			+ '.wpids-table th{font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:0.4px;color:var(--contrast-3,#6b7280);background:var(--base,#f9fafb);}'
+			+ '.wpids-table tr:last-child td{border-bottom:0;}'
+			+ '.sb-num{font-variant-numeric:tabular-nums;}'
+			+ '.sb-nav-links{display:flex;gap:18px;font-size:var(--fs-sm,0.875rem);flex-wrap:wrap;}'
+			+ '.sb-nav-links a{color:var(--contrast-2,#374151);text-decoration:none;font-weight:500;}'
+			+ '.sb-hero-box{border:1px solid var(--border,#e5e7eb);border-radius:12px;background:var(--base,#f9fafb);padding:0 28px;}'
+			+ '.wpids-accordion summary{cursor:pointer;font-weight:600;font-size:var(--fs-sm,0.9rem);color:var(--contrast,#111827);}'
+			+ '.wpids-accordion p{margin:10px 0 0;font-size:var(--fs-sm,0.875rem);color:var(--contrast-2,#374151);}'
+			+ '.sb-rules summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--contrast-2,#374151);}'
+			+ '.sb-rules ol{margin:10px 0 0;padding-left:20px;font-size:13px;color:var(--contrast-2,#374151);line-height:1.65;}'
+			+ '@media(max-width:640px){.sb-wrap{padding:20px 18px 48px;}.sb-jump{padding:10px 18px;}.sb-metric-row{grid-template-columns:1fr;gap:4px;}.sb-metric-note{text-align:left;}}'
 			+ '</style>'
+			+ '<style id="uf-wb-canonical-fallback">' + compileCanonicalFallbackCss() + '</style>'
 			+ '<style id="uf-wb-live-css">' + compileLiveCss() + '</style>'
 			+ '</head><body>'
-			+ '<div class="sb-section">'
-			+   '<div class="sb-section__head"><span>BASE</span><span>3 STYLES</span></div>'
-			+   '<p class="sb-hint">Your site foundations. Click any row to edit it in Lexicon on the right.</p>'
+			+ '<nav class="sb-jump" aria-label="Style book sections">'
+			+   '<div class="sb-jump__links">'
+			+     '<a href="#sb-foundations">Foundations</a>'
+			+     '<a href="#sb-primitives">Primitives</a>'
+			+     '<a href="#sb-forms">Forms &amp; Data</a>'
+			+     '<a href="#sb-components">Components</a>'
+			+   '</div>'
+			+   '<span class="sb-jump__hint">Click any token or class pill to edit in Lexicon</span>'
+			+ '</nav>'
+			+ '<div class="sb-wrap">'
+
+			// ── 1. FOUNDATIONS ──
+			+ '<section id="sb-foundations" class="sb-section">'
+			+   '<div class="sb-section__head"><span>01. Foundations</span><span>Base, Palette, Type, Spacing</span></div>'
+			+   '<p class="sb-hint">Canonical HTML and CSS contract shared with Lexicon Global Styles and GeneratePress theme colors.</p>'
 			+   '<div class="sb-base-list">'
-			+     '<button type="button" class="sb-base-row" data-base="body"><strong>Body</strong><span>Background, font, size and text color</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg></button>'
-			+     '<button type="button" class="sb-base-row" data-base="a"><strong>Links</strong><span>Link color, underline and hover</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg></button>'
-			+     '<button type="button" class="sb-base-row" data-base="h1, h2, h3, h4, h5, h6"><strong>Headings</strong><span>Shared family and weight for H1-H6</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg></button>'
+			+     '<button type="button" class="sb-base-row" data-base="body"><strong>Body</strong><span>Background, font, size and text color</span>' + editIcon + '</button>'
+			+     '<button type="button" class="sb-base-row" data-base="a"><strong>Links</strong><span>Link color, underline and hover</span>' + editIcon + '</button>'
+			+     '<button type="button" class="sb-base-row" data-base="h1, h2, h3, h4, h5, h6"><strong>Headings</strong><span>Shared family and weight for H1-H6</span>' + editIcon + '</button>'
 			+   '</div>'
-			+ '</div>'
-			+ '<div class="sb-section">'
-			+   '<div class="sb-section__head"><span>HEADINGS &amp; TYPOGRAPHY</span><span>FLUID CLAMP()</span></div>'
-			+   '<div class="sb-type-row"><div class="sb-type-tag">H1 (--fs-h1)</div><h1 style="font-size:var(--fs-h1);margin:0;line-height:1.12;">The quick brown fox jumps over the lazy dog</h1></div>'
-			+   '<div class="sb-type-row"><div class="sb-type-tag">H2 (--fs-h2)</div><h2 style="font-size:var(--fs-h2);margin:0;line-height:1.2;">The quick brown fox jumps over the lazy dog</h2></div>'
-			+   '<div class="sb-type-row"><div class="sb-type-tag">H3 (--fs-h3)</div><h3 style="font-size:var(--fs-h3);margin:0;line-height:1.3;">The quick brown fox jumps over the lazy dog</h3></div>'
-			+   '<div class="sb-type-row"><div class="sb-type-tag">Body (--fs-body)</div><p style="font-size:var(--fs-body);margin:0;max-width:62ch;">The quick brown fox jumps over the lazy dog. Design tokens and global classes stay synchronized between Nuance, Lexicon, and the Block Editor canvas.</p></div>'
-			+ '</div>'
-			+ '<div class="sb-section">'
-			+   '<div class="sb-section__head"><span>COLORS</span><span>CLICK TO EDIT TOKEN</span></div>'
+
+			+   '<div class="sb-subhead"><h4>Color Palette &amp; Contrast</h4><span class="sb-hint" style="margin:0;">' + colorKeys.length + ' tokens</span></div>'
 			+   '<div class="sb-swatches">' + colorSwatches + '</div>'
-			+ '</div>'
-			+ '<div class="sb-section">'
-			+   '<div class="sb-section__head"><span>UI PRIMITIVES</span><span>LIVE CLASSES</span></div>'
-			+   '<div class="sb-btn-row">'
+
+			+   '<div class="sb-subhead"><h4>Typography Scale</h4><div class="sb-chips">' + tokenChip( 'typography', '--font-sans' ) + tokenChip( 'typography', '--font-heading' ) + '</div></div>'
+			+   typeSpecs
+			+   '<div class="sb-type-row">'
+			+     '<div class="sb-type-meta">' + tokenChip( 'typography', '--fs-lead' ) + '<span>Lead paragraph</span></div>'
+			+     '<p style="font-size:var(--fs-lead);margin:0;max-width:64ch;color:var(--contrast-2,#374151);">A clear editorial lead introduces the core promise of a page before breaking into supporting sections.</p>'
+			+   '</div>'
+			+   '<div class="sb-type-row">'
+			+     '<div class="sb-type-meta">' + tokenChip( 'typography', '--fs-body' ) + tokenChip( 'typography', '--fs-sm' ) + '<span>Body, small, link</span></div>'
+			+     '<p style="font-size:var(--fs-body);margin:0 0 6px;max-width:64ch;">Body copy keeps readable line length and balanced spacing. Follow a <a href="#sb-components" class="wpids-btn-link">contextual inline link</a> when guiding visitors to related details.</p>'
+			+     '<p style="font-size:var(--fs-sm);margin:0;color:var(--contrast-3,#6b7280);">Small helper copy for captions, metadata, and form hints.</p>'
+			+   '</div>'
+			+   '<div class="sb-prose-grid">'
+			+     '<blockquote class="sb-quote">Good design systems stay quiet, predictable, and easy for both teams and AI builders to reuse.<br><small style="color:var(--contrast-3,#6b7280);">Blockquote specimen</small></blockquote>'
+			+     '<div>'
+			+       '<p style="margin:0 0 8px;font-size:var(--fs-sm);">Inline code specimen: <code class="sb-inline-code">var(--accent)</code></p>'
+			+       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:var(--fs-sm);">'
+			+         '<ul style="margin:0;padding-left:18px;"><li>Semantic markup</li><li>Token-first colors</li></ul>'
+			+         '<ol style="margin:0;padding-left:18px;"><li>Define tokens</li><li>Reuse classes</li></ol>'
+			+       '</div>'
+			+     '</div>'
+			+   '</div>'
+
+			+   '<div class="sb-subhead"><h4>Spacing, Radii &amp; Elevation</h4></div>'
+			+   '<div class="sb-metrics">' + spaceRows + '</div>'
+			+   '<div class="sb-radius-grid">' + radiusCards + '</div>'
+			+   '<div class="sb-shadow-grid">' + shadowCards + '</div>'
+			+ '</section>'
+
+			// ── 2. INTERACTIVE PRIMITIVES ──
+			+ '<section id="sb-primitives" class="sb-section">'
+			+   '<div class="sb-section__head"><span>02. Interactive Primitives</span><span>Buttons, Badges, Alerts</span></div>'
+			+   '<div class="sb-subhead"><h4>Buttons &amp; Sizes</h4><div class="sb-chips">' + classChip( '.wpids-btn-primary' ) + classChip( '.wpids-btn-secondary' ) + classChip( '.wpids-btn-ghost' ) + classChip( '.wpids-btn-link' ) + classChip( '.wpids-btn-sm' ) + classChip( '.wpids-btn-lg' ) + '</div></div>'
+			+   '<div class="sb-row" style="margin-bottom:14px;">'
 			+     '<a href="#primary" class="wpids-btn-primary" onclick="return false;">Primary Button</a>'
+			+     '<a href="#secondary" class="wpids-btn-secondary" onclick="return false;">Secondary Button</a>'
 			+     '<a href="#ghost" class="wpids-btn-ghost" onclick="return false;">Ghost Button</a>'
-			+     '<span class="wpids-badge">Badge Pill</span>'
+			+     '<a href="#link" class="wpids-btn-link" onclick="return false;">Link Button</a>'
+			+     '<button type="button" class="wpids-btn-primary" disabled style="opacity:0.45;cursor:not-allowed;">Disabled</button>'
 			+   '</div>'
-			+   '<div class="wpids-grid-3">'
-			+     '<div class="wpids-card"><h3 style="margin-top:0;">Surface Card</h3><p style="margin-bottom:0;">Styled by .wpids-card using shared radius and surface tokens.</p></div>'
-			+     '<div class="wpids-card"><h3 style="margin-top:0;">Token Sync</h3><p style="margin-bottom:0;">Edits in Lexicon update Nuance and Site Preview instantly.</p></div>'
-			+     '<div class="wpids-card"><h3 style="margin-top:0;">Zero Lock-in</h3><p style="margin-bottom:0;">Canonical schema compatible with GenerateBlocks Global Styles.</p></div>'
+			+   '<div class="sb-row">'
+			+     '<button type="button" class="wpids-btn-primary wpids-btn-sm">Small</button>'
+			+     '<button type="button" class="wpids-btn-primary">Default</button>'
+			+     '<button type="button" class="wpids-btn-primary wpids-btn-lg">Large</button>'
 			+   '</div>'
-			+ '</div>'
+
+			+   '<div class="sb-subhead"><h4>Badges &amp; Status</h4><div class="sb-chips">' + classChip( '.wpids-badge' ) + classChip( '.wpids-badge-accent' ) + '</div></div>'
+			+   '<div class="sb-row">'
+			+     '<span class="wpids-badge">Neutral Badge</span>'
+			+     '<span class="wpids-badge-accent">Accent Pill</span>'
+			+     '<span class="sb-dot-pill"><span class="sb-dot sb-dot--ok"></span>Active</span>'
+			+     '<span class="sb-dot-pill"><span class="sb-dot"></span>Draft</span>'
+			+     '<span class="sb-dot-pill"><span class="sb-dot sb-dot--warn"></span>Review</span>'
+			+   '</div>'
+
+			+   '<div class="sb-subhead"><h4>Alerts &amp; Notices</h4><div class="sb-chips">' + classChip( '.wpids-alert' ) + classChip( '.wpids-alert-success' ) + classChip( '.wpids-alert-warning' ) + classChip( '.wpids-alert-danger' ) + '</div></div>'
+			+   '<div class="sb-stack">'
+			+     '<div class="wpids-alert"><strong>Info:</strong> Design tokens compile to :root variables across the frontend and editor canvas.</div>'
+			+     '<div class="wpids-alert wpids-alert-success"><strong>Success:</strong> Changes synced with GeneratePress Global Colors.</div>'
+			+     '<div class="wpids-alert wpids-alert-warning"><strong>Warning:</strong> Check text contrast before publishing dark surface variants.</div>'
+			+     '<div class="wpids-alert wpids-alert-danger"><strong>Error:</strong> Unable to save invalid CSS declaration.</div>'
+			+   '</div>'
+			+ '</section>'
+
+			// ── 3. FORMS & DATA ──
+			+ '<section id="sb-forms" class="sb-section">'
+			+   '<div class="sb-section__head"><span>03. Forms &amp; Data</span><span>Controls &amp; Tables</span></div>'
+			+   '<div class="sb-subhead"><h4>Form Controls</h4><div class="sb-chips">' + classChip( '.wpids-field-label' ) + classChip( '.wpids-input' ) + classChip( '.wpids-textarea' ) + '</div></div>'
+			+   '<div class="sb-form-grid">'
+			+     '<div><label class="wpids-field-label" for="sb-inp-def">Text input (default)</label><input id="sb-inp-def" type="text" class="wpids-input" placeholder="Your project name" /></div>'
+			+     '<div><label class="wpids-field-label" for="sb-inp-foc">Text input (focus)</label><input id="sb-inp-foc" type="text" class="wpids-input sb-input-focus" value="Focused state preview" /></div>'
+			+     '<div><label class="wpids-field-label" for="sb-inp-err">Text input (error)</label><input id="sb-inp-err" type="email" class="wpids-input sb-input-error" value="invalid-email" /><span class="sb-field-err">Enter a valid email address.</span></div>'
+			+     '<div><label class="wpids-field-label" for="sb-sel">Select dropdown</label><select id="sb-sel" class="wpids-input"><option>Landing Page</option><option>Company Profile</option><option>Editorial Hub</option></select></div>'
+			+   '</div>'
+			+   '<div style="margin-top:14px;"><label class="wpids-field-label" for="sb-ta">Textarea</label><textarea id="sb-ta" class="wpids-textarea" placeholder="Brief summary of page goals and key audience..."></textarea></div>'
+			+   '<div class="sb-choice-row">'
+			+     '<label class="sb-choice"><input type="checkbox" checked /> Subscribe to updates</label>'
+			+     '<label class="sb-choice"><input type="radio" name="sb-radio" checked /> Standard layout</label>'
+			+     '<label class="sb-choice"><input type="radio" name="sb-radio" /> Full width</label>'
+			+     '<span class="sb-choice"><span class="sb-switch" aria-hidden="true"></span> Auto-sync enabled</span>'
+			+   '</div>'
+
+			+   '<div class="sb-subhead"><h4>Data Table</h4><div class="sb-chips">' + classChip( '.wpids-table' ) + '</div></div>'
+			+   '<div class="sb-table-wrap">'
+			+     '<table class="wpids-table">'
+			+       '<thead><tr><th>Template</th><th>Source</th><th>Status</th><th>Updated</th><th>Action</th></tr></thead>'
+			+       '<tbody>'
+			+         '<tr><td><strong>Site Header</strong></td><td>GeneratePress</td><td><span class="sb-dot-pill"><span class="sb-dot sb-dot--ok"></span>Active</span></td><td class="sb-num">2026-12-30</td><td><a href="#sb-components" class="wpids-btn-link">Inspect</a></td></tr>'
+			+         '<tr><td><strong>Landing Hero</strong></td><td>Blocks Element</td><td><span class="sb-dot-pill"><span class="sb-dot"></span>Draft</span></td><td class="sb-num">2026-12-29</td><td><a href="#sb-components" class="wpids-btn-link">Edit</a></td></tr>'
+			+         '<tr><td><strong>Pricing Grid</strong></td><td>Lexicon Pattern</td><td><span class="sb-dot-pill"><span class="sb-dot sb-dot--warn"></span>Review</span></td><td class="sb-num">2026-12-28</td><td><a href="#sb-components" class="wpids-btn-link">Preview</a></td></tr>'
+			+       '</tbody>'
+			+     '</table>'
+			+   '</div>'
+			+ '</section>'
+
+			// ── 4. LAYOUT & SURFACE COMPONENTS ──
+			+ '<section id="sb-components" class="sb-section">'
+			+   '<div class="sb-section__head"><span>04. Layout &amp; Surface Components</span><span>Reusable Building Blocks</span></div>'
+
+			+   '<div class="sb-subhead"><h4>Navigation Bar</h4><div class="sb-chips">' + classChip( '.wpids-nav' ) + '</div></div>'
+			+   '<div class="wpids-nav">'
+			+     '<strong style="font-size:15px;">Brand Mark</strong>'
+			+     '<div class="sb-nav-links"><a href="#sb-foundations">Foundations</a><a href="#sb-primitives">Primitives</a><a href="#sb-forms">Forms</a></div>'
+			+     '<a href="#sb-components" class="wpids-btn-primary wpids-btn-sm">Get Started</a>'
+			+   '</div>'
+
+			+   '<div class="sb-subhead"><h4>Hero Block</h4><div class="sb-chips">' + classChip( '.section' ) + classChip( '.container' ) + '</div></div>'
+			+   '<div class="sb-hero-box">'
+			+     '<div class="section"><div class="container">'
+			+       '<span class="wpids-badge-accent">Canonical Template</span>'
+			+       '<h2 style="font-size:var(--fs-h2);margin:12px 0 10px;line-height:1.15;">Start every project from a locked design contract</h2>'
+			+       '<p style="font-size:var(--fs-lead);margin:0 0 20px;max-width:56ch;color:var(--contrast-2,#374151);">Tokens and Global Styles stay in sync between Nuance, Lexicon, GeneratePress Customizer, and the Block Editor canvas.</p>'
+			+       '<div class="sb-row"><a href="#primary" class="wpids-btn-primary" onclick="return false;">Primary Action</a><a href="#secondary" class="wpids-btn-ghost" onclick="return false;">Secondary Action</a></div>'
+			+     '</div></div>'
+			+   '</div>'
+
+			+   '<div class="sb-subhead"><h4>Cards &amp; Grids (2 / 3 / 4 Columns)</h4><div class="sb-chips">' + classChip( '.wpids-card' ) + classChip( '.wpids-grid-2' ) + classChip( '.wpids-grid-3' ) + classChip( '.wpids-grid-4' ) + '</div></div>'
+			+   '<div class="wpids-grid-2" style="margin-bottom:14px;">'
+			+     '<div class="wpids-card"><h4 style="margin:0 0 6px;">Two-Column Feature</h4><p style="margin:0;font-size:var(--fs-sm);color:var(--contrast-2,#374151);">Balanced split layout for comparisons or case study highlights.</p></div>'
+			+     '<div class="wpids-card"><h4 style="margin:0 0 6px;">Shared Tokens</h4><p style="margin:0;font-size:var(--fs-sm);color:var(--contrast-2,#374151);">Radius, border, padding, and shadow inherit directly from :root.</p></div>'
+			+   '</div>'
+			+   '<div class="wpids-grid-3" style="margin-bottom:14px;">'
+			+     '<div class="wpids-card"><h4 style="margin:0 0 6px;">Card One</h4><p style="margin:0;font-size:var(--fs-sm);color:var(--contrast-2,#374151);">Styled by .wpids-card inside .wpids-grid-3.</p></div>'
+			+     '<div class="wpids-card"><h4 style="margin:0 0 6px;">Card Two</h4><p style="margin:0;font-size:var(--fs-sm);color:var(--contrast-2,#374151);">Live edits update Nuance and Site Preview instantly.</p></div>'
+			+     '<div class="wpids-card"><h4 style="margin:0 0 6px;">Card Three</h4><p style="margin:0;font-size:var(--fs-sm);color:var(--contrast-2,#374151);">Zero frontend bloat from specimen scaffolding.</p></div>'
+			+   '</div>'
+			+   '<div class="wpids-grid-4">'
+			+     '<div class="wpids-card"><strong style="font-size:13px;">Col 1</strong><p style="margin:4px 0 0;font-size:12px;color:var(--contrast-3,#6b7280);">Compact metric</p></div>'
+			+     '<div class="wpids-card"><strong style="font-size:13px;">Col 2</strong><p style="margin:4px 0 0;font-size:12px;color:var(--contrast-3,#6b7280);">Compact metric</p></div>'
+			+     '<div class="wpids-card"><strong style="font-size:13px;">Col 3</strong><p style="margin:4px 0 0;font-size:12px;color:var(--contrast-3,#6b7280);">Compact metric</p></div>'
+			+     '<div class="wpids-card"><strong style="font-size:13px;">Col 4</strong><p style="margin:4px 0 0;font-size:12px;color:var(--contrast-3,#6b7280);">Compact metric</p></div>'
+			+   '</div>'
+
+			+   '<div class="sb-subhead"><h4>Accordion / FAQ</h4><div class="sb-chips">' + classChip( '.wpids-accordion' ) + '</div></div>'
+			+   '<div class="sb-stack">'
+			+     '<details class="wpids-accordion" open><summary>Does this Style Book add CSS bloat to the frontend?</summary><p>No. Specimen layout markup lives only inside the Nuance iframe. The frontend receives only active Design Tokens and Lexicon Global Styles.</p></details>'
+			+     '<details class="wpids-accordion"><summary>How do changes stay synced with GeneratePress?</summary><p>Color tokens mirror two-way with GeneratePress Customizer Global Colors, while reusable classes stay in Lexicon.</p></details>'
+			+   '</div>'
+
+			+   '<div class="sb-subhead"><h4>Footer Specimen</h4><div class="sb-chips">' + classChip( '.wpids-footer' ) + '</div></div>'
+			+   '<footer class="wpids-footer">'
+			+     '<div class="wpids-grid-3">'
+			+       '<div><strong style="color:var(--contrast,#111827);">Brand Name</strong><p style="margin:6px 0 0;font-size:var(--fs-sm);">Short positioning statement describing your product or service.</p></div>'
+			+       '<div><strong style="color:var(--contrast,#111827);">Navigation</strong><p style="margin:6px 0 0;font-size:var(--fs-sm);"><a href="#sb-foundations" style="color:inherit;text-decoration:none;">Foundations</a><br><a href="#sb-components" style="color:inherit;text-decoration:none;">Components</a></p></div>'
+			+       '<div><strong style="color:var(--contrast,#111827);">Contact</strong><p style="margin:6px 0 0;font-size:var(--fs-sm);"><a href="#contact" onclick="return false;" style="color:inherit;text-decoration:none;">hello@example.com</a></p></div>'
+			+     '</div>'
+			+     '<p style="margin:20px 0 0;padding-top:14px;border-top:1px solid var(--border,#e5e7eb);font-size:12px;color:var(--contrast-3,#6b7280);">2026 Brand Name. Built with GeneratePress and Utilfoge Foundry.</p>'
+			+   '</footer>'
+			+ '</section>'
+
 			+ '<div class="sb-section sb-rules">'
 			+   '<details><summary>Anti-Slop Pipeline Rules (' + state.rules.length + ' rules, hash: ' + escHtml( state.nuanceHash.slice( 0, 18 ) ) + '...)</summary>'
 			+   '<ol>' + rulesList + '</ol></details>'
 			+ '</div>'
+			+ '</div>'
 			+ '<script>'
 			+ 'document.addEventListener("click", function(e){'
 			+ '  var baseBtn = e.target.closest("[data-base]");'
-			+ '  if (baseBtn) { window.parent.postMessage({ type: "uf_wb_edit_base", selector: baseBtn.getAttribute("data-base") }, "*"); }'
+			+ '  if (baseBtn) { window.parent.postMessage({ type: "uf_wb_edit_base", selector: baseBtn.getAttribute("data-base") }, "*"); return; }'
+			+ '  var clsBtn = e.target.closest("[data-edit-class]");'
+			+ '  if (clsBtn) { window.parent.postMessage({ type: "uf_wb_edit_class", selector: clsBtn.getAttribute("data-edit-class") }, "*"); return; }'
 			+ '  var tokBtn = e.target.closest("[data-token]");'
-			+ '  if (tokBtn) { window.parent.postMessage({ type: "uf_wb_focus_token", token: tokBtn.getAttribute("data-token") }, "*"); }'
+			+ '  if (tokBtn) { window.parent.postMessage({ type: "uf_wb_focus_token", token: tokBtn.getAttribute("data-token"), group: tokBtn.getAttribute("data-token-group") || "colors" }, "*"); }'
 			+ '});'
 			+ '</script>'
 			+ '</body></html>';
@@ -1200,12 +1521,27 @@
 						css: '',
 					} );
 				}
+			} else if ( e.data.type === 'uf_wb_edit_class' && e.data.selector ) {
+				var sel = String( e.data.selector );
+				var foundClass = findBySelector( sel );
+				if ( foundClass ) {
+					openStyleEditor( foundClass );
+				} else {
+					openStyleEditor( {
+						selector: sel,
+						name: sel.replace( /^\./, '' ),
+						label: sel.replace( /^\./, '' ),
+						category: 'Nuance',
+						css: ( state.canonicalStyles && state.canonicalStyles[ sel ] ) ? state.canonicalStyles[ sel ] : '',
+					} );
+				}
 			} else if ( e.data.type === 'uf_wb_focus_token' && e.data.token ) {
+				var tokGroup = e.data.group || 'colors';
 				state.sidebarTab = 'tokens';
-				state.tokenFilter = 'all';
+				state.tokenFilter = tokGroup === 'colors' ? 'all' : 'values';
 				state.tokenRawMode = false;
-				state.collapsedGroups.colors = false;
-				state.expandedToken = 'colors:' + e.data.token;
+				state.collapsedGroups[ tokGroup ] = false;
+				state.expandedToken = tokGroup + ':' + e.data.token;
 				renderSidebar();
 				var inp = document.querySelector( '.uf-tok-edit-val[data-key="' + e.data.token.replace( /"/g, '' ) + '"]' );
 				if ( inp ) {
