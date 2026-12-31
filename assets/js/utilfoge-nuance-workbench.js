@@ -25,7 +25,7 @@
 		},
 		elements: Array.isArray( data.elements ) ? data.elements : [],
 		themeTemplates: Array.isArray( data.themeTemplates ) ? data.themeTemplates : [],
-		activeTemplateSlug: ( Array.isArray( data.themeTemplates ) && data.themeTemplates.length > 0 ) ? data.themeTemplates[ 0 ].slug : 'site-header',
+		activeTemplateSlug: ( Array.isArray( data.themeTemplates ) && data.themeTemplates.length > 0 ) ? data.themeTemplates[ 0 ].slug : 'all',
 		tplWithChrome: false,
 		tplInspectOpen: false,
 		rules: Array.isArray( data.rules ) ? data.rules : [],
@@ -419,7 +419,6 @@
 		if ( dusk.enabled ) activeBadges.push( 'Dusk' );
 		if ( glyph.active ) activeBadges.push( 'Glyph' );
 
-		var rulesList = state.rules.map( function ( r ) { return '<li>' + escHtml( r ) + '</li>'; } ).join( '' );
 		var editIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>';
 
 		return '<!doctype html><html><head><meta charset="utf-8">'
@@ -535,10 +534,11 @@
 			+ '.sb-nav-links{display:flex;gap:18px;font-size:var(--fs-sm,0.875rem);flex-wrap:wrap;}'
 			+ '.sb-nav-links a{color:var(--contrast-2,#374151);text-decoration:none;font-weight:500;}'
 			+ '.sb-hero-box{border:1px solid var(--border,#e5e7eb);border-radius:12px;background:var(--base,#f9fafb);padding:0 24px;}'
-			+ '.wpids-accordion summary{cursor:pointer;font-weight:600;font-size:var(--fs-sm,0.9rem);color:var(--contrast,#111827);}'
+			+ '.wpids-accordion summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:600;font-size:var(--fs-sm,0.9rem);color:var(--contrast,#111827);}'
+			+ '.wpids-accordion summary::-webkit-details-marker{display:none;}'
+			+ '.wpids-accordion summary::after{content:"";width:16px;height:16px;flex-shrink:0;background-color:currentColor;opacity:0.65;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'16\' height=\'16\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'black\' stroke-width=\'1.75\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3E%3Cpath d=\'M6 9l6 6 6-6\'/%3E%3C/svg%3E") center / 16px 16px no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'16\' height=\'16\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'black\' stroke-width=\'1.75\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3E%3Cpath d=\'M6 9l6 6 6-6\'/%3E%3C/svg%3E") center / 16px 16px no-repeat;transition:transform 160ms ease;}'
+			+ '.wpids-accordion[open] summary::after{transform:rotate(180deg);}'
 			+ '.wpids-accordion p{margin:10px 0 0;font-size:var(--fs-sm,0.875rem);color:var(--contrast-2,#374151);}'
-			+ '.sb-rules summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--contrast-2,#374151);}'
-			+ '.sb-rules ol{margin:10px 0 0;padding-left:20px;font-size:13px;color:var(--contrast-2,#374151);line-height:1.65;}'
 			+ '@media(max-width:760px){.sb-ed-row,.sb-brand-block,.sb-typeface,.sb-space-wrap{grid-template-columns:1fr;}.sb-wrap{padding:20px 18px 48px;}.sb-scale-row{grid-template-columns:56px 1fr;}.sb-scale-sample{grid-column:1 / -1;}}'
 			+ '</style>'
 			+ '<style id="uf-wb-canonical-fallback">' + compileCanonicalFallbackCss() + '</style>'
@@ -677,7 +677,6 @@
 			+     '</div>'
 			+     '<div class="sb-stack"><details class="wpids-accordion" open><summary>How does Cadence avoid conflicts with GenerateBlocks?</summary><p>Cadence applies modular fluid scale defaults using :where() with zero specificity and no !important.</p></details></div>'
 			+     '<footer class="wpids-footer"><div class="wpids-grid-3"><div><strong>Brand Name</strong><p style="margin:6px 0 0;font-size:var(--fs-sm);">Built with GeneratePress and Utilfoge Foundry.</p></div><div><strong>Links</strong><p style="margin:6px 0 0;font-size:var(--fs-sm);"><a href="#sb-foundations" style="color:inherit;text-decoration:none;">Foundations</a></p></div><div><strong>Contact</strong><p style="margin:6px 0 0;font-size:var(--fs-sm);">hello@example.com</p></div></div></footer>'
-			+     '<div class="sb-rules"><details><summary>Anti-Slop Pipeline Rules (' + state.rules.length + ' rules, hash: ' + escHtml( state.nuanceHash.slice( 0, 18 ) ) + '...)</summary><ol>' + rulesList + '</ol></details></div>'
 			+   '</div>'
 			+ '</section>'
 			+ '</div>'
@@ -716,21 +715,23 @@
 			+ '.be-btn-primary:hover{filter:brightness(0.92);}'
 			+ '.be-btn-ghost{border:1px solid #d1d5db;background:#fff;color:#374151;font-size:13px;font-weight:500;padding:10px 18px;border-radius:999px;cursor:pointer;font-family:inherit;}'
 			+ '.be-btn-ghost:hover{background:#f9fafb;color:#111827;}'
-			+ '.be-list{padding:28px 32px 56px;display:grid;gap:22px;}'
-			+ '.be-card{border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 1px 4px rgba(15,23,42,0.04);}'
-			+ '.be-card__head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;background:#f9fafb;border-bottom:1px solid #e5e7eb;flex-wrap:wrap;}'
-			+ '.be-card__title{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}'
-			+ '.be-card__title strong{font-size:14px;color:#111827;}'
-			+ '.be-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;}'
-			+ '.be-pill--unsynced{background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;}'
-			+ '.be-pill--cat{background:#f3f4f6;border:1px solid #e5e7eb;color:#4b5563;}'
-			+ '.be-pill--gb{background:#ecfdf5;border:1px solid #a7f3d0;color:#047857;}'
-			+ '.be-card__btns{display:flex;gap:6px;flex-wrap:wrap;}'
-			+ '.be-sm-btn{border:1px solid #d1d5db;background:#fff;color:#374151;font-size:12px;font-weight:500;padding:5px 10px;border-radius:5px;cursor:pointer;font-family:inherit;}'
-			+ '.be-sm-btn:hover{border-color:#9ca3af;background:#f9fafb;}'
-			+ '.be-sm-btn--primary{border-color:#3858e9;color:#3858e9;}'
-			+ '.be-sm-btn--danger{color:#dc2626;}'
-			+ '.be-card__stage{padding:22px;}';
+			+ '.be-stage-grid{padding:24px 32px 64px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:28px 24px;align-items:start;}'
+			+ '.be-item{display:flex;flex-direction:column;gap:12px;min-width:0;padding-bottom:24px;border-bottom:1px solid var(--border,#e5e7eb);}'
+			+ '.be-item--full{grid-column:1 / -1;}'
+			+ '.be-item__bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}'
+			+ '.be-item__title{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}'
+			+ '.be-item__title strong{font-size:13px;font-weight:600;color:var(--contrast,#111827);}'
+			+ '.be-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:600;}'
+			+ '.be-pill--unsynced{background:#eff6ff;color:#1d4ed8;}'
+			+ '.be-pill--cat{background:var(--base-2,#f3f4f6);color:var(--contrast-2,#4b5563);}'
+			+ '.be-pill--gb{background:#ecfdf5;color:#047857;}'
+			+ '.be-item__actions{display:flex;gap:12px;flex-wrap:wrap;}'
+			+ '.be-link-btn{border:0;background:transparent;padding:0;font-size:12px;font-weight:500;color:var(--contrast-3,#6b7280);cursor:pointer;font-family:inherit;}'
+			+ '.be-link-btn:hover{color:var(--contrast,#111827);text-decoration:underline;text-underline-offset:3px;}'
+			+ '.be-link-btn--primary{color:var(--accent,#2563eb);}'
+			+ '.be-link-btn--danger:hover{color:#dc2626;}'
+			+ '.be-item__canvas{width:100%;min-width:0;}'
+			+ '.be-item__canvas--intrinsic{width:fit-content;max-width:100%;}';
 
 		if ( state.elements.length === 0 ) {
 			return '<!doctype html><html><head><meta charset="utf-8">'
@@ -758,23 +759,26 @@
 				+ '</body></html>';
 		}
 
-		var cards = state.elements.map( function ( el ) {
-			var isGbV2 = String( el.blocks || '' ).indexOf( 'wp:generateblocks/' ) !== -1;
-			return '<div class="be-card">'
-				+ '<div class="be-card__head">'
-				+   '<div class="be-card__title">'
+		var items = state.elements.map( function ( el ) {
+			var raw = String( el.blocks || '' );
+			var isGbV2 = raw.indexOf( 'wp:generateblocks/' ) !== -1;
+			var cat = String( el.category || 'Element' ).toLowerCase();
+			var isFull = cat === 'layout' || cat === 'section' || raw.indexOf( '"section"' ) !== -1 || raw.indexOf( 'wpids-nav' ) !== -1 || raw.indexOf( 'wpids-footer' ) !== -1;
+			return '<div class="be-item' + ( isFull ? ' be-item--full' : '' ) + '">'
+				+ '<div class="be-item__bar">'
+				+   '<div class="be-item__title">'
 				+     '<strong>' + escHtml( el.label ) + '</strong>'
 				+     ( isGbV2 ? '<span class="be-pill be-pill--gb">GB v2</span>' : '' )
 				+     '<span class="be-pill be-pill--unsynced">Unsynced</span>'
 				+     '<span class="be-pill be-pill--cat">' + escHtml( el.category || 'Element' ) + '</span>'
 				+   '</div>'
-				+   '<div class="be-card__btns">'
-				+     '<button type="button" class="be-sm-btn be-sm-btn--primary" data-el-action="edit" data-el-id="' + escHtml( el.id ) + '">Edit in Editor</button>'
-				+     '<button type="button" class="be-sm-btn" data-el-action="copy" data-el-id="' + escHtml( el.id ) + '">Copy Markup</button>'
-				+     '<button type="button" class="be-sm-btn be-sm-btn--danger" data-el-action="delete" data-el-id="' + escHtml( el.id ) + '">Delete</button>'
+				+   '<div class="be-item__actions">'
+				+     '<button type="button" class="be-link-btn be-link-btn--primary" data-el-action="edit" data-el-id="' + escHtml( el.id ) + '">Edit</button>'
+				+     '<button type="button" class="be-link-btn" data-el-action="copy" data-el-id="' + escHtml( el.id ) + '">Copy</button>'
+				+     '<button type="button" class="be-link-btn be-link-btn--danger" data-el-action="delete" data-el-id="' + escHtml( el.id ) + '">Delete</button>'
 				+   '</div>'
 				+ '</div>'
-				+ '<div class="be-card__stage">' + ( el.rendered || el.blocks || '' ) + '</div>'
+				+ '<div class="be-item__canvas' + ( isFull ? '' : ' be-item__canvas--intrinsic' ) + '">' + ( el.rendered || el.blocks || '' ) + '</div>'
 				+ '</div>';
 		} ).join( '' );
 
@@ -785,7 +789,7 @@
 			+ '<style id="uf-wb-live-css">' + compileLiveCss() + '</style>'
 			+ '<style id="uf-wb-dark-css">' + buildDarkModeCss() + '</style>'
 			+ '</head><body class="' + ( state.darkPreview ? 'dark' : '' ) + '">'
-			+ '<div class="be-list">' + cards + '</div>'
+			+ '<div class="be-stage-grid">' + items + '</div>'
 			+ '<script>'
 			+ 'document.addEventListener("click", function(e){'
 			+ '  var btn = e.target.closest("[data-el-action]");'
@@ -999,39 +1003,55 @@
 	function renderThemeTemplatesSubbar( subbar ) {
 		if ( ! subbar ) return;
 		var activeTpl = getActiveTemplate();
-		var chips = state.themeTemplates.map( function ( tpl ) {
-			var cls = 'uf-wb-tpl-chip' + ( activeTpl && tpl.slug === activeTpl.slug ? ' is-active' : '' );
-			var dotCls = tpl.source === 'inlay' ? 'is-inlay' : ( tpl.source === 'child_theme' ? 'is-child' : 'is-gp' );
-			return '<button type="button" class="' + cls + '" data-tpl-slug="' + escHtml( tpl.slug ) + '"><span class="uf-tpl-src-dot ' + dotCls + '"></span>' + escHtml( tpl.label ) + '</button>';
+		var isAll = ! activeTpl || activeTpl.slug === 'all';
+		var optionsHtml = state.themeTemplates.map( function ( tpl ) {
+			var suffix = tpl.source === 'inlay' ? ' (Inlay)' : ( tpl.source === 'child_theme' ? ' (Child PHP)' : '' );
+			var sel = activeTpl && tpl.slug === activeTpl.slug ? ' selected' : '';
+			return '<option value="' + escHtml( tpl.slug ) + '"' + sel + '>' + escHtml( tpl.label + suffix ) + '</option>';
 		} ).join( '' );
 
-		var statusLabel = 'GP Default';
-		var statusCls = 'is-muted';
-		if ( activeTpl && activeTpl.source === 'inlay' ) {
-			statusLabel = 'Inlay Override';
-			statusCls = 'is-warn';
-		} else if ( activeTpl && activeTpl.source === 'child_theme' ) {
-			statusLabel = 'Child Theme PHP';
-			statusCls = 'is-active';
-		}
-
-		var chromeBtn = ( activeTpl && activeTpl.is_content_template )
-			? '<button type="button" class="uf-wb-tpl-chip' + ( state.tplWithChrome ? ' is-active' : '' ) + '" id="uf-tpl-chrome-toggle">Header/Footer</button>'
-			: '';
-
-		var statusHtml = activeTpl
-			? '<span class="uf-wb-status-pill ' + statusCls + '">' + escHtml( statusLabel ) + '</span>'
+		var rightHtml = '';
+		if ( isAll ) {
+			var count = Math.max( 0, state.themeTemplates.length - 1 );
+			rightHtml = '<span class="uf-wb-subbar__count">' + escHtml( count + ' templates' ) + '</span>'
+				+ '<button type="button" class="uf-wb-tpl-chip' + ( state.darkPreview ? ' is-active' : '' ) + '" id="uf-wb-subbar-dark-toggle">' + ( state.darkPreview ? 'Dark' : 'Light' ) + '</button>';
+		} else {
+			var statusLabel = 'GP Default';
+			var statusCls = 'is-muted';
+			if ( activeTpl.source === 'inlay' ) {
+				statusLabel = 'Inlay Override';
+				statusCls = 'is-warn';
+			} else if ( activeTpl.source === 'child_theme' ) {
+				statusLabel = 'Child Theme PHP';
+				statusCls = 'is-active';
+			}
+			var chromeBtn = activeTpl.is_content_template
+				? '<button type="button" class="uf-wb-tpl-chip' + ( state.tplWithChrome ? ' is-active' : '' ) + '" id="uf-tpl-chrome-toggle">Header/Footer</button>'
+				: '';
+			rightHtml = '<span class="uf-wb-status-pill ' + statusCls + '">' + escHtml( statusLabel ) + '</span>'
 				+ '<button type="button" class="uf-wb-tpl-chip' + ( state.darkPreview ? ' is-active' : '' ) + '" id="uf-wb-subbar-dark-toggle">' + ( state.darkPreview ? 'Dark' : 'Light' ) + '</button>'
 				+ chromeBtn
 				+ '<button type="button" class="components-button is-secondary" id="uf-tpl-inspect-toggle">' + ( state.tplInspectOpen ? 'Hide PHP' : 'Inspect PHP' ) + '</button>'
-				+ '<a class="components-button is-secondary" href="' + escHtml( activeTpl.customize_url ) + '" target="_blank" rel="noopener">' + ( activeTpl.has_inlay ? 'Edit Inlay' : 'Override with Inlay' ) + '</a>'
-			: '';
+				+ '<a class="components-button is-secondary" href="' + escHtml( activeTpl.customize_url ) + '" target="_blank" rel="noopener">' + ( activeTpl.has_inlay ? 'Edit Inlay' : 'Override with Inlay' ) + '</a>';
+		}
 
 		subbar.hidden = false;
 		subbar.innerHTML = ''
-			+ '<div class="uf-wb-subbar__chips">' + chips + '</div>'
-			+ '<div class="uf-wb-subbar__actions">' + statusHtml + '</div>';
+			+ '<div class="uf-wb-subbar__chips">'
+			+   '<select id="uf-tpl-select" class="uf-editor-select uf-tpl-select" aria-label="Select template">' + optionsHtml + '</select>'
+			+ '</div>'
+			+ '<div class="uf-wb-subbar__actions">' + rightHtml + '</div>';
 
+		var tplSelect = document.getElementById( 'uf-tpl-select' );
+		if ( tplSelect ) {
+			tplSelect.addEventListener( 'change', function () {
+				state.activeTemplateSlug = tplSelect.value;
+				if ( state.activeTemplateSlug === 'all' ) {
+					state.tplInspectOpen = false;
+				}
+				renderCanvasLens();
+			} );
+		}
 		var tplDark = document.getElementById( 'uf-wb-subbar-dark-toggle' );
 		if ( tplDark ) {
 			tplDark.addEventListener( 'click', function () {
@@ -1039,13 +1059,6 @@
 				applyDarkPreviewToAllFrames();
 			} );
 		}
-
-		subbar.querySelectorAll( '[data-tpl-slug]' ).forEach( function ( btn ) {
-			btn.addEventListener( 'click', function () {
-				state.activeTemplateSlug = btn.getAttribute( 'data-tpl-slug' );
-				renderCanvasLens();
-			} );
-		} );
 		var chromeToggle = document.getElementById( 'uf-tpl-chrome-toggle' );
 		if ( chromeToggle ) {
 			chromeToggle.addEventListener( 'click', function () {

@@ -1044,7 +1044,34 @@ class UTILFOGE_Nuance_Module {
 		$nonce         = wp_create_nonce( 'utilfoge_tpl_preview' );
 		$content_slugs = array( 'front-page', 'page', 'single-post', 'archive', 'search', '404' );
 
-		$out = array();
+		$out = array(
+			array(
+				'slug'                => 'all',
+				'label'               => 'All Templates',
+				'hook'                => '',
+				'location'            => 'entire_site',
+				'desc'                => 'All theme templates rendered sequentially from Site Header to Site Footer.',
+				'preview_url'         => add_query_arg(
+					array(
+						'utilfoge_tpl_preview' => 'all',
+						'_wpnonce'             => $nonce,
+					),
+					home_url( '/' )
+				),
+				'display_url'         => 'All Theme Templates (Site Header to Site Footer)',
+				'has_inlay'           => false,
+				'inlay_id'            => 0,
+				'inlay_title'         => '',
+				'inlay_edit_url'      => '',
+				'has_child_file'      => false,
+				'child_file_rel'      => 'utilfoge-templates/',
+				'source'              => 'all',
+				'source_code'         => '',
+				'can_scaffold'        => false,
+				'is_content_template' => false,
+				'customize_url'       => '',
+			),
+		);
 		foreach ( self::get_theme_templates() as $tpl ) {
 			$slug         = $tpl['slug'];
 			$hook_key     = $tpl['hook'];
@@ -1556,22 +1583,20 @@ class UTILFOGE_Nuance_Module {
 			wp_die( esc_html__( 'Invalid preview nonce.', 'utility-for-generatepress' ), 403 );
 		}
 
-		$slug        = sanitize_key( wp_unslash( $_GET['utilfoge_tpl_preview'] ) );
-		$allowed     = wp_list_pluck( self::get_theme_templates(), 'slug' );
+		$slug    = sanitize_key( wp_unslash( $_GET['utilfoge_tpl_preview'] ) );
+		$allowed = wp_list_pluck( self::get_theme_templates(), 'slug' );
+		$allowed[] = 'all';
 		if ( ! in_array( $slug, $allowed, true ) ) {
 			wp_die( esc_html__( 'Unknown template slot.', 'utility-for-generatepress' ), 404 );
 		}
 
 		$with_chrome = isset( $_GET['ctx'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['ctx'] ) );
 		$child_dir   = self::get_child_template_dir();
-		$child_file  = '' !== $child_dir ? $child_dir . $slug . '.php' : '';
 		$inlays      = self::get_active_inlays_by_hook();
 		$tpl_map     = array();
 		foreach ( self::get_theme_templates() as $t ) {
 			$tpl_map[ $t['slug'] ] = $t;
 		}
-		$hook_name = isset( $tpl_map[ $slug ]['hook'] ) ? $tpl_map[ $slug ]['hook'] : '';
-		$has_inlay = '' !== $hook_name && isset( $inlays[ $hook_name ] );
 
 		status_header( 200 );
 		nocache_headers();
@@ -1586,63 +1611,42 @@ class UTILFOGE_Nuance_Module {
 				.uf-tpl-stage { min-height: 100vh; }
 				.uf-tpl-sidebar-wrap { max-width: 360px; margin: 32px auto; padding: 0 20px; }
 				.uf-tpl-dummy-note { display: inline-block; margin-bottom: 12px; font-size: 11px; font-weight: 600; color: var(--contrast-3, #6b7280); text-transform: uppercase; letter-spacing: 0.4px; }
+				.uf-tpl-all-section { border-bottom: 1px solid var(--border, #e5e7eb); }
+				.uf-tpl-all-section:last-child { border-bottom: 0; }
+				.uf-tpl-all-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 24px; background: var(--base, #f9fafb); border-bottom: 1px solid var(--border, #e5e7eb); font-size: 11px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; color: var(--contrast-3, #6b7280); }
+				.uf-tpl-all-badge { padding: 2px 8px; border-radius: 999px; font-size: 10px; letter-spacing: 0.2px; text-transform: none; background: var(--base-2, #f3f4f6); color: var(--contrast-2, #374151); }
+				.uf-tpl-all-badge--inlay { background: #fffbeb; color: #92400e; }
+				.uf-tpl-all-badge--child { background: #ecfdf5; color: #047857; }
 			</style>
 		</head>
 		<body class="uf-tpl-preview-body">
 		<div class="uf-tpl-stage">
 			<?php
-			if ( 'site-header' === $slug ) {
-				if ( ! $has_inlay && '' !== $child_file && file_exists( $child_file ) ) {
-					include $child_file;
-				} else {
-					ob_start();
-					do_action( 'generate_header' );
-					$hdr = trim( (string) ob_get_clean() );
-					if ( '' !== $hdr ) {
-						// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Trusted theme hook output.
-						echo $hdr;
-					} else {
-						echo '<header class="site-header wpids-nav"><div class="container" style="display:flex;align-items:center;justify-content:space-between;gap:1.5rem;"><strong>' . esc_html( get_bloginfo( 'name' ) ) . '</strong><nav style="display:flex;gap:1.25rem;"><a class="wpids-btn-link" href="/">Home</a><a class="wpids-btn-link" href="/services/">Services</a><a class="wpids-btn-link" href="/about/">About</a></nav><a class="wpids-btn-primary wpids-btn-sm" href="/contact/">Get Started</a></div></header>';
+			if ( 'all' === $slug ) {
+				$ordered_slugs = array( 'site-header', 'front-page', 'page', 'single-post', 'archive', 'search', '404', 'sidebar', 'site-footer' );
+				$idx           = 1;
+				foreach ( $ordered_slugs as $oslug ) {
+					if ( ! isset( $tpl_map[ $oslug ] ) ) {
+						continue;
 					}
+					$meta       = $tpl_map[ $oslug ];
+					$hook_name  = $meta['hook'];
+					$has_inlay  = '' !== $hook_name && isset( $inlays[ $hook_name ] );
+					$child_file = '' !== $child_dir ? $child_dir . $oslug . '.php' : '';
+					$has_file   = '' !== $child_file && file_exists( $child_file );
+					$src_label  = $has_inlay ? 'Inlay Override' : ( $has_file ? 'Child Theme PHP' : 'GP Default' );
+					$src_cls    = $has_inlay ? 'uf-tpl-all-badge--inlay' : ( $has_file ? 'uf-tpl-all-badge--child' : '' );
+					echo '<section class="uf-tpl-all-section">';
+					echo '<div class="uf-tpl-all-bar"><span>' . esc_html( sprintf( '%02d. %s', $idx, $meta['label'] ) ) . '</span><span class="uf-tpl-all-badge ' . esc_attr( $src_cls ) . '">' . esc_html( $src_label ) . '</span></div>';
+					self::render_single_template_slot( $oslug, $has_inlay, $child_file, false );
+					echo '</section>';
+					$idx++;
 				}
-			} elseif ( 'site-footer' === $slug ) {
-				if ( ! $has_inlay && '' !== $child_file && file_exists( $child_file ) ) {
-					include $child_file;
-				} else {
-					do_action( 'generate_footer' );
-				}
-			} elseif ( 'sidebar' === $slug ) {
-				echo '<div class="uf-tpl-sidebar-wrap">';
-				if ( ! $has_inlay && '' !== $child_file && file_exists( $child_file ) ) {
-					include $child_file;
-				} else {
-					ob_start();
-					if ( is_active_sidebar( 'sidebar-1' ) ) {
-						dynamic_sidebar( 'sidebar-1' );
-					}
-					$sb = trim( (string) ob_get_clean() );
-					if ( '' !== $sb ) {
-						// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Trusted sidebar output.
-						echo $sb;
-					} else {
-						echo '<div class="wpids-card" style="margin-bottom:16px;"><span class="uf-tpl-dummy-note">Sample widget</span><h3 style="margin:0 0 8px;">Search</h3><input type="search" class="wpids-input" placeholder="Search articles..." /></div>';
-						echo '<div class="wpids-card" style="margin-bottom:16px;"><span class="uf-tpl-dummy-note">Sample widget</span><h3 style="margin:0 0 8px;">Recent Posts</h3><ul style="margin:0;padding-left:18px;font-size:var(--fs-sm);"><li>Getting started with Nuance tokens</li><li>Keeping Global Styles clean</li><li>Building reusable Blocks Elements</li></ul></div>';
-						echo '<div class="wpids-card"><span class="uf-tpl-dummy-note">Sample widget</span><h3 style="margin:0 0 6px;">Newsletter</h3><p style="font-size:var(--fs-sm);color:var(--contrast-2);margin:0 0 12px;">Monthly design system notes with zero fluff.</p><a class="wpids-btn-primary wpids-btn-sm" href="/contact/">Subscribe</a></div>';
-					}
-				}
-				echo '</div>';
 			} else {
-				if ( $with_chrome ) {
-					do_action( 'generate_header' );
-				}
-				if ( ! $has_inlay && '' !== $child_file && file_exists( $child_file ) ) {
-					include $child_file;
-				} else {
-					self::render_virtual_content_template( $slug );
-				}
-				if ( $with_chrome ) {
-					do_action( 'generate_footer' );
-				}
+				$hook_name  = isset( $tpl_map[ $slug ]['hook'] ) ? $tpl_map[ $slug ]['hook'] : '';
+				$has_inlay  = '' !== $hook_name && isset( $inlays[ $hook_name ] );
+				$child_file = '' !== $child_dir ? $child_dir . $slug . '.php' : '';
+				self::render_single_template_slot( $slug, $has_inlay, $child_file, $with_chrome );
 			}
 			?>
 		</div>
@@ -1651,6 +1655,70 @@ class UTILFOGE_Nuance_Module {
 		</html>
 		<?php
 		exit;
+	}
+
+	/**
+	 * Render a single isolated template slot inside the Theme Templates preview iframe.
+	 *
+	 * @param string $slug        Template slug.
+	 * @param bool   $has_inlay   Whether an active Inlay overrides this slot.
+	 * @param string $child_file  Absolute path to Child Theme override file (if any).
+	 * @param bool   $with_chrome Whether to wrap content slots with header/footer.
+	 */
+	private static function render_single_template_slot( $slug, $has_inlay, $child_file, $with_chrome = false ) {
+		if ( 'site-header' === $slug ) {
+			if ( ! $has_inlay && '' !== $child_file && file_exists( $child_file ) ) {
+				include $child_file;
+			} else {
+				ob_start();
+				do_action( 'generate_header' );
+				$hdr = trim( (string) ob_get_clean() );
+				if ( '' !== $hdr ) {
+					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Trusted theme hook output.
+					echo $hdr;
+				} else {
+					echo '<header class="site-header wpids-nav"><div class="container" style="display:flex;align-items:center;justify-content:space-between;gap:1.5rem;"><strong>' . esc_html( get_bloginfo( 'name' ) ) . '</strong><nav style="display:flex;gap:1.25rem;"><a class="wpids-btn-link" href="/">Home</a><a class="wpids-btn-link" href="/services/">Services</a><a class="wpids-btn-link" href="/about/">About</a></nav><a class="wpids-btn-primary wpids-btn-sm" href="/contact/">Get Started</a></div></header>';
+				}
+			}
+		} elseif ( 'site-footer' === $slug ) {
+			if ( ! $has_inlay && '' !== $child_file && file_exists( $child_file ) ) {
+				include $child_file;
+			} else {
+				do_action( 'generate_footer' );
+			}
+		} elseif ( 'sidebar' === $slug ) {
+			echo '<div class="uf-tpl-sidebar-wrap">';
+			if ( ! $has_inlay && '' !== $child_file && file_exists( $child_file ) ) {
+				include $child_file;
+			} else {
+				ob_start();
+				if ( is_active_sidebar( 'sidebar-1' ) ) {
+					dynamic_sidebar( 'sidebar-1' );
+				}
+				$sb = trim( (string) ob_get_clean() );
+				if ( '' !== $sb ) {
+					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Trusted sidebar output.
+					echo $sb;
+				} else {
+					echo '<div class="wpids-card" style="margin-bottom:16px;"><span class="uf-tpl-dummy-note">Sample widget</span><h3 style="margin:0 0 8px;">Search</h3><input type="search" class="wpids-input" placeholder="Search articles..." /></div>';
+					echo '<div class="wpids-card" style="margin-bottom:16px;"><span class="uf-tpl-dummy-note">Sample widget</span><h3 style="margin:0 0 8px;">Recent Posts</h3><ul style="margin:0;padding-left:18px;font-size:var(--fs-sm);"><li>Getting started with Nuance tokens</li><li>Keeping Global Styles clean</li><li>Building reusable Blocks Elements</li></ul></div>';
+					echo '<div class="wpids-card"><span class="uf-tpl-dummy-note">Sample widget</span><h3 style="margin:0 0 6px;">Newsletter</h3><p style="font-size:var(--fs-sm);color:var(--contrast-2);margin:0 0 12px;">Monthly design system notes with zero fluff.</p><a class="wpids-btn-primary wpids-btn-sm" href="/contact/">Subscribe</a></div>';
+				}
+			}
+			echo '</div>';
+		} else {
+			if ( $with_chrome ) {
+				do_action( 'generate_header' );
+			}
+			if ( ! $has_inlay && '' !== $child_file && file_exists( $child_file ) ) {
+				include $child_file;
+			} else {
+				self::render_virtual_content_template( $slug );
+			}
+			if ( $with_chrome ) {
+				do_action( 'generate_footer' );
+			}
+		}
 	}
 
 	/**

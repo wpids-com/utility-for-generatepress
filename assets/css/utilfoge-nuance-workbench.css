@@ -1244,3 +1244,15 @@ body.foundry_page_utilfoge-nuance.uf-workbench-mode #wpfooter {
 	color: #1f2937;
 	background: #ffffff;
 }
+.uf-tpl-select {
+	min-width: 210px !important;
+	height: 32px !important;
+	padding: 0 32px 0 10px !important;
+	font-size: 12.5px !important;
+	font-weight: 500 !important;
+	border: 1px solid var(--gp-border-control, #d2d2d7) !important;
+	border-radius: 8px !important;
+	background-color: #ffffff !important;
+	color: var(--gp-ink, #111112) !important;
+	cursor: pointer;
+}
