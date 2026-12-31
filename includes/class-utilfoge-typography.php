@@ -20,8 +20,8 @@ class UTILFOGE_Typography {
 		// CSS injection
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_frontend_styles' ), 20 );
 
-		// Inject CSS variables into the editor
-		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_editor_styles' ), 20 );
+		// Inject CSS variables into the Block Editor iframe canvas (WP 6.7+/7.2+)
+		add_action( 'enqueue_block_assets', array( $this, 'enqueue_editor_styles' ), 20 );
 
 		// Filter GP settings to apply fluid sizes
 		add_filter( 'option_generate_settings', array( $this, 'filter_gp_typography' ), 25 );
@@ -49,10 +49,66 @@ class UTILFOGE_Typography {
 	}
 
 	public function enqueue_editor_styles() {
+		if ( ! is_admin() ) {
+			return;
+		}
 		$css = $this->get_typography_css();
 		if ( ! empty( $css ) ) {
+			if ( ! wp_style_is( 'utilfoge-utility-editor', 'registered' ) ) {
+				wp_register_style( 'utilfoge-utility-editor', false, array(), UTILFOGE_VERSION );
+			}
+			wp_enqueue_style( 'utilfoge-utility-editor' );
 			wp_add_inline_style( 'utilfoge-utility-editor', $css );
 		}
+	}
+
+	/**
+	 * Build a snapshot of the active Cadence fluid typography scale for Nuance, Align, and MCP.
+	 *
+	 * @return array
+	 */
+	public static function get_fluid_scale_snapshot() {
+		$enabled   = get_option( 'utilfoge_fluid_typo_enabled', 'off' );
+		$base      = (float) get_option( 'utilfoge_typo_base_size', 16 );
+		$unit      = (string) get_option( 'utilfoge_typo_base_unit', 'px' );
+		$min_vw    = (float) get_option( 'utilfoge_typo_min_vw', 320 );
+		$max_vw    = (float) get_option( 'utilfoge_typo_max_vw', 1280 );
+		$ratio_raw = (string) get_option( 'utilfoge_typo_scale_ratio', '1.250' );
+		$ratio_num = ( 'custom' === $ratio_raw )
+			? (float) get_option( 'utilfoge_typo_custom_ratio', '1.2' )
+			: (float) $ratio_raw;
+		if ( $ratio_num <= 0 ) {
+			$ratio_num = 1.25;
+		}
+
+		$scales = self::get_scales();
+		$steps  = array();
+		for ( $i = -1; $i <= 8; $i++ ) {
+			$steps[ "--utilfoge-step-{$i}" ] = self::calculate_fluid( $base, $ratio_num, $i, $min_vw, $max_vw, $unit );
+		}
+
+		return array(
+			'enabled'    => ( 'on' === $enabled ),
+			'base_size'  => $base,
+			'unit'       => $unit,
+			'min_vw'     => $min_vw,
+			'max_vw'     => $max_vw,
+			'ratio'      => $ratio_num,
+			'ratio_key'  => $ratio_raw,
+			'ratio_name' => isset( $scales[ $ratio_raw ] ) ? $scales[ $ratio_raw ] : (string) $ratio_num,
+			'steps'      => $steps,
+			'fs_map'     => array(
+				'--fs-sm'   => $steps['--utilfoge-step--1'],
+				'--fs-body' => $steps['--utilfoge-step-0'],
+				'--fs-lead' => $steps['--utilfoge-step-1'],
+				'--fs-h6'   => $steps['--utilfoge-step-1'],
+				'--fs-h5'   => $steps['--utilfoge-step-2'],
+				'--fs-h4'   => $steps['--utilfoge-step-3'],
+				'--fs-h3'   => $steps['--utilfoge-step-4'],
+				'--fs-h2'   => $steps['--utilfoge-step-5'],
+				'--fs-h1'   => $steps['--utilfoge-step-6'],
+			),
+		);
 	}
 
 	/**
@@ -83,14 +139,14 @@ class UTILFOGE_Typography {
 		}
 		$css .= "}\n";
 
-		// Global Overrides - Scoped to frontend only by excluding admin/customizer body classes
-		$css .= "body:not(.wp-admin):not(.wp-customizer) { font-size: var(--utilfoge-step-0) !important; }\n";
-		$css .= "body:not(.wp-admin):not(.wp-customizer) h6, body:not(.wp-admin):not(.wp-customizer) .h6 { font-size: var(--utilfoge-step-1) !important; }\n";
-		$css .= "body:not(.wp-admin):not(.wp-customizer) h5, body:not(.wp-admin):not(.wp-customizer) .h5 { font-size: var(--utilfoge-step-2) !important; }\n";
-		$css .= "body:not(.wp-admin):not(.wp-customizer) h4, body:not(.wp-admin):not(.wp-customizer) .h4 { font-size: var(--utilfoge-step-3) !important; }\n";
-		$css .= "body:not(.wp-admin):not(.wp-customizer) h3, body:not(.wp-admin):not(.wp-customizer) .h3 { font-size: var(--utilfoge-step-4) !important; }\n";
-		$css .= "body:not(.wp-admin):not(.wp-customizer) h2, body:not(.wp-admin):not(.wp-customizer) .h2 { font-size: var(--utilfoge-step-5) !important; }\n";
-		$css .= "body:not(.wp-admin):not(.wp-customizer) h1, body:not(.wp-admin):not(.wp-customizer) .h1 { font-size: var(--utilfoge-step-6) !important; }\n";
+		// Global defaults with zero specificity (:where) and no !important so GB, GB Pro Tokens, and Lexicon override cleanly.
+		$css .= ":where(body:not(.wp-admin):not(.wp-customizer)) { font-size: var(--utilfoge-step-0); }\n";
+		$css .= ":where(body:not(.wp-admin):not(.wp-customizer) h6, body:not(.wp-admin):not(.wp-customizer) .h6) { font-size: var(--utilfoge-step-1); }\n";
+		$css .= ":where(body:not(.wp-admin):not(.wp-customizer) h5, body:not(.wp-admin):not(.wp-customizer) .h5) { font-size: var(--utilfoge-step-2); }\n";
+		$css .= ":where(body:not(.wp-admin):not(.wp-customizer) h4, body:not(.wp-admin):not(.wp-customizer) .h4) { font-size: var(--utilfoge-step-3); }\n";
+		$css .= ":where(body:not(.wp-admin):not(.wp-customizer) h3, body:not(.wp-admin):not(.wp-customizer) .h3) { font-size: var(--utilfoge-step-4); }\n";
+		$css .= ":where(body:not(.wp-admin):not(.wp-customizer) h2, body:not(.wp-admin):not(.wp-customizer) .h2) { font-size: var(--utilfoge-step-5); }\n";
+		$css .= ":where(body:not(.wp-admin):not(.wp-customizer) h1, body:not(.wp-admin):not(.wp-customizer) .h1) { font-size: var(--utilfoge-step-6); }\n";
 
 		return $css;
 	}

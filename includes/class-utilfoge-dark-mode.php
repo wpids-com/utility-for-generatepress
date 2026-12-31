@@ -73,6 +73,87 @@ class UTILFOGE_Dark_Mode {
 	}
 
 	/**
+	 * Build a reusable dark mode color variable map for Nuance Workbench and frontend previews.
+	 *
+	 * @param array $fallback_light_colors Optional map of `--slug => #hex` light tokens to derive dark pairs for.
+	 * @return array
+	 */
+	public static function get_dark_color_map( $fallback_light_colors = array() ) {
+		$is_enabled = ( 'on' === get_theme_mod( 'utilfoge_dark_mode_enable', 'off' ) );
+		$vars       = array();
+
+		// 1. Chroma dark counterparts if available.
+		$expanded = get_option( 'utilfoge_expanded_colors', array() );
+		if ( ! empty( $expanded ) && is_array( $expanded ) ) {
+			foreach ( $expanded as $set ) {
+				if ( empty( $set['dark_counterparts'] ) || ! is_array( $set['dark_counterparts'] ) ) {
+					continue;
+				}
+				foreach ( $set['dark_counterparts'] as $slug => $hex ) {
+					$clean_slug = sanitize_key( ltrim( (string) $slug, '-' ) );
+					if ( '' !== $clean_slug && is_string( $hex ) && '' !== trim( $hex ) ) {
+						$vars[ '--' . $clean_slug ] = trim( $hex );
+					}
+				}
+			}
+		}
+
+		// 2. Saved Dusk Customizer dark global colors.
+		$stylesheet     = get_option( 'stylesheet', '' );
+		$theme_mods_raw = '' !== $stylesheet ? get_option( 'theme_mods_' . $stylesheet, array() ) : array();
+		$db_saved       = is_array( $theme_mods_raw ) && isset( $theme_mods_raw['utilfoge_dark_global_colors'] ) ? $theme_mods_raw['utilfoge_dark_global_colors'] : array();
+		if ( is_array( $db_saved ) ) {
+			foreach ( $db_saved as $dc ) {
+				$slug = isset( $dc['slug'] ) ? sanitize_key( (string) $dc['slug'] ) : '';
+				$hex  = isset( $dc['color'] ) ? trim( (string) $dc['color'] ) : '';
+				if ( '' !== $slug && '' !== $hex && ! isset( $vars[ '--' . $slug ] ) ) {
+					$vars[ '--' . $slug ] = $hex;
+				}
+			}
+		}
+
+		// 3. Sensible defaults for core semantic tokens.
+		$defaults = array(
+			'--contrast'   => '#f9fafb',
+			'--contrast-2' => '#e5e7eb',
+			'--contrast-3' => '#9ca3af',
+			'--base'       => '#1e2430',
+			'--base-2'     => '#161b24',
+			'--base-3'     => '#0f131a',
+			'--border'     => '#2e3748',
+			'--accent'     => '#60a5fa',
+			'--success'    => '#4ade80',
+			'--warning'    => '#fbbf24',
+			'--danger'     => '#f87171',
+		);
+		foreach ( $defaults as $k => $hex ) {
+			if ( ! isset( $vars[ $k ] ) ) {
+				$vars[ $k ] = $hex;
+			}
+		}
+
+		// 4. Derive dark counterparts for any extra Nuance tokens via UTILFOGE_Color_Math.
+		if ( is_array( $fallback_light_colors ) && class_exists( 'UTILFOGE_Color_Math' ) ) {
+			foreach ( $fallback_light_colors as $tok => $val ) {
+				$clean_tok = 0 === strpos( (string) $tok, '--' ) ? (string) $tok : '--' . (string) $tok;
+				if ( isset( $vars[ $clean_tok ] ) ) {
+					continue;
+				}
+				$derived = UTILFOGE_Color_Math::dark_counterpart( (string) $val );
+				if ( is_string( $derived ) && '' !== $derived ) {
+					$vars[ $clean_tok ] = $derived;
+				}
+			}
+		}
+
+		return array(
+			'enabled'      => $is_enabled,
+			'default_mode' => get_theme_mod( 'utilfoge_dark_mode_default', 'light' ),
+			'vars'         => $vars,
+		);
+	}
+
+	/**
 	 * Get Dark Mode CSS logic
 	 */
 	private function get_dark_mode_css() {

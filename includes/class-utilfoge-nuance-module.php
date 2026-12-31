@@ -192,7 +192,158 @@ class UTILFOGE_Nuance_Module {
 			}
 		}
 
+		// Sync active Cadence fluid typography scale into Nuance --fs-* tokens.
+		if ( class_exists( 'UTILFOGE_Typography' ) && method_exists( 'UTILFOGE_Typography', 'get_fluid_scale_snapshot' ) ) {
+			$cadence = UTILFOGE_Typography::get_fluid_scale_snapshot();
+			if ( ! empty( $cadence['enabled'] ) && ! empty( $cadence['fs_map'] ) && is_array( $cadence['fs_map'] ) ) {
+				$typo = isset( $config['typography'] ) && is_array( $config['typography'] ) ? $config['typography'] : array();
+				foreach ( $cadence['fs_map'] as $tok => $val ) {
+					$typo[ $tok ] = $val;
+				}
+				$config['typography'] = $typo;
+			}
+		}
+
 		return $config;
+	}
+
+	/**
+	 * Collect read-safe live data from independent Utility modules (Chroma, Luster, Cadence, Dusk, Glyph).
+	 * Returns clean fallbacks whenever any optional module is disabled.
+	 *
+	 * @return array
+	 */
+	public static function get_utility_bridge_data() {
+		$cfg = self::get_config();
+
+		// 1. Chroma (expanded color scales & harmonies).
+		$chroma_ramps = array();
+		$expanded     = get_option( 'utilfoge_expanded_colors', array() );
+		if ( is_array( $expanded ) ) {
+			foreach ( $expanded as $set ) {
+				if ( ! is_array( $set ) || empty( $set['slug'] ) || empty( $set['hex'] ) ) {
+					continue;
+				}
+				$shades    = array();
+				$harmonies = array();
+				if ( ! empty( $set['variables'] ) && is_array( $set['variables'] ) ) {
+					foreach ( $set['variables'] as $var => $val ) {
+						$vkey = (string) $var;
+						if ( preg_match( '/-(10|20|30|40|50|60|70|80|90)$/', $vkey ) ) {
+							$shades[ $vkey ] = (string) $val;
+						} elseif ( preg_match( '/-(comp|tri-[ab]|ana-[ab]|sc-[ab])$/', $vkey ) ) {
+							$harmonies[ $vkey ] = (string) $val;
+						}
+					}
+				}
+				$chroma_ramps[] = array(
+					'slug'      => sanitize_key( (string) $set['slug'] ),
+					'name'      => sanitize_text_field( (string) ( $set['name'] ?? $set['slug'] ) ),
+					'base'      => (string) $set['hex'],
+					'shades'    => $shades,
+					'harmonies' => $harmonies,
+				);
+			}
+		}
+
+		// 2. Luster (theme.json gradient variables & utility classes).
+		$luster_gradients = array();
+		$saved_grads      = get_option( 'utilfoge_gradient_variables', array() );
+		if ( is_array( $saved_grads ) ) {
+			foreach ( $saved_grads as $g ) {
+				if ( ! is_array( $g ) || empty( $g['slug'] ) || empty( $g['stops'] ) ) {
+					continue;
+				}
+				$css_val = class_exists( 'UTILFOGE_Gradient_Module' )
+					? UTILFOGE_Gradient_Module::build_gradient_css( $g )
+					: '';
+				if ( '' === $css_val ) {
+					continue;
+				}
+				$slug = sanitize_key( (string) $g['slug'] );
+				$luster_gradients[] = array(
+					'slug'        => $slug,
+					'name'        => sanitize_text_field( (string) ( $g['name'] ?? $slug ) ),
+					'cssVar'      => '--wp--preset--gradient-' . '-' . $slug,
+					'value'       => $css_val,
+					'textClass'   => '.has-' . $slug . '-gradient-text',
+					'borderClass' => '.has-' . $slug . '-gradient-border',
+				);
+			}
+		}
+
+		// 3. Cadence (fluid modular typography scale).
+		$cadence = array(
+			'enabled'    => false,
+			'base_size'  => 16,
+			'ratio'      => 1.25,
+			'ratio_name' => 'Default',
+			'steps'      => array(),
+			'fs_map'     => array(),
+		);
+		if ( class_exists( 'UTILFOGE_Typography' ) && method_exists( 'UTILFOGE_Typography', 'get_fluid_scale_snapshot' ) ) {
+			$cadence = UTILFOGE_Typography::get_fluid_scale_snapshot();
+		}
+
+		// 4. Dusk (dark mode color pairs).
+		$dusk = array(
+			'enabled'      => false,
+			'default_mode' => 'light',
+			'vars'         => array(),
+		);
+		if ( class_exists( 'UTILFOGE_Dark_Mode' ) && method_exists( 'UTILFOGE_Dark_Mode', 'get_dark_color_map' ) ) {
+			$dusk = UTILFOGE_Dark_Mode::get_dark_color_map( $cfg['colors'] );
+		} elseif ( class_exists( 'UTILFOGE_Color_Math' ) && ! empty( $cfg['colors'] ) ) {
+			foreach ( $cfg['colors'] as $tok => $val ) {
+				$d = UTILFOGE_Color_Math::dark_counterpart( (string) $val );
+				if ( is_string( $d ) && '' !== $d ) {
+					$dusk['vars'][ $tok ] = $d;
+				}
+			}
+		}
+
+		// 5. Glyph (local webfont library).
+		$glyph_fonts = array();
+		$glyph_css   = '';
+		if ( class_exists( 'UTILFOGE_Font_Library' ) ) {
+			if ( method_exists( 'UTILFOGE_Font_Library', 'get_fonts' ) ) {
+				$raw_fonts = UTILFOGE_Font_Library::get_fonts();
+				if ( is_array( $raw_fonts ) ) {
+					foreach ( $raw_fonts as $f ) {
+						if ( ! is_array( $f ) || empty( $f['family'] ) ) {
+							continue;
+						}
+						$glyph_fonts[] = array(
+							'family'   => sanitize_text_field( (string) $f['family'] ),
+							'category' => sanitize_text_field( (string) ( $f['category'] ?? 'sans-serif' ) ),
+							'weights'  => isset( $f['weights'] ) && is_array( $f['weights'] ) ? array_values( $f['weights'] ) : array(),
+							'sync_gp'  => ! empty( $f['sync_gp'] ),
+						);
+					}
+				}
+			}
+			if ( method_exists( 'UTILFOGE_Font_Library', 'build_font_face_css' ) ) {
+				$glyph_css = (string) UTILFOGE_Font_Library::build_font_face_css();
+			}
+		}
+
+		return array(
+			'chroma'  => array(
+				'active' => ! empty( $chroma_ramps ),
+				'ramps'  => $chroma_ramps,
+			),
+			'luster'  => array(
+				'active'    => ! empty( $luster_gradients ),
+				'gradients' => $luster_gradients,
+			),
+			'cadence' => $cadence,
+			'dusk'    => $dusk,
+			'glyph'   => array(
+				'active' => ! empty( $glyph_fonts ),
+				'fonts'  => $glyph_fonts,
+				'css'    => $glyph_css,
+			),
+		);
 	}
 
 	/**
@@ -1091,16 +1242,41 @@ class UTILFOGE_Nuance_Module {
 			self::get_theme_templates()
 		);
 
+		$bridge = self::get_utility_bridge_data();
+
 		return array(
 			'schema'                 => 'utilfoge-nuance-manifest/v1',
 			'version'                => UTILFOGE_VERSION,
 			'nuance_hash'            => $cfg['nuance_hash'] ?: self::compute_hash( $cfg ),
 			'anti_slop_rules'        => $cfg['anti_slop_rules'],
 			'design_system_sections' => array(
-				'foundations' => array( 'base', 'colors', 'typography', 'spacing', 'radii', 'elevation' ),
+				'foundations' => array( 'base', 'colors', 'typography', 'icons', 'spacing', 'radii', 'elevation' ),
 				'primitives'  => array( 'buttons', 'badges', 'alerts' ),
 				'forms_data'  => array( 'inputs', 'select', 'textarea', 'toggles', 'table' ),
 				'components'  => array( 'navigation', 'hero', 'cards', 'grids', 'accordion', 'footer' ),
+			),
+			'utility_bridge'         => array(
+				'chroma'  => array(
+					'active' => ! empty( $bridge['chroma']['active'] ),
+					'ramps'  => wp_list_pluck( $bridge['chroma']['ramps'], 'slug' ),
+				),
+				'luster'  => array(
+					'active'    => ! empty( $bridge['luster']['active'] ),
+					'gradients' => wp_list_pluck( $bridge['luster']['gradients'], 'cssVar' ),
+				),
+				'cadence' => array(
+					'enabled'    => ! empty( $bridge['cadence']['enabled'] ),
+					'ratio'      => $bridge['cadence']['ratio'] ?? 1.25,
+					'ratio_name' => $bridge['cadence']['ratio_name'] ?? 'Default',
+				),
+				'dusk'    => array(
+					'enabled'      => ! empty( $bridge['dusk']['enabled'] ),
+					'default_mode' => $bridge['dusk']['default_mode'] ?? 'light',
+				),
+				'glyph'   => array(
+					'active' => ! empty( $bridge['glyph']['active'] ),
+					'fonts'  => wp_list_pluck( $bridge['glyph']['fonts'], 'family' ),
+				),
 			),
 			'tokens'                 => array(
 				'colors'     => $cfg['colors'],
@@ -1248,6 +1424,83 @@ class UTILFOGE_Nuance_Module {
 				),
 			)
 		);
+
+		register_rest_route(
+			UTILFOGE_Bridge::REST_NAMESPACE,
+			'/nuance/color-math',
+			array(
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( $this, 'rest_compute_color_math' ),
+					'permission_callback' => array( 'UTILFOGE_Lexicon_Module', 'rest_can_edit' ),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Compute deterministic shades, harmonies, and dark counterpart via UTILFOGE_Color_Math.
+	 *
+	 * @param string $slug  Base color slug (e.g. `accent`).
+	 * @param string $hex   Base color string.
+	 * @param array  $modes Modes to compute (`shades`, `complementary`, `triadic`, `analogous`, `split_complementary`, `dark`).
+	 * @return array|WP_Error
+	 */
+	public static function compute_color_palette( $slug, $hex, $modes = array() ) {
+		if ( ! class_exists( 'UTILFOGE_Color_Math' ) ) {
+			return new WP_Error( 'missing_color_math', __( 'Color Math engine is unavailable.', 'utility-for-generatepress' ), array( 'status' => 500 ) );
+		}
+		$clean_slug = sanitize_key( ltrim( (string) $slug, '-' ) );
+		if ( '' === $clean_slug ) {
+			$clean_slug = 'accent';
+		}
+		$clean_hex = trim( (string) $hex );
+		if ( ! self::is_valid_color_value( $clean_hex ) ) {
+			return new WP_Error( 'invalid_color', __( 'Provide a valid hex, rgb(), or hsl() color value.', 'utility-for-generatepress' ), array( 'status' => 400 ) );
+		}
+
+		$all_modes = ( is_array( $modes ) && ! empty( $modes ) )
+			? array_map( 'sanitize_key', $modes )
+			: array( 'shades', 'complementary', 'triadic', 'analogous', 'split_complementary', 'dark' );
+
+		$opts = array(
+			'shades'              => in_array( 'shades', $all_modes, true ),
+			'complementary'       => in_array( 'complementary', $all_modes, true ),
+			'triadic'             => in_array( 'triadic', $all_modes, true ),
+			'analogous'           => in_array( 'analogous', $all_modes, true ),
+			'split_complementary' => in_array( 'split_complementary', $all_modes, true ),
+		);
+
+		$expanded = UTILFOGE_Color_Math::expand_color( $clean_slug, $clean_hex, $opts );
+		$out      = array(
+			'slug'      => $clean_slug,
+			'base'      => $clean_hex,
+			'variables' => $expanded,
+		);
+		if ( in_array( 'dark', $all_modes, true ) ) {
+			$out['dark_counterpart'] = UTILFOGE_Color_Math::dark_counterpart( $clean_hex );
+		}
+		return $out;
+	}
+
+	/**
+	 * REST handler: deterministic color math palette computation for Workbench & AI builders.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function rest_compute_color_math( $request ) {
+		$params = $request->get_json_params();
+		$params = is_array( $params ) ? $params : array();
+		$result = self::compute_color_palette(
+			$params['slug'] ?? 'accent',
+			$params['hex'] ?? '',
+			$params['modes'] ?? array()
+		);
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+		return rest_ensure_response( array_merge( array( 'success' => true ), $result ) );
 	}
 
 	/**
@@ -1583,6 +1836,7 @@ class UTILFOGE_Nuance_Module {
 				'initialLens'          => $tab,
 				'classes'              => class_exists( 'UTILFOGE_Lexicon_Module' ) ? UTILFOGE_Lexicon_Module::get_autocomplete_classes() : array(),
 				'canonicalStyles'      => self::get_defaults()['global_styles'],
+				'utilityBridge'        => self::get_utility_bridge_data(),
 				'isChildTheme'         => function_exists( 'is_child_theme' ) ? is_child_theme() : false,
 				'isReadOnly'           => ( defined( 'DISALLOW_FILE_MODS' ) && DISALLOW_FILE_MODS ),
 				'scaffoldTemplatePath' => UTILFOGE_Bridge::REST_NAMESPACE . '/nuance/scaffold-template',

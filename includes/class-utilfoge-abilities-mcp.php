@@ -70,9 +70,23 @@ class UTILFOGE_Abilities_MCP {
 			),
 			array(
 				'name'        => 'utilfoge/get-nuance-manifest',
-				'description' => 'Read the concise anti-slop Design System manifest (rules, :root tokens, class registry, UI component catalog, and classic theme templates) for token-efficient AI generation.',
+				'description' => 'Read the concise anti-slop Design System manifest (rules, :root tokens, class registry, UI component catalog, utility_bridge, and classic theme templates) for token-efficient AI generation.',
 				'permission'  => 'read',
 				'inputSchema' => array( 'type' => 'object', 'properties' => new stdClass() ),
+			),
+			array(
+				'name'        => 'utilfoge/compute-color-palette',
+				'description' => 'Deterministically compute lightness shades (10-90), complementary, triadic, analogous, split-complementary harmonies, and dark counterpart via UTILFOGE_Color_Math.',
+				'permission'  => 'read',
+				'inputSchema' => array(
+					'type'       => 'object',
+					'properties' => array(
+						'slug'  => array( 'type' => 'string' ),
+						'hex'   => array( 'type' => 'string' ),
+						'modes' => array( 'type' => 'array', 'items' => array( 'type' => 'string' ) ),
+					),
+					'required'   => array( 'hex' ),
+				),
 			),
 			array(
 				'name'        => 'utilfoge/read-fields',
@@ -375,6 +389,13 @@ class UTILFOGE_Abilities_MCP {
 
 			case 'utilfoge/get-nuance-manifest':
 				return UTILFOGE_Nuance_Module::get_manifest();
+
+			case 'utilfoge/compute-color-palette':
+				return UTILFOGE_Nuance_Module::compute_color_palette(
+					$args['slug'] ?? 'accent',
+					$args['hex'] ?? '',
+					$args['modes'] ?? array()
+				);
 
 			case 'utilfoge/read-fields':
 				return UTILFOGE_Content_Model::read_fields( absint( $args['post_id'] ?? 0 ), $args['keys'] ?? array() );
