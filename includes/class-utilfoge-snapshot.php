@@ -107,6 +107,7 @@ class UTILFOGE_Snapshot {
 					$post_ids[] = absint( $slug );
 					continue;
 				}
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Point-in-time snapshot lookup by slug.
 				$found = $wpdb->get_col(
 					$wpdb->prepare(
 						"SELECT ID FROM {$wpdb->posts} WHERE post_name = %s AND post_status != 'trash' LIMIT 10",
@@ -180,6 +181,7 @@ class UTILFOGE_Snapshot {
 			return new WP_Error( 'utilfoge_snapshot_encode_error', __( 'Failed to encode snapshot state.', 'utility-for-generatepress' ), array( 'status' => 500 ) );
 		}
 
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom snapshot storage table insert.
 		$inserted = $wpdb->insert(
 			self::get_table_name(),
 			array(
@@ -227,7 +229,7 @@ class UTILFOGE_Snapshot {
 		}
 
 		$table = self::get_table_name();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $table is internal prefix-safe table name.
 		$row = $wpdb->get_row( $wpdb->prepare( "SELECT state_json FROM {$table} WHERE snapshot_id = %s LIMIT 1", $clean_id ), ARRAY_A );
 		if ( ! $row ) {
 			return;
@@ -277,7 +279,7 @@ class UTILFOGE_Snapshot {
 		}
 
 		$table = self::get_table_name();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $table is internal prefix-safe table name.
 		$row = $wpdb->get_row( $wpdb->prepare( "SELECT snapshot_id, state_json, created_at FROM {$table} WHERE snapshot_id = %s LIMIT 1", $clean_id ), ARRAY_A );
 
 		if ( ! $row ) {
@@ -384,7 +386,7 @@ class UTILFOGE_Snapshot {
 
 		$table = self::get_table_name();
 		$lim   = max( 1, min( 50, absint( $limit ) ) );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $table is internal prefix-safe table name.
 		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT snapshot_id, reason, target_slugs, created_by, created_at FROM {$table} ORDER BY created_at DESC LIMIT %d", $lim ), ARRAY_A );
 
 		if ( ! is_array( $rows ) ) {
@@ -412,7 +414,7 @@ class UTILFOGE_Snapshot {
 		global $wpdb;
 
 		$table = self::get_table_name();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $table is internal prefix-safe table name.
 		$keep = $wpdb->get_col( $wpdb->prepare( "SELECT snapshot_id FROM {$table} ORDER BY created_at DESC LIMIT %d", self::MAX_RETENTION ) );
 		if ( ! is_array( $keep ) || count( $keep ) < self::MAX_RETENTION ) {
 			return;

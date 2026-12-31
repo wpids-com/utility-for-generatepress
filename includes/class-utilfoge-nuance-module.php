@@ -875,6 +875,7 @@ class UTILFOGE_Nuance_Module {
 				'posts_per_page' => 100,
 				'orderby'        => 'date',
 				'order'          => 'DESC',
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Small admin-managed wp_block CPT subset with no_found_rows.
 				'meta_query'     => array(
 					array(
 						'key'   => self::ELEMENT_META_KEY,
@@ -931,8 +932,9 @@ class UTILFOGE_Nuance_Module {
 					'post_status'    => array( 'publish', 'draft' ),
 					'name'           => sanitize_title( $item['slug'] ),
 					'posts_per_page' => 1,
+					// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Single-row lookup on starter install action.
 					'meta_key'       => self::ELEMENT_META_KEY,
-					'meta_value'     => '1',
+					'meta_value'     => '1', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
 					'fields'         => 'ids',
 				)
 			);

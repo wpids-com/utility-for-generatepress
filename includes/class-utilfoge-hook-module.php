@@ -732,6 +732,7 @@ class UTILFOGE_Hook_Module {
 			'_utilfoge_display_rules',
 			array(
 				'include'  => ! empty( $include_rules ) ? $include_rules : array( array( 'rule' => 'entire_site', 'ids' => '' ) ),
+				// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- Display rule meta array key, not get_posts().
 				'exclude'  => $exclude_rules,
 				'user'     => $user_rule,
 				'language' => $lang_rule,
@@ -924,6 +925,7 @@ class UTILFOGE_Hook_Module {
 		$content_width   = $post ? (string) get_post_meta( $post->ID, '_utilfoge_layout_content_width', true ) : '';
 		$disabled_els    = $post ? get_post_meta( $post->ID, '_utilfoge_layout_disable_elements', true ) : array();
 		$disabled_els    = is_array( $disabled_els ) ? $disabled_els : array();
+		// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- Display rule meta array key, not get_posts().
 		$rules           = $post ? self::get_display_rules( $post->ID ) : array( 'include' => array( array( 'rule' => 'entire_site', 'ids' => '' ) ), 'exclude' => array(), 'user' => 'all', 'language' => '' );
 		$choices         = self::get_location_choices();
 		$langs           = self::get_detected_languages();
@@ -1429,6 +1431,7 @@ class UTILFOGE_Hook_Module {
 		if ( is_array( $saved ) ) {
 			return array(
 				'include'  => ! empty( $saved['include'] ) && is_array( $saved['include'] ) ? array_values( $saved['include'] ) : array( array( 'rule' => 'entire_site', 'ids' => '' ) ),
+				// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- Display rule meta array key, not get_posts().
 				'exclude'  => ! empty( $saved['exclude'] ) && is_array( $saved['exclude'] ) ? array_values( $saved['exclude'] ) : array(),
 				'user'     => isset( $saved['user'] ) ? sanitize_text_field( (string) $saved['user'] ) : 'all',
 				'language' => isset( $saved['language'] ) ? sanitize_key( (string) $saved['language'] ) : '',
@@ -1444,6 +1447,7 @@ class UTILFOGE_Hook_Module {
 					'ids'  => $legacy_ids,
 				),
 			),
+			// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- Display rule meta array key, not get_posts().
 			'exclude'  => array(),
 			'user'     => 'all',
 			'language' => '',
@@ -1917,6 +1921,7 @@ class UTILFOGE_Hook_Module {
 			'_utilfoge_display_rules',
 			array(
 				'include'  => $include_rules,
+				// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- Display rule meta array key, not get_posts().
 				'exclude'  => $exclude_rules,
 				'user'     => $user_rule,
 				'language' => $lang_rule,
