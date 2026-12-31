@@ -624,28 +624,25 @@ class UTILFOGE_Customizer_Sync {
 			}
 		}
 
-		// 3. Fluid typography scale.
+		// 3. Fluid typography scale (reuse Cadence snapshot helper).
 		$typo_active = isset( $options['enable_typography'] ) ? $options['enable_typography'] : true;
-		if ( $typo_active && class_exists( 'UTILFOGE_Typography' ) && 'on' === get_option( 'utilfoge_fluid_typo_enabled', 'off' ) ) {
-			$base   = get_option( 'utilfoge_typo_base_size', 16 );
-			$unit   = get_option( 'utilfoge_typo_base_unit', 'px' );
-			$min_vw = get_option( 'utilfoge_typo_min_vw', 320 );
-			$max_vw = get_option( 'utilfoge_typo_max_vw', 1280 );
-			$ratio  = get_option( 'utilfoge_typo_scale_ratio', '1.250' );
-			$ratio  = ( 'custom' === $ratio ) ? floatval( get_option( 'utilfoge_typo_custom_ratio', '1.2' ) ) : floatval( $ratio );
-
-			for ( $i = -1; $i <= 8; $i++ ) {
-				$out[ '--utilfoge-step-' . $i ] = array(
-					'value'    => UTILFOGE_Typography::calculate_fluid( $base, $ratio, $i, $min_vw, $max_vw, $unit ),
-					'type'     => 'unit',
-					'label'    => sprintf(
-						/* translators: %d: step number */
-						__( 'Fluid Step %d', 'utility-for-generatepress' ),
-						$i
-					),
-					'scope'    => array( 'fontSize' ),
-					'category' => self::CAT_FLUID,
-				);
+		if ( $typo_active && class_exists( 'UTILFOGE_Typography' ) && method_exists( 'UTILFOGE_Typography', 'get_fluid_scale_snapshot' ) ) {
+			$snapshot = UTILFOGE_Typography::get_fluid_scale_snapshot();
+			if ( ! empty( $snapshot['enabled'] ) && ! empty( $snapshot['steps'] ) && is_array( $snapshot['steps'] ) ) {
+				foreach ( $snapshot['steps'] as $var_name => $value ) {
+					$step_num = str_replace( '--utilfoge-step-', '', $var_name );
+					$out[ $var_name ] = array(
+						'value'    => $value,
+						'type'     => 'unit',
+						'label'    => sprintf(
+							/* translators: %s: step number */
+							__( 'Fluid Step %s', 'utility-for-generatepress' ),
+							$step_num
+						),
+						'scope'    => array( 'fontSize' ),
+						'category' => self::CAT_FLUID,
+					);
+				}
 			}
 		}
 

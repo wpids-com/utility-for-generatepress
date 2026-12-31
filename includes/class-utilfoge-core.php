@@ -184,7 +184,7 @@ class UTILFOGE_Core {
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_frontend_assets' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_assets' ) );
 		add_action( 'customize_controls_enqueue_scripts', array( $this, 'enqueue_admin_assets' ) );
-		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_editor_assets' ) );
+		add_action( 'enqueue_block_assets', array( $this, 'enqueue_editor_assets' ) );
 
 		// Always register the Utility panel in Customizer (independent of modules)
 		add_action( 'customize_register', array( $this, 'register_customizer_panel' ), 990 );
@@ -213,6 +213,7 @@ class UTILFOGE_Core {
 
 		$our_hooks = array(
 			'appearance_page_utilfoge-utility',
+			'appearance_page_utilfoge-parcel',
 			'appearance_page_utilfoge-relay',
 		);
 
@@ -274,9 +275,12 @@ class UTILFOGE_Core {
 	}
 
 	/**
-	 * Enqueue Editor Assets.
+	 * Enqueue Editor Assets inside WP 6.7+/7.2+ Block Editor `editor-canvas` iframe.
 	 */
 	public function enqueue_editor_assets() {
+		if ( ! is_admin() ) {
+			return;
+		}
 		wp_enqueue_style(
 			'utilfoge-utility-editor',
 			UTILFOGE_PLUGIN_URL . 'assets/css/utilfoge-editor.css',

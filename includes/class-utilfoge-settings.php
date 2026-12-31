@@ -21,7 +21,7 @@ class UTILFOGE_Settings {
 	}
 
 	public function enqueue_dashboard_assets( $hook ) {
-		if ( ! in_array( $hook, array( 'appearance_page_utilfoge-utility', 'appearance_page_utilfoge-relay' ), true ) ) {
+		if ( ! in_array( $hook, array( 'appearance_page_utilfoge-utility', 'appearance_page_utilfoge-parcel', 'appearance_page_utilfoge-relay' ), true ) ) {
 			return;
 		}
 
@@ -51,6 +51,16 @@ class UTILFOGE_Settings {
 	public static function is_mcp_enabled() {
 		$options = get_option( 'utilfoge_utility_options', array() );
 		return isset( $options['enable_mcp_server'] ) ? (bool) $options['enable_mcp_server'] : true;
+	}
+
+	/**
+	 * Whether the dedicated Parcel menu should be visible.
+	 *
+	 * @return bool
+	 */
+	public static function is_parcel_menu_visible() {
+		$options = get_option( 'utilfoge_utility_options', array() );
+		return isset( $options['enable_export_import'] ) ? (bool) $options['enable_export_import'] : true;
 	}
 
 	/**
@@ -102,9 +112,10 @@ class UTILFOGE_Settings {
 				'sync_now' => true,
 			),
 			'enable_export_import' => array(
-				'name'     => __( 'Parcel', 'utility-for-generatepress' ),
-				'subtitle' => __( 'GP & GenerateBlocks Export / Import', 'utility-for-generatepress' ),
-				'desc'     => __( 'Backup and migrate GeneratePress settings, GP Elements, GB Global Styles, Design Tokens, Patterns, and SVGs.', 'utility-for-generatepress' ),
+				'name'        => __( 'Parcel', 'utility-for-generatepress' ),
+				'subtitle'    => __( 'GP & GenerateBlocks Export / Import', 'utility-for-generatepress' ),
+				'desc'        => __( 'Backup and migrate GeneratePress settings, GP Elements, GB Global Styles, Design Tokens, Patterns, and SVGs.', 'utility-for-generatepress' ),
+				'action_link' => admin_url( 'themes.php?page=utilfoge-parcel' ),
 			),
 			'enable_foundry' => array(
 				'name'        => __( 'Foundry', 'utility-for-generatepress' ),
@@ -139,6 +150,17 @@ class UTILFOGE_Settings {
 			array( $this, 'render_settings_page' )
 		);
 
+		if ( self::is_parcel_menu_visible() ) {
+			add_submenu_page(
+				'themes.php',
+				esc_html__( 'Parcel', 'utility-for-generatepress' ),
+				esc_html__( 'Parcel', 'utility-for-generatepress' ),
+				'manage_options',
+				'utilfoge-parcel',
+				array( $this, 'render_parcel_page' )
+			);
+		}
+
 		if ( self::is_relay_menu_visible() ) {
 			add_submenu_page(
 				'themes.php',
@@ -167,7 +189,7 @@ class UTILFOGE_Settings {
 		$others = array();
 
 		foreach ( $submenu['themes.php'] as $item ) {
-			if ( isset( $item[2] ) && in_array( $item[2], array( 'utilfoge-utility', 'utilfoge-relay' ), true ) ) {
+			if ( isset( $item[2] ) && in_array( $item[2], array( 'utilfoge-utility', 'utilfoge-parcel', 'utilfoge-relay' ), true ) ) {
 				$ours[] = $item;
 			} else {
 				$others[] = $item;
@@ -178,13 +200,14 @@ class UTILFOGE_Settings {
 			return;
 		}
 
-		// Ensure Utility always precedes Relay.
+		// Ensure Utility -> Parcel -> Relay ordering.
 		usort(
 			$ours,
 			static function ( $a, $b ) {
 				$order = array(
 					'utilfoge-utility' => 1,
-					'utilfoge-relay'   => 2,
+					'utilfoge-parcel'  => 2,
+					'utilfoge-relay'   => 3,
 				);
 				return ( $order[ $a[2] ] ?? 9 ) <=> ( $order[ $b[2] ] ?? 9 );
 			}
@@ -321,6 +344,9 @@ class UTILFOGE_Settings {
 			</div>
 			<div class="utilfoge-dashboard-header__nav">
 				<a href="<?php echo esc_url( admin_url( 'themes.php?page=utilfoge-utility' ) ); ?>" class="<?php echo 'utilities' === $active_tab ? 'utilfoge-active' : ''; ?>"><?php esc_html_e( 'Utilities', 'utility-for-generatepress' ); ?></a>
+				<?php if ( self::is_parcel_menu_visible() ) : ?>
+					<a href="<?php echo esc_url( admin_url( 'themes.php?page=utilfoge-parcel' ) ); ?>" class="<?php echo 'parcel' === $active_tab ? 'utilfoge-active' : ''; ?>"><?php esc_html_e( 'Parcel', 'utility-for-generatepress' ); ?></a>
+				<?php endif; ?>
 				<?php if ( self::is_relay_menu_visible() ) : ?>
 					<a href="<?php echo esc_url( admin_url( 'themes.php?page=utilfoge-relay' ) ); ?>" class="<?php echo 'relay' === $active_tab ? 'utilfoge-active' : ''; ?>"><?php esc_html_e( 'Relay', 'utility-for-generatepress' ); ?></a>
 				<?php endif; ?>
@@ -443,15 +469,6 @@ class UTILFOGE_Settings {
 					<?php endforeach; ?>
 				</div>
 
-				<?php
-				// Render Import / Export section if Parcel module is active.
-				$ei_active = isset( $options['enable_export_import'] ) ? $options['enable_export_import'] : true;
-				if ( $ei_active && class_exists( 'UTILFOGE_Export_Import' ) ) {
-					settings_errors( 'utilfoge_import' );
-					UTILFOGE_Export_Import::render_dashboard_section();
-				}
-				?>
-
 			</div>
 		</div>
 
@@ -516,8 +533,29 @@ class UTILFOGE_Settings {
 	}
 
 	/**
-	 * Render dedicated `Appearance > Relay` screen with separate `Relay Bridge`
-	 * and `Relay MCP` cards using unified Utilfoge components.
+	 * Render dedicated `Appearance > Parcel` screen inheriting GeneratePress Utilities layout.
+	 */
+	public function render_parcel_page() {
+		$this->render_header( 'parcel', __( 'Parcel', 'utility-for-generatepress' ) );
+		?>
+		<div class="wrap" style="margin-top: 0;">
+			<div class="utilfoge-dashboard-content">
+				<?php
+				if ( class_exists( 'UTILFOGE_Export_Import' ) ) {
+					settings_errors( 'utilfoge_import' );
+					UTILFOGE_Export_Import::render_dashboard_section();
+				} else {
+					echo '<p>' . esc_html__( 'Parcel module is currently inactive. Activate it under Appearance > Utility.', 'utility-for-generatepress' ) . '</p>';
+				}
+				?>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render dedicated `Appearance > Relay` screen inheriting the exact GeneratePress-rooted
+	 * Utilities row layout (`.utilfoge-section-title` + `.utilfoge-module-list` / `.utilfoge-module-row`).
 	 */
 	public function render_relay_page() {
 		$bridge_enabled = self::is_bridge_enabled();
@@ -532,6 +570,8 @@ class UTILFOGE_Settings {
 		$pending        = is_array( $approvals ) ? array_filter( $approvals, static function ( $a ) { return 'pending' === ( $a['status'] ?? '' ); } ) : array();
 		$rotated        = isset( $_GET['token_rotated'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['token_rotated'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$rollback_st    = isset( $_GET['rollback_status'] ) ? sanitize_key( wp_unslash( $_GET['rollback_status'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$accent_bar     = 'box-shadow: var(--wp-components-color-accent, var(--wp-admin-theme-color, #007cba)) -5px 0px 0px;';
+		$muted_bar      = 'box-shadow: rgb(221, 221, 221) -5px 0px 0px;';
 
 		$placeholder_token = '<YOUR_UTILFOGE_TOKEN>';
 
@@ -576,168 +616,165 @@ class UTILFOGE_Settings {
 					<div class="utilfoge-notice-warning"><p><?php esc_html_e( 'Snapshot rollback failed. Verify the snapshot ID still exists.', 'utility-for-generatepress' ); ?></p></div>
 				<?php endif; ?>
 
-				<!-- Card 1: Shared Relay Auth Token -->
-				<div class="utilfoge-card">
-					<div class="utilfoge-card__header">
-						<div>
-							<h2><?php esc_html_e( 'Authentication Token', 'utility-for-generatepress' ); ?></h2>
-							<p><?php esc_html_e( 'Shared high-entropy bearer token for Relay Bridge and Relay MCP endpoints.', 'utility-for-generatepress' ); ?></p>
+				<div class="utilfoge-section-title" style="margin-top: 0;">
+					<h2><?php esc_html_e( 'Relay', 'utility-for-generatepress' ); ?></h2>
+				</div>
+
+				<div class="utilfoge-module-list">
+					<!-- Row 1: Shared Auth Token -->
+					<div class="utilfoge-module-row utilfoge-active" style="<?php echo esc_attr( $accent_bar ); ?>">
+						<div class="utilfoge-module-info" style="flex: 1; min-width: 0;">
+							<h3>
+								<?php esc_html_e( 'Authentication Token', 'utility-for-generatepress' ); ?>
+								<span class="utilfoge-module-subtitle"><?php echo esc_html( sprintf( 'Mode: %s', $adapter_mode ) ); ?></span>
+							</h3>
+							<p><?php esc_html_e( 'Shared bearer token for Relay Bridge and Relay MCP endpoints.', 'utility-for-generatepress' ); ?></p>
+							<p style="margin-top: 8px;">
+								<code id="uf-bridge-token-display" class="utilfoge-code-box" data-masked="<?php echo esc_attr( $masked_token ); ?>" data-token="<?php echo esc_attr( $token ); ?>" data-visible="0"><?php echo esc_html( $masked_token ); ?></code>
+							</p>
 						</div>
-						<div class="utilfoge-pill-group">
-							<span class="utilfoge-pill utilfoge-pill--info">adapter_mode: <?php echo esc_html( $adapter_mode ); ?></span>
-						</div>
-					</div>
-					<div class="utilfoge-card__body">
-						<div class="utilfoge-field-row">
-							<strong><?php esc_html_e( 'Bearer Token', 'utility-for-generatepress' ); ?></strong>
-							<code id="uf-bridge-token-display" class="utilfoge-code-box" data-masked="<?php echo esc_attr( $masked_token ); ?>" data-token="<?php echo esc_attr( $token ); ?>" data-visible="0"><?php echo esc_html( $masked_token ); ?></code>
+						<div class="utilfoge-module-actions">
 							<button type="button" class="components-button is-secondary" id="uf-toggle-token-btn"><?php esc_html_e( 'Show Token', 'utility-for-generatepress' ); ?></button>
 							<button type="button" class="components-button is-secondary" id="uf-copy-token-btn"><?php esc_html_e( 'Copy Token', 'utility-for-generatepress' ); ?></button>
 							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline;" onsubmit="return window.confirm('<?php echo esc_js( __( 'Rotate Relay token? All connected clients will need the new token immediately.', 'utility-for-generatepress' ) ); ?>');">
 								<input type="hidden" name="action" value="utilfoge_rotate_bridge_token" />
 								<?php wp_nonce_field( 'utilfoge_rotate_bridge_token' ); ?>
-								<button type="submit" class="components-button is-secondary"><?php esc_html_e( 'Rotate Token', 'utility-for-generatepress' ); ?></button>
+								<button type="submit" class="components-button is-primary"><?php esc_html_e( 'Rotate Token', 'utility-for-generatepress' ); ?></button>
 							</form>
 						</div>
 					</div>
-				</div>
 
-				<!-- Card 2: Relay Bridge -->
-				<div class="utilfoge-card">
-					<div class="utilfoge-card__header">
-						<div>
-							<h2><?php esc_html_e( 'Relay Bridge', 'utility-for-generatepress' ); ?></h2>
-							<p><?php esc_html_e( 'REST API v2 for My WPIDS, strict CORS, safety snapshots, and publish approvals.', 'utility-for-generatepress' ); ?></p>
-						</div>
-						<div class="utilfoge-pill-group">
-							<span class="utilfoge-pill <?php echo $bridge_enabled ? 'utilfoge-pill--success' : 'utilfoge-pill--muted'; ?>">
-								<?php echo $bridge_enabled ? esc_html__( 'active', 'utility-for-generatepress' ) : esc_html__( 'disabled', 'utility-for-generatepress' ); ?>
-							</span>
-						</div>
-					</div>
-					<div class="utilfoge-card__body">
-						<?php if ( ! $bridge_enabled ) : ?>
-							<p class="description"><?php esc_html_e( 'Relay Bridge is currently disabled. Activate it under Appearance > Utility to expose REST API v2 endpoints.', 'utility-for-generatepress' ); ?></p>
-						<?php else : ?>
-							<div class="utilfoge-field-row">
-								<strong><?php esc_html_e( 'REST Base URL', 'utility-for-generatepress' ); ?></strong>
-								<code class="utilfoge-code-box"><?php echo esc_html( $rest_base_url ); ?></code>
-							</div>
-							<p class="description"><?php esc_html_e( 'Endpoints: /verify, /probe, /site-tree, /intervene, /snapshot, /rollback, /site-profile.', 'utility-for-generatepress' ); ?></p>
-						<?php endif; ?>
-
-						<?php if ( ! empty( $pending ) ) : ?>
-							<div class="utilfoge-card__section">
-								<h3><?php esc_html_e( 'Pending Publish Approvals', 'utility-for-generatepress' ); ?></h3>
-								<div class="utilfoge-table-wrap">
-									<table class="widefat striped">
-										<thead><tr><th><?php esc_html_e( 'Tool', 'utility-for-generatepress' ); ?></th><th><?php esc_html_e( 'Target', 'utility-for-generatepress' ); ?></th><th><?php esc_html_e( 'Actions', 'utility-for-generatepress' ); ?></th></tr></thead>
-										<tbody>
-											<?php foreach ( $pending as $item ) : ?>
-												<tr>
-													<td><code><?php echo esc_html( $item['tool'] ?? '' ); ?></code></td>
-													<td><?php echo esc_html( $item['args']['title'] ?? '(untitled)' ); ?></td>
-													<td>
-														<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline-flex;gap:6px;">
-															<input type="hidden" name="action" value="utilfoge_approve_pending" />
-															<input type="hidden" name="approval_id" value="<?php echo esc_attr( $item['id'] ); ?>" />
-															<?php wp_nonce_field( 'utilfoge_approve_pending' ); ?>
-															<button type="submit" name="decision" value="approve" class="components-button is-primary"><?php esc_html_e( 'Approve & Publish', 'utility-for-generatepress' ); ?></button>
-															<button type="submit" name="decision" value="reject" class="components-button is-secondary"><?php esc_html_e( 'Reject', 'utility-for-generatepress' ); ?></button>
-														</form>
-													</td>
-												</tr>
-											<?php endforeach; ?>
-										</tbody>
-									</table>
-								</div>
-							</div>
-						<?php endif; ?>
-
-						<div class="utilfoge-card__section">
-							<h3><?php esc_html_e( 'Recent Safety Snapshots', 'utility-for-generatepress' ); ?></h3>
-							<?php if ( empty( $snapshots ) ) : ?>
-								<p class="description"><?php esc_html_e( 'No snapshots recorded yet. A snapshot is created automatically before every mutating Relay call.', 'utility-for-generatepress' ); ?></p>
+					<!-- Row 2: Relay Bridge -->
+					<div class="utilfoge-module-row <?php echo esc_attr( $bridge_enabled ? 'utilfoge-active' : 'utilfoge-inactive' ); ?>" style="<?php echo esc_attr( $bridge_enabled ? $accent_bar : $muted_bar ); ?>">
+						<div class="utilfoge-module-info" style="flex: 1; min-width: 0;">
+							<h3>
+								<?php esc_html_e( 'Relay Bridge', 'utility-for-generatepress' ); ?>
+								<span class="utilfoge-module-subtitle"><?php echo $bridge_enabled ? esc_html__( 'Active', 'utility-for-generatepress' ) : esc_html__( 'Disabled', 'utility-for-generatepress' ); ?></span>
+							</h3>
+							<?php if ( ! $bridge_enabled ) : ?>
+								<p><?php esc_html_e( 'Relay Bridge is currently disabled. Activate it under Appearance > Utility to expose REST API v2 endpoints.', 'utility-for-generatepress' ); ?></p>
 							<?php else : ?>
-								<div class="utilfoge-table-wrap">
-									<table class="widefat striped">
-										<thead><tr><th><?php esc_html_e( 'Snapshot ID', 'utility-for-generatepress' ); ?></th><th><?php esc_html_e( 'Reason', 'utility-for-generatepress' ); ?></th><th><?php esc_html_e( 'Created', 'utility-for-generatepress' ); ?></th><th><?php esc_html_e( 'Action', 'utility-for-generatepress' ); ?></th></tr></thead>
-										<tbody>
-											<?php foreach ( $snapshots as $snap ) : ?>
-												<tr>
-													<td><code><?php echo esc_html( $snap['snapshotId'] ); ?></code></td>
-													<td><?php echo esc_html( $snap['reason'] ); ?></td>
-													<td><?php echo esc_html( $snap['created_at'] ); ?></td>
-													<td>
-														<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline;">
-															<input type="hidden" name="action" value="utilfoge_admin_rollback" />
-															<input type="hidden" name="snapshot_id" value="<?php echo esc_attr( $snap['snapshotId'] ); ?>" />
-															<?php wp_nonce_field( 'utilfoge_admin_rollback' ); ?>
-															<button type="submit" class="components-button is-secondary"><?php esc_html_e( 'Rollback', 'utility-for-generatepress' ); ?></button>
-														</form>
-													</td>
-												</tr>
-											<?php endforeach; ?>
-										</tbody>
-									</table>
-								</div>
+								<p><?php esc_html_e( 'REST API v2 for My WPIDS, strict CORS, safety snapshots, and publish approvals.', 'utility-for-generatepress' ); ?></p>
+								<p style="margin-top: 8px;"><code class="utilfoge-code-box"><?php echo esc_html( $rest_base_url ); ?></code></p>
 							<?php endif; ?>
 						</div>
+						<div class="utilfoge-module-actions">
+							<a href="<?php echo esc_url( admin_url( 'themes.php?page=utilfoge-utility' ) ); ?>" class="components-button is-secondary"><?php esc_html_e( 'Manage', 'utility-for-generatepress' ); ?></a>
+						</div>
+					</div>
+
+					<!-- Row 3: Relay MCP -->
+					<div class="utilfoge-module-row <?php echo esc_attr( $mcp_enabled ? 'utilfoge-active' : 'utilfoge-inactive' ); ?>" style="<?php echo esc_attr( $mcp_enabled ? $accent_bar : $muted_bar ); ?>">
+						<div class="utilfoge-module-info" style="flex: 1; min-width: 0;">
+							<h3>
+								<?php esc_html_e( 'Relay MCP', 'utility-for-generatepress' ); ?>
+								<span class="utilfoge-module-subtitle"><?php echo $mcp_enabled ? esc_html__( 'Active', 'utility-for-generatepress' ) : esc_html__( 'Disabled', 'utility-for-generatepress' ); ?></span>
+							</h3>
+							<?php if ( ! $mcp_enabled ) : ?>
+								<p><?php esc_html_e( 'Relay MCP is currently disabled. Activate it under Appearance > Utility to expose /wp-json/utilfoge/v1/mcp and wp_register_ability().', 'utility-for-generatepress' ); ?></p>
+							<?php else : ?>
+								<p><?php esc_html_e( 'Connect Antigravity, Claude Code, Codex, or OpenCode via Streamable HTTP MCP and WordPress Abilities API.', 'utility-for-generatepress' ); ?></p>
+								<p style="margin-top: 8px;"><code class="utilfoge-code-box"><?php echo esc_html( $mcp_url ); ?></code></p>
+							<?php endif; ?>
+						</div>
+						<div class="utilfoge-module-actions">
+							<a href="<?php echo esc_url( admin_url( 'themes.php?page=utilfoge-utility' ) ); ?>" class="components-button is-secondary"><?php esc_html_e( 'Manage', 'utility-for-generatepress' ); ?></a>
+						</div>
 					</div>
 				</div>
 
-				<!-- Card 3: Relay MCP -->
-				<div class="utilfoge-card">
-					<div class="utilfoge-card__header">
-						<div>
-							<h2><?php esc_html_e( 'Relay MCP', 'utility-for-generatepress' ); ?></h2>
-							<p><?php esc_html_e( 'Connect Antigravity, Claude Code, Codex, or OpenCode via Streamable HTTP MCP and WordPress Abilities API.', 'utility-for-generatepress' ); ?></p>
+				<?php if ( $mcp_enabled ) : ?>
+					<div class="utilfoge-section-title">
+						<h2><?php esc_html_e( 'MCP Client Configuration', 'utility-for-generatepress' ); ?></h2>
+					</div>
+					<div class="utilfoge-advanced-section">
+						<div class="utilfoge-snippet-tabs" style="margin-bottom: 12px;">
+							<button type="button" class="components-button is-primary uf-mcp-tab" data-target="uf-snip-antigravity">Antigravity</button>
+							<button type="button" class="components-button is-secondary uf-mcp-tab" data-target="uf-snip-claude">Claude Code</button>
+							<button type="button" class="components-button is-secondary uf-mcp-tab" data-target="uf-snip-codex">Codex</button>
+							<button type="button" class="components-button is-secondary uf-mcp-tab" data-target="uf-snip-opencode">OpenCode</button>
 						</div>
-						<div class="utilfoge-pill-group">
-							<span class="utilfoge-pill <?php echo $mcp_enabled ? 'utilfoge-pill--success' : 'utilfoge-pill--muted'; ?>">
-								<?php echo $mcp_enabled ? esc_html__( 'active', 'utility-for-generatepress' ) : esc_html__( 'disabled', 'utility-for-generatepress' ); ?>
-							</span>
+
+						<div id="uf-snip-antigravity" class="uf-mcp-pane">
+							<p><?php esc_html_e( 'Paste into your Antigravity MCP config JSON (click Show Token above to populate live token):', 'utility-for-generatepress' ); ?></p>
+							<textarea readonly rows="7" class="uf-mcp-snippet" style="min-height: 160px; margin-top: 8px;" data-template="<?php echo esc_attr( (string) $antigravity_cfg ); ?>"><?php echo esc_textarea( (string) $antigravity_cfg ); ?></textarea>
+						</div>
+
+						<div id="uf-snip-claude" class="uf-mcp-pane" style="display:none;">
+							<p><?php esc_html_e( 'Run in your terminal to register Utilfoge MCP in Claude Code:', 'utility-for-generatepress' ); ?></p>
+							<input type="text" readonly class="utilfoge-snippet-input uf-mcp-snippet" style="margin-top: 8px;" data-template="<?php echo esc_attr( $claude_cmd ); ?>" value="<?php echo esc_attr( $claude_cmd ); ?>" />
+						</div>
+
+						<div id="uf-snip-codex" class="uf-mcp-pane" style="display:none;">
+							<p><?php esc_html_e( 'Add to ~/.codex/config.toml:', 'utility-for-generatepress' ); ?></p>
+							<textarea readonly rows="4" class="uf-mcp-snippet" style="min-height: 100px; margin-top: 8px;" data-template="<?php echo esc_attr( $codex_toml ); ?>"><?php echo esc_textarea( $codex_toml ); ?></textarea>
+						</div>
+
+						<div id="uf-snip-opencode" class="uf-mcp-pane" style="display:none;">
+							<p><?php esc_html_e( 'Add to opencode.json in your workspace or home config:', 'utility-for-generatepress' ); ?></p>
+							<textarea readonly rows="9" class="uf-mcp-snippet" style="min-height: 200px; margin-top: 8px;" data-template="<?php echo esc_attr( (string) $opencode_cfg ); ?>"><?php echo esc_textarea( (string) $opencode_cfg ); ?></textarea>
 						</div>
 					</div>
-					<div class="utilfoge-card__body">
-						<?php if ( ! $mcp_enabled ) : ?>
-							<p class="description"><?php esc_html_e( 'Relay MCP is currently disabled. Activate it under Appearance > Utility to expose /wp-json/utilfoge/v1/mcp and wp_register_ability().', 'utility-for-generatepress' ); ?></p>
-						<?php else : ?>
-							<div class="utilfoge-field-row">
-								<strong><?php esc_html_e( 'MCP Endpoint', 'utility-for-generatepress' ); ?></strong>
-								<code class="utilfoge-code-box"><?php echo esc_html( $mcp_url ); ?></code>
-							</div>
+				<?php endif; ?>
 
-							<div class="utilfoge-card__section">
-								<div class="utilfoge-snippet-tabs">
-									<button type="button" class="components-button is-primary uf-mcp-tab" data-target="uf-snip-antigravity">Antigravity</button>
-									<button type="button" class="components-button is-secondary uf-mcp-tab" data-target="uf-snip-claude">Claude Code</button>
-									<button type="button" class="components-button is-secondary uf-mcp-tab" data-target="uf-snip-codex">Codex (config.toml)</button>
-									<button type="button" class="components-button is-secondary uf-mcp-tab" data-target="uf-snip-opencode">OpenCode (opencode.json)</button>
-								</div>
-
-								<div id="uf-snip-antigravity" class="uf-mcp-pane">
-									<p class="description" style="margin-bottom:8px;"><?php esc_html_e( 'Paste into your Antigravity MCP config JSON (click Show Token above to populate live token):', 'utility-for-generatepress' ); ?></p>
-									<textarea readonly rows="8" class="utilfoge-snippet-area uf-mcp-snippet" data-template="<?php echo esc_attr( (string) $antigravity_cfg ); ?>"><?php echo esc_textarea( (string) $antigravity_cfg ); ?></textarea>
-								</div>
-
-								<div id="uf-snip-claude" class="uf-mcp-pane" style="display:none;">
-									<p class="description" style="margin-bottom:8px;"><?php esc_html_e( 'Run in your terminal to register Utilfoge MCP in Claude Code:', 'utility-for-generatepress' ); ?></p>
-									<input type="text" readonly class="utilfoge-snippet-input uf-mcp-snippet" data-template="<?php echo esc_attr( $claude_cmd ); ?>" value="<?php echo esc_attr( $claude_cmd ); ?>" />
-								</div>
-
-								<div id="uf-snip-codex" class="uf-mcp-pane" style="display:none;">
-									<p class="description" style="margin-bottom:8px;"><?php esc_html_e( 'Add to ~/.codex/config.toml:', 'utility-for-generatepress' ); ?></p>
-									<textarea readonly rows="4" class="utilfoge-snippet-area uf-mcp-snippet" data-template="<?php echo esc_attr( $codex_toml ); ?>"><?php echo esc_textarea( $codex_toml ); ?></textarea>
-								</div>
-
-								<div id="uf-snip-opencode" class="uf-mcp-pane" style="display:none;">
-									<p class="description" style="margin-bottom:8px;"><?php esc_html_e( 'Add to opencode.json in your workspace or home config:', 'utility-for-generatepress' ); ?></p>
-									<textarea readonly rows="10" class="utilfoge-snippet-area uf-mcp-snippet" data-template="<?php echo esc_attr( (string) $opencode_cfg ); ?>"><?php echo esc_textarea( (string) $opencode_cfg ); ?></textarea>
-								</div>
-							</div>
-						<?php endif; ?>
+				<?php if ( ! empty( $pending ) ) : ?>
+					<div class="utilfoge-section-title">
+						<h2><?php esc_html_e( 'Pending Publish Approvals', 'utility-for-generatepress' ); ?></h2>
 					</div>
+					<div class="utilfoge-module-list">
+						<?php foreach ( $pending as $item ) : ?>
+							<div class="utilfoge-module-row utilfoge-active" style="box-shadow: #dba617 -5px 0px 0px;">
+								<div class="utilfoge-module-info">
+									<h3>
+										<?php echo esc_html( $item['args']['title'] ?? '(untitled)' ); ?>
+										<span class="utilfoge-module-subtitle"><?php echo esc_html( $item['tool'] ?? '' ); ?></span>
+									</h3>
+								</div>
+								<div class="utilfoge-module-actions">
+									<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline-flex;gap:8px;">
+										<input type="hidden" name="action" value="utilfoge_approve_pending" />
+										<input type="hidden" name="approval_id" value="<?php echo esc_attr( $item['id'] ); ?>" />
+										<?php wp_nonce_field( 'utilfoge_approve_pending' ); ?>
+										<button type="submit" name="decision" value="approve" class="components-button is-primary"><?php esc_html_e( 'Approve & Publish', 'utility-for-generatepress' ); ?></button>
+										<button type="submit" name="decision" value="reject" class="components-button is-secondary"><?php esc_html_e( 'Reject', 'utility-for-generatepress' ); ?></button>
+									</form>
+								</div>
+							</div>
+						<?php endforeach; ?>
+					</div>
+				<?php endif; ?>
+
+				<div class="utilfoge-section-title">
+					<h2><?php esc_html_e( 'Recent Safety Snapshots', 'utility-for-generatepress' ); ?></h2>
+				</div>
+				<div class="utilfoge-module-list">
+					<?php if ( empty( $snapshots ) ) : ?>
+						<div class="utilfoge-module-row utilfoge-inactive" style="<?php echo esc_attr( $muted_bar ); ?>">
+							<div class="utilfoge-module-info">
+								<p><?php esc_html_e( 'No snapshots recorded yet. A snapshot is created automatically before every mutating Relay call.', 'utility-for-generatepress' ); ?></p>
+							</div>
+						</div>
+					<?php else : ?>
+						<?php foreach ( $snapshots as $snap ) : ?>
+							<div class="utilfoge-module-row utilfoge-active" style="<?php echo esc_attr( $accent_bar ); ?>">
+								<div class="utilfoge-module-info">
+									<h3>
+										<?php echo esc_html( $snap['reason'] ); ?>
+										<span class="utilfoge-module-subtitle"><?php echo esc_html( $snap['created_at'] ); ?></span>
+									</h3>
+									<p><code><?php echo esc_html( $snap['snapshotId'] ); ?></code></p>
+								</div>
+								<div class="utilfoge-module-actions">
+									<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline;">
+										<input type="hidden" name="action" value="utilfoge_admin_rollback" />
+										<input type="hidden" name="snapshot_id" value="<?php echo esc_attr( $snap['snapshotId'] ); ?>" />
+										<?php wp_nonce_field( 'utilfoge_admin_rollback' ); ?>
+										<button type="submit" class="components-button is-secondary"><?php esc_html_e( 'Rollback', 'utility-for-generatepress' ); ?></button>
+									</form>
+								</div>
+							</div>
+						<?php endforeach; ?>
+					<?php endif; ?>
 				</div>
 			</div>
 		</div>
@@ -778,7 +815,7 @@ class UTILFOGE_Settings {
 			if (copyBtn && display && navigator.clipboard) {
 				copyBtn.addEventListener('click', function() {
 					navigator.clipboard.writeText(display.getAttribute('data-token') || '');
-					copyBtn.textContent = '<?php echo esc_js( __( 'Copied!', 'utility-for-generatepress' ) ); ?>';
+					copyBtn.textContent = '<?php echo esc_js( __( 'Copied', 'utility-for-generatepress' ) ); ?>';
 					setTimeout(function() {
 						copyBtn.textContent = '<?php echo esc_js( __( 'Copy Token', 'utility-for-generatepress' ) ); ?>';
 					}, 1500);

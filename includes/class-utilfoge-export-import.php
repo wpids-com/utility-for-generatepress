@@ -1314,124 +1314,94 @@ class UTILFOGE_Export_Import {
 	 */
 	public static function render_dashboard_section() {
 		$content_types = self::get_content_types();
+		$accent_bar    = 'box-shadow: var(--wp-components-color-accent, var(--wp-admin-theme-color, #007cba)) -5px 0px 0px;';
 		?>
-		<div class="utilfoge-section-title" style="margin-top: 40px;">
-			<h2><?php esc_html_e( 'Export / Import', 'utility-for-generatepress' ); ?></h2>
+		<div class="utilfoge-section-title" style="margin-top: 0;">
+			<h2><?php esc_html_e( 'Parcel', 'utility-for-generatepress' ); ?></h2>
 		</div>
 
-		<div class="utilfoge-gp-export-import-container" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 20px; margin-top: 15px;">
-			<!-- Export Box -->
-			<div class="utilfoge-gp-box" style="background: #fff; border: 1px solid #dcdcde; box-shadow: 0 1px 1px rgba(0,0,0,.04); border-radius: 4px; display: flex; flex-direction: column;">
-				<h3 style="border-bottom: 1px solid #dcdcde; padding: 15px 20px; margin: 0; font-size: 14px; font-weight: 600;"><?php esc_html_e( 'Export', 'utility-for-generatepress' ); ?></h3>
-				<div style="padding: 20px; flex-grow: 1; display: flex; flex-direction: column;">
-					<p style="margin-top: 0; margin-bottom: 20px; color: #646970; font-size: 13px;"><?php esc_html_e( 'Select the items you want to export. This will download a JSON file to your computer.', 'utility-for-generatepress' ); ?></p>
-					
-					<form method="post" id="utilfoge-export-form" style="flex-grow: 1; display: flex; flex-direction: column;">
-						<?php wp_nonce_field( 'utilfoge_export_action_nonce', '_wpnonce_export' ); ?>
-						<input type="hidden" name="utilfoge_export_action" value="export" />
-						
-						<div style="margin-bottom: 20px;">
-							<?php foreach ( $content_types as $key => $ct ) : ?>
-								<div style="margin-bottom: 8px;">
-									<?php if ( $ct['available'] ) : ?>
-										<label style="display: flex; align-items: flex-start; gap: 8px; cursor: pointer; font-size: 13px; color: #1d2327;">
-											<input type="checkbox" name="utilfoge_export_types[]" value="<?php echo esc_attr( $key ); ?>" checked style="margin-top: 2px;" />
-											<span>
-												<strong><?php echo esc_html( $ct['label'] ); ?></strong>
-												<span style="color: #646970; margin-left: 5px;">(<?php echo esc_html( self::count_items( $key ) ); ?>)</span>
-												<br/>
-												<span style="color: #8c8f94; font-size: 12px;"><?php echo esc_html( $ct['desc'] ); ?></span>
-											</span>
-										</label>
-									<?php else : ?>
-										<label style="display: flex; align-items: flex-start; gap: 8px; cursor: not-allowed; font-size: 13px; opacity: 0.6;">
-											<input type="checkbox" disabled style="margin-top: 2px;" />
-											<span>
-												<strong><?php echo esc_html( $ct['label'] ); ?></strong>
-												<br/>
-												<span style="color: #8c8f94; font-size: 12px;"><?php esc_html_e( 'Not available on this site', 'utility-for-generatepress' ); ?></span>
-											</span>
-										</label>
-									<?php endif; ?>
-								</div>
-							<?php endforeach; ?>
+		<form method="post" id="utilfoge-export-form">
+			<?php wp_nonce_field( 'utilfoge_export_action_nonce', '_wpnonce_export' ); ?>
+			<input type="hidden" name="utilfoge_export_action" value="export" />
+			<div class="utilfoge-module-list">
+				<?php foreach ( $content_types as $key => $ct ) : ?>
+					<div class="utilfoge-module-row <?php echo $ct['available'] ? 'utilfoge-active' : 'utilfoge-inactive'; ?>" style="<?php echo esc_attr( $ct['available'] ? $accent_bar : 'box-shadow: rgb(221, 221, 221) -5px 0px 0px;' ); ?>">
+						<div class="utilfoge-module-info">
+							<h3>
+								<?php echo esc_html( $ct['label'] ); ?>
+								<span class="utilfoge-module-subtitle">
+									<?php echo $ct['available'] ? esc_html( sprintf( '%d items', self::count_items( $key ) ) ) : esc_html__( 'Not available', 'utility-for-generatepress' ); ?>
+								</span>
+							</h3>
+							<p><?php echo esc_html( $ct['desc'] ); ?></p>
 						</div>
-
-						<div style="margin-top: auto;">
-							<button type="submit" class="button button-primary"><?php esc_html_e( 'Export', 'utility-for-generatepress' ); ?></button>
-							<div class="utilfoge-status-msg" style="display:none; color: #46b450; font-size: 12px; margin-top: 5px; font-weight: 500;"></div>
-						</div>
-					</form>
-				</div>
-			</div>
-
-			<!-- Import Box -->
-			<div class="utilfoge-gp-box" style="background: #fff; border: 1px solid #dcdcde; box-shadow: 0 1px 1px rgba(0,0,0,.04); border-radius: 4px; display: flex; flex-direction: column;">
-				<h3 style="border-bottom: 1px solid #dcdcde; padding: 15px 20px; margin: 0; font-size: 14px; font-weight: 600;"><?php esc_html_e( 'Import', 'utility-for-generatepress' ); ?></h3>
-				<div style="padding: 20px; flex-grow: 1; display: flex; flex-direction: column;">
-					<p style="margin-top: 0; margin-bottom: 20px; color: #646970; font-size: 13px;"><?php esc_html_e( 'Choose a UTILFOGE JSON file or a GeneratePress Brand Tool theme.json to import settings and content.', 'utility-for-generatepress' ); ?></p>
-					
-					<form method="post" enctype="multipart/form-data" id="utilfoge-import-form" style="flex-grow: 1; display: flex; flex-direction: column;">
-						<?php wp_nonce_field( 'utilfoge_import_action_nonce', '_wpnonce_import' ); ?>
-						<input type="hidden" name="utilfoge_import_action" value="import" />
-						
-						<div style="margin-bottom: 20px;">
-							<label style="display: block; font-weight: 600; margin-bottom: 8px; font-size: 13px;"><?php esc_html_e( 'JSON File', 'utility-for-generatepress' ); ?></label>
-							<input type="file" name="utilfoge_import_file" accept=".json" style="width: 100%; padding: 6px; border: 1px dashed #c3c4c7; background: #f6f7f7; font-size: 13px; box-sizing: border-box; border-radius: 3px;" />
-						</div>
-
-						<div style="margin-bottom: 20px;">
-							<label style="display: block; font-weight: 600; margin-bottom: 8px; font-size: 13px;"><?php esc_html_e( 'Conflict Resolution', 'utility-for-generatepress' ); ?></label>
-							<select name="utilfoge_conflict_mode" style="width: 100%; max-width: 100%; font-size: 13px;">
-								<option value="skip"><?php esc_html_e( 'Skip Existing (Safe)', 'utility-for-generatepress' ); ?></option>
-								<option value="overwrite"><?php esc_html_e( 'Overwrite Existing', 'utility-for-generatepress' ); ?></option>
-								<option value="create_new"><?php esc_html_e( 'Create New Copy', 'utility-for-generatepress' ); ?></option>
-							</select>
-						</div>
-
-						<div style="margin-bottom: 20px;">
-							<label style="display: block; font-weight: 600; margin-bottom: 8px; font-size: 13px;">
-								<?php esc_html_e( 'Or Paste JSON Content', 'utility-for-generatepress' ); ?>
-								<span style="font-weight: normal; color: #8c8f94; font-size: 12px; margin-left: 5px;">(<?php esc_html_e( 'Optional', 'utility-for-generatepress' ); ?>)</span>
+						<div class="utilfoge-module-actions">
+							<label class="utilfoge-toggle-control" title="<?php echo esc_attr( $ct['label'] ); ?>">
+								<input type="checkbox" name="utilfoge_export_types[]" value="<?php echo esc_attr( $key ); ?>" <?php checked( $ct['available'] ); ?> <?php disabled( ! $ct['available'] ); ?> />
+								<span class="utilfoge-toggle-slider"></span>
 							</label>
-							<textarea name="utilfoge_import_paste" rows="4" style="width: 100%; font-family: monospace; font-size: 12px; box-sizing: border-box;" placeholder='{"plugin": "utility-for-generatepress", ...}'></textarea>
 						</div>
-						
-						<div style="margin-top: auto;">
-							<button type="submit" class="button button-primary" onclick="return confirm('<?php esc_attr_e( 'Are you sure you want to import? This action may overwrite existing settings or data based on your conflict resolution choice.', 'utility-for-generatepress' ); ?>');"><?php esc_html_e( 'Import', 'utility-for-generatepress' ); ?></button>
-							<div class="utilfoge-status-msg" style="display:none; color: #46b450; font-size: 12px; margin-top: 5px; font-weight: 500;"></div>
-						</div>
-					</form>
-				</div>
+					</div>
+				<?php endforeach; ?>
 			</div>
+			<div style="margin-top: -32px; margin-bottom: 40px;">
+				<button type="submit" class="components-button is-primary"><?php esc_html_e( 'Export Selected', 'utility-for-generatepress' ); ?></button>
+				<span class="utilfoge-status-msg" style="display:none; color: #008a20; font-size: 12px; margin-left: 10px;"></span>
+			</div>
+		</form>
+
+		<div class="utilfoge-section-title">
+			<h2><?php esc_html_e( 'Import Package', 'utility-for-generatepress' ); ?></h2>
+		</div>
+
+		<div class="utilfoge-advanced-section">
+			<form method="post" enctype="multipart/form-data" id="utilfoge-import-form">
+				<?php wp_nonce_field( 'utilfoge_import_action_nonce', '_wpnonce_import' ); ?>
+				<input type="hidden" name="utilfoge_import_action" value="import" />
+				<p style="margin-top: 0; margin-bottom: 16px;"><?php esc_html_e( 'Upload a Utilfoge JSON package or GeneratePress Brand Tool theme.json to import settings and content.', 'utility-for-generatepress' ); ?></p>
+
+				<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 16px;">
+					<div>
+						<label style="display: block; font-weight: 600; margin-bottom: 6px; font-size: 13px;"><?php esc_html_e( 'JSON File', 'utility-for-generatepress' ); ?></label>
+						<input type="file" name="utilfoge_import_file" accept=".json" style="width: 100%; padding: 6px; border: 1px dashed #c3c4c7; background: #fcfcfc; font-size: 13px; box-sizing: border-box;" />
+					</div>
+					<div>
+						<label style="display: block; font-weight: 600; margin-bottom: 6px; font-size: 13px;"><?php esc_html_e( 'Conflict Resolution', 'utility-for-generatepress' ); ?></label>
+						<select name="utilfoge_conflict_mode" style="width: 100%; max-width: 100%; height: 34px; font-size: 13px;">
+							<option value="skip"><?php esc_html_e( 'Skip Existing (Safe)', 'utility-for-generatepress' ); ?></option>
+							<option value="overwrite"><?php esc_html_e( 'Overwrite Existing', 'utility-for-generatepress' ); ?></option>
+							<option value="create_new"><?php esc_html_e( 'Create New Copy', 'utility-for-generatepress' ); ?></option>
+						</select>
+					</div>
+				</div>
+
+				<div style="margin-bottom: 16px;">
+					<label style="display: block; font-weight: 600; margin-bottom: 6px; font-size: 13px;"><?php esc_html_e( 'Or Paste JSON Content (Optional)', 'utility-for-generatepress' ); ?></label>
+					<textarea name="utilfoge_import_paste" rows="5" style="min-height: 120px;" placeholder='{"plugin": "utility-for-generatepress", ...}'></textarea>
+				</div>
+
+				<button type="submit" class="components-button is-primary" onclick="return confirm('<?php esc_attr_e( 'Are you sure you want to import? Existing items may change based on your conflict resolution choice.', 'utility-for-generatepress' ); ?>');"><?php esc_html_e( 'Import', 'utility-for-generatepress' ); ?></button>
+			</form>
 		</div>
 		<script>
 		document.addEventListener('DOMContentLoaded', function() {
-			var dashSection = document.querySelector('.utilfoge-gp-export-import-container');
-			if (dashSection) {
-				dashSection.querySelectorAll('form').forEach(function(form) {
-					form.addEventListener('submit', function(e) {
-						var btn = form.querySelector('button[type="submit"]');
-						var statusMsg = form.querySelector('.utilfoge-status-msg');
-						var isExport = form.id === 'utilfoge-export-form';
-						var originalText = btn.innerText;
-
-						if (isExport) {
-							btn.innerText = '<?php echo esc_js( __( 'Exported', 'utility-for-generatepress' ) ); ?>';
-							if (statusMsg) {
-								statusMsg.innerText = '<?php echo esc_js( __( 'Export successful!', 'utility-for-generatepress' ) ); ?>';
-								statusMsg.style.display = 'block';
-							}
-							setTimeout(function() {
-								btn.innerText = originalText;
-								if (statusMsg) statusMsg.style.display = 'none';
-							}, 3000);
-						} else {
-							btn.innerText = '<?php echo esc_js( __( 'Importing...', 'utility-for-generatepress' ) ); ?>';
-						}
-					});
-				});
-			}
+			var exportForm = document.getElementById('utilfoge-export-form');
+			if (!exportForm) return;
+			exportForm.addEventListener('submit', function() {
+				var btn = exportForm.querySelector('button[type="submit"]');
+				var statusMsg = exportForm.querySelector('.utilfoge-status-msg');
+				if (!btn) return;
+				var originalText = btn.innerText;
+				btn.innerText = '<?php echo esc_js( __( 'Exported', 'utility-for-generatepress' ) ); ?>';
+				if (statusMsg) {
+					statusMsg.innerText = '<?php echo esc_js( __( 'Export download started.', 'utility-for-generatepress' ) ); ?>';
+					statusMsg.style.display = 'inline';
+				}
+				setTimeout(function() {
+					btn.innerText = originalText;
+					if (statusMsg) statusMsg.style.display = 'none';
+				}, 3000);
+			});
 		});
 		</script>
 		<?php
@@ -1478,16 +1448,11 @@ class UTILFOGE_Export_Import {
 			return;
 		}
 
+		// Only inject Parcel on classic WordPress UI screens that do NOT have native built-in GB Export/Import.
 		$allowed_screens = array(
-			'edit-gp_elements'                                 => 'gp_elements',
-			'generateblocks_page_generateblocks-styles'        => 'gb_global_styles',
-			'edit-wp_block'                                    => 'gb_local_patterns',
-			'generateblocks_page_generateblocks-asset-library' => 'gb_asset_library',
-			'generateblocks_page_generateblocks-conditions'    => 'gb_conditions',
-			'generateblocks_page_generateblocks-overlay-panels' => 'gb_overlays',
-			'generateblocks_page_generateblocks-editor-access' => 'gb_access_profiles',
-			'generateblocks_page_generateblocks-forms'         => 'gb_forms',
-			'appearance_page_generatepress-font-library'       => 'font_library',
+			'edit-gp_elements'                           => 'gp_elements',
+			'edit-wp_block'                              => 'gb_local_patterns',
+			'appearance_page_generatepress-font-library' => 'font_library',
 		);
 
 		// Fallback for older Font Library URL structures if they exist.
@@ -1520,59 +1485,25 @@ class UTILFOGE_Export_Import {
 		?>
 		<style>
 			.utilfoge-gp-injected-box {
-				background: var(--gp-surface, #fff);
-				border: 1px solid var(--gp-surface-border, #dcdcde);
-				border-radius: var(--gp-radius-panel-sm, 14px);
-				margin-bottom: 32px;
-				overflow: hidden;
+				background: #fff;
+				border: 1px solid #dcdcde;
+				margin: 24px 0 32px;
 			}
-			<?php if ( $is_full_width ) : ?>
-			.utilfoge-gp-injected-box {
-				margin-top: 28px;
-			}
-			<?php endif; ?>
 			.utilfoge-gp-injected-header {
-				border-bottom: 1px solid var(--gp-hairline, #ebebea);
-				color: var(--gp-text-heading, #111112);
+				border-bottom: 1px solid #dcdcde;
+				color: #1d2327;
 				font-size: 14px;
 				font-weight: 600;
 				margin: 0;
-				padding: 16px 24px;
+				padding: 14px 20px;
 			}
 			.utilfoge-gp-injected-content {
-				padding: 24px;
+				padding: 20px;
 			}
 			.utilfoge-injected-grid {
 				display: grid;
-				grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-				gap: 28px;
-			}
-			.utilfoge-gp-injected-box .button-primary,
-			.utilfoge-gp-injected-box .components-button.is-primary {
-				align-items: center;
-				background: var(--gp-accent, var(--wp-admin-theme-color, #3858e9)) !important;
-				border: 0 !important;
-				border-radius: 100px !important;
-				color: #fff !important;
-				display: inline-flex;
-				font-size: 13px !important;
-				font-weight: 500 !important;
-				height: 36px !important;
-				line-height: 1 !important;
-				padding: 0 20px !important;
-				text-shadow: none !important;
-			}
-			.utilfoge-gp-injected-box input[type="file"] {
-				background: var(--gp-fill, #f5f5f7) !important;
-				border: 1px dashed var(--gp-outline, #d2d2d7) !important;
-				border-radius: var(--gp-radius-field, 10px) !important;
-				padding: 10px 12px !important;
-			}
-			.utilfoge-gp-injected-box select {
-				border: 1px solid var(--gp-outline, #d2d2d7) !important;
-				border-radius: var(--gp-radius-field, 10px) !important;
-				height: 40px !important;
-				padding: 0 12px !important;
+				grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+				gap: 24px;
 			}
 			@media (max-width: 782px) {
 				.utilfoge-injected-grid {
@@ -1580,7 +1511,7 @@ class UTILFOGE_Export_Import {
 				}
 				.utilfoge-injected-import-col {
 					border-left: none !important;
-					border-top: 1px solid var(--gp-hairline, #ebebea);
+					border-top: 1px solid #dcdcde;
 					padding-left: 0 !important;
 					padding-top: 20px;
 				}
@@ -1590,7 +1521,7 @@ class UTILFOGE_Export_Import {
 			<h2 class="utilfoge-gp-injected-header">
 				<?php
 				/* translators: %s: Content type label */
-				printf( esc_html__( 'Export / Import Utility for %s', 'utility-for-generatepress' ), esc_html( $ct['label'] ) );
+				printf( esc_html__( 'Parcel for %s', 'utility-for-generatepress' ), esc_html( $ct['label'] ) );
 				?>
 			</h2>
 
