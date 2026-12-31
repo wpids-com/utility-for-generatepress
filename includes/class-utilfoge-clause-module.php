@@ -303,7 +303,7 @@ class UTILFOGE_Clause_Module {
 				$user = wp_get_current_user();
 				return in_array( sanitize_key( $value ), (array) $user->roles, true );
 			case 'url_contains':
-				$uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
+				$uri = isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
 				return '' !== $value && false !== stripos( $uri, $value );
 			case 'language':
 				$target = strtolower( trim( $value ) );

@@ -418,7 +418,7 @@ class UTILFOGE_Snapshot {
 			return;
 		}
 		$placeholders = implode( ',', array_fill( 0, count( $keep ), '%s' ) );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $table is internal prefix-safe table name and $placeholders matches count($keep).
 		$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE snapshot_id NOT IN ({$placeholders})", $keep ) );
 	}
 }

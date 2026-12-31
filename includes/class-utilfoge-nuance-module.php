@@ -1671,6 +1671,7 @@ class UTILFOGE_Nuance_Module {
 				include $child_file;
 			} else {
 				ob_start();
+				// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Official GeneratePress theme hook.
 				do_action( 'generate_header' );
 				$hdr = trim( (string) ob_get_clean() );
 				if ( '' !== $hdr ) {
@@ -1684,6 +1685,7 @@ class UTILFOGE_Nuance_Module {
 			if ( ! $has_inlay && '' !== $child_file && file_exists( $child_file ) ) {
 				include $child_file;
 			} else {
+				// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Official GeneratePress theme hook.
 				do_action( 'generate_footer' );
 			}
 		} elseif ( 'sidebar' === $slug ) {
@@ -1708,6 +1710,7 @@ class UTILFOGE_Nuance_Module {
 			echo '</div>';
 		} else {
 			if ( $with_chrome ) {
+				// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Official GeneratePress theme hook.
 				do_action( 'generate_header' );
 			}
 			if ( ! $has_inlay && '' !== $child_file && file_exists( $child_file ) ) {
@@ -1716,6 +1719,7 @@ class UTILFOGE_Nuance_Module {
 				self::render_virtual_content_template( $slug );
 			}
 			if ( $with_chrome ) {
+				// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Official GeneratePress theme hook.
 				do_action( 'generate_footer' );
 			}
 		}
@@ -2064,7 +2068,7 @@ class UTILFOGE_Nuance_Module {
 		check_admin_referer( 'utilfoge_build_child_theme' );
 
 		$name     = isset( $_POST['child_name'] ) ? sanitize_text_field( wp_unslash( $_POST['child_name'] ) ) : '';
-		$raw_slug = isset( $_POST['child_slug'] ) ? (string) wp_unslash( $_POST['child_slug'] ) : $name;
+		$raw_slug = isset( $_POST['child_slug'] ) ? sanitize_title( wp_unslash( $_POST['child_slug'] ) ) : $name;
 		$slug     = sanitize_title( $raw_slug );
 		$activate = ! empty( $_POST['activate_now'] );
 
@@ -2207,7 +2211,7 @@ class UTILFOGE_Nuance_Module {
 		header( 'Content-Disposition: attachment; filename="' . $slug . '.zip"' );
 		header( 'Content-Length: ' . filesize( $tmp_zip ) );
 		readfile( $tmp_zip ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile
-		@unlink( $tmp_zip ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		wp_delete_file( $tmp_zip );
 		exit;
 	}
 
@@ -2339,8 +2343,10 @@ class UTILFOGE_Nuance_Module {
 				<?php else : ?>
 					<!-- Tab: Child Theme Builder (Build -> Activate) -->
 					<?php if ( 'activated' === $child_st ) : ?>
+						<?php /* translators: %s: child theme folder slug */ ?>
 						<div class="uf-notice-bar"><?php printf( esc_html__( 'Child theme "%s" built and activated. Your parent GeneratePress logo, menus, and Additional CSS were preserved.', 'utility-for-generatepress' ), esc_html( $child_slug ) ); ?></div>
 					<?php elseif ( 'built' === $child_st ) : ?>
+						<?php /* translators: %s: child theme folder slug */ ?>
 						<div class="uf-notice-bar"><?php printf( esc_html__( 'Child theme "%s" built successfully. Activate it under Appearance > Themes whenever ready.', 'utility-for-generatepress' ), esc_html( $child_slug ) ); ?></div>
 					<?php elseif ( 'exists' === $child_st ) : ?>
 						<div class="uf-notice-bar uf-notice-bar--error"><?php esc_html_e( 'A non-Utilfoge theme folder with that slug already exists. Choose a different slug so existing files are never overwritten.', 'utility-for-generatepress' ); ?></div>
@@ -2356,6 +2362,7 @@ class UTILFOGE_Nuance_Module {
 						<div class="uf-editor-card__header">
 							<div>
 								<h2 class="uf-editor-card__title"><?php esc_html_e( 'GeneratePress child theme builder', 'utility-for-generatepress' ); ?></h2>
+								<?php /* translators: %s: active WordPress theme name */ ?>
 								<p class="uf-editor-hint" style="margin-top:4px;"><?php printf( esc_html__( 'Active theme: %s. Build and activate a clean GeneratePress child theme with utilfoge-hooks/ ready for file-based PHP hooks.', 'utility-for-generatepress' ), esc_html( $theme->get( 'Name' ) . ( is_child_theme() ? ' (Child Theme)' : ' (Parent)' ) ) ); ?></p>
 							</div>
 						</div>

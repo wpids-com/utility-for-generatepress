@@ -633,7 +633,7 @@ class UTILFOGE_Font_Library {
 
 		$name     = isset( $_POST['font_name'] ) ? sanitize_text_field( wp_unslash( $_POST['font_name'] ) ) : '';
 		$category = isset( $_POST['font_category'] ) ? sanitize_key( wp_unslash( $_POST['font_category'] ) ) : 'sans-serif';
-		$weight   = isset( $_POST['font_weight'] ) ? preg_replace( '/[^0-9 ]/', '', (string) wp_unslash( $_POST['font_weight'] ) ) : '400';
+		$weight   = isset( $_POST['font_weight'] ) ? preg_replace( '/[^0-9 ]/', '', sanitize_text_field( wp_unslash( $_POST['font_weight'] ) ) ) : '400';
 		$style    = ( isset( $_POST['font_style'] ) && 'italic' === sanitize_key( wp_unslash( $_POST['font_style'] ) ) ) ? 'italic' : 'normal';
 		$sync_gp  = ! empty( $_POST['sync_gp'] );
 		$preload  = ! empty( $_POST['preload'] );

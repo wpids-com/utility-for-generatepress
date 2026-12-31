@@ -73,7 +73,7 @@ class UTILFOGE_Hook_Module {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		if ( isset( $_GET['inlay_type'] ) ) {
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			return self::normalize_type( wp_unslash( $_GET['inlay_type'] ) );
+			return self::normalize_type( sanitize_key( wp_unslash( $_GET['inlay_type'] ) ) );
 		}
 		return 'block';
 	}
@@ -354,6 +354,7 @@ class UTILFOGE_Hook_Module {
 				}
 			}
 		} elseif ( has_filter( 'wpml_active_languages' ) ) {
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Official WPML filter hook.
 			$wpml = apply_filters( 'wpml_active_languages', null );
 			if ( is_array( $wpml ) ) {
 				foreach ( $wpml as $code => $info ) {
@@ -378,6 +379,7 @@ class UTILFOGE_Hook_Module {
 			}
 		}
 		if ( has_filter( 'wpml_current_language' ) ) {
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Official WPML filter hook.
 			$lang = apply_filters( 'wpml_current_language', null );
 			if ( is_string( $lang ) && '' !== $lang ) {
 				return sanitize_key( $lang );
@@ -706,7 +708,7 @@ class UTILFOGE_Hook_Module {
 			update_post_meta( $post_id, '_utilfoge_layout_content_area', in_array( $ca, array( '', 'full-width', 'contained' ), true ) ? $ca : '' );
 		}
 		if ( isset( $_POST['utilfoge_layout_content_width'] ) ) {
-			$cw_raw = trim( (string) wp_unslash( $_POST['utilfoge_layout_content_width'] ) );
+			$cw_raw = sanitize_text_field( wp_unslash( $_POST['utilfoge_layout_content_width'] ) );
 			update_post_meta( $post_id, '_utilfoge_layout_content_width', '' !== $cw_raw ? (string) max( 300, min( 2560, absint( $cw_raw ) ) ) : '' );
 		}
 		$valid_disable = array_keys( self::get_disable_element_options() );
@@ -1836,7 +1838,7 @@ class UTILFOGE_Hook_Module {
 			return;
 		}
 
-		$type = isset( $_POST['utilfoge_inlay_type'] ) ? self::normalize_type( wp_unslash( $_POST['utilfoge_inlay_type'] ) ) : 'block';
+		$type = isset( $_POST['utilfoge_inlay_type'] ) ? self::normalize_type( sanitize_key( wp_unslash( $_POST['utilfoge_inlay_type'] ) ) ) : 'block';
 		update_post_meta( $post_id, '_utilfoge_inlay_type', $type );
 
 		if ( isset( $_POST['utilfoge_hook_name'] ) ) {
@@ -1889,7 +1891,7 @@ class UTILFOGE_Hook_Module {
 			update_post_meta( $post_id, '_utilfoge_layout_content_area', in_array( $ca, array( '', 'full-width', 'contained' ), true ) ? $ca : '' );
 		}
 		if ( isset( $_POST['utilfoge_layout_content_width'] ) ) {
-			$cw_raw = trim( (string) wp_unslash( $_POST['utilfoge_layout_content_width'] ) );
+			$cw_raw = sanitize_text_field( wp_unslash( $_POST['utilfoge_layout_content_width'] ) );
 			update_post_meta( $post_id, '_utilfoge_layout_content_width', '' !== $cw_raw ? (string) max( 300, min( 2560, absint( $cw_raw ) ) ) : '' );
 		}
 		$valid_disable = array_keys( self::get_disable_element_options() );

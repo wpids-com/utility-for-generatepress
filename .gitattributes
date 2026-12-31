@@ -1,2 +1,13 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Exclude dev/repo files from release archives (WordPress.org Plugin Check)
+.gitignore export-ignore
+.gitattributes export-ignore
+.github export-ignore
+AGENTS.md export-ignore
+VIBE.md export-ignore
+DOCUMENTATION.md export-ignore
+CHANGELOG.md export-ignore
+docs export-ignore
+scripts export-ignore

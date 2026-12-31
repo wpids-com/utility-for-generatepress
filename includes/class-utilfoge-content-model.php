@@ -422,7 +422,7 @@ class UTILFOGE_Content_Model {
 
 		$label    = isset( $_POST['cpt_label'] ) ? sanitize_text_field( wp_unslash( $_POST['cpt_label'] ) ) : '';
 		$singular = isset( $_POST['cpt_singular'] ) ? sanitize_text_field( wp_unslash( $_POST['cpt_singular'] ) ) : $label;
-		$raw_slug = isset( $_POST['cpt_slug'] ) && '' !== trim( (string) wp_unslash( $_POST['cpt_slug'] ) ) ? (string) wp_unslash( $_POST['cpt_slug'] ) : $label;
+		$raw_slug = isset( $_POST['cpt_slug'] ) && '' !== trim( sanitize_text_field( wp_unslash( $_POST['cpt_slug'] ) ) ) ? sanitize_text_field( wp_unslash( $_POST['cpt_slug'] ) ) : $label;
 		$slug     = sanitize_key( str_replace( '-', '_', sanitize_title( $raw_slug ) ) );
 
 		if ( '' === $slug ) {
@@ -455,7 +455,7 @@ class UTILFOGE_Content_Model {
 				'post_type'      => $slug,
 				'label'          => '' !== $label ? $label : ucfirst( $slug ),
 				'singular_label' => '' !== $singular ? $singular : ucfirst( $slug ),
-				'rewrite_slug'   => isset( $_POST['cpt_rewrite'] ) && '' !== trim( (string) wp_unslash( $_POST['cpt_rewrite'] ) ) ? sanitize_title( wp_unslash( $_POST['cpt_rewrite'] ) ) : $slug,
+				'rewrite_slug'   => isset( $_POST['cpt_rewrite'] ) && '' !== trim( sanitize_text_field( wp_unslash( $_POST['cpt_rewrite'] ) ) ) ? sanitize_title( wp_unslash( $_POST['cpt_rewrite'] ) ) : $slug,
 				'menu_icon'      => isset( $_POST['cpt_icon'] ) ? sanitize_text_field( wp_unslash( $_POST['cpt_icon'] ) ) : 'dashicons-admin-post',
 				'public'         => ! empty( $_POST['cpt_public'] ),
 				'has_archive'    => ! empty( $_POST['cpt_archive'] ),
@@ -497,7 +497,7 @@ class UTILFOGE_Content_Model {
 		check_admin_referer( 'utilfoge_save_facet_group_visual' );
 
 		$title    = isset( $_POST['fg_title'] ) ? sanitize_text_field( wp_unslash( $_POST['fg_title'] ) ) : '';
-		$raw_key  = isset( $_POST['fg_key'] ) && '' !== trim( (string) wp_unslash( $_POST['fg_key'] ) ) ? (string) wp_unslash( $_POST['fg_key'] ) : $title;
+		$raw_key  = isset( $_POST['fg_key'] ) && '' !== trim( sanitize_text_field( wp_unslash( $_POST['fg_key'] ) ) ) ? sanitize_text_field( wp_unslash( $_POST['fg_key'] ) ) : $title;
 		$key      = sanitize_key( str_replace( '-', '_', sanitize_title( $raw_key ) ) );
 		$pts      = isset( $_POST['fg_post_types'] ) && is_array( $_POST['fg_post_types'] ) ? array_map( 'sanitize_key', wp_unslash( $_POST['fg_post_types'] ) ) : array( 'page' );
 		$spec_ids = isset( $_POST['fg_specific_ids'] ) ? sanitize_text_field( wp_unslash( $_POST['fg_specific_ids'] ) ) : '';
@@ -592,7 +592,7 @@ class UTILFOGE_Content_Model {
 		check_admin_referer( 'utilfoge_save_option_page_visual' );
 
 		$title    = isset( $_POST['op_title'] ) ? sanitize_text_field( wp_unslash( $_POST['op_title'] ) ) : '';
-		$raw_slug = isset( $_POST['op_slug'] ) && '' !== trim( (string) wp_unslash( $_POST['op_slug'] ) ) ? (string) wp_unslash( $_POST['op_slug'] ) : $title;
+		$raw_slug = isset( $_POST['op_slug'] ) && '' !== trim( sanitize_text_field( wp_unslash( $_POST['op_slug'] ) ) ) ? sanitize_text_field( wp_unslash( $_POST['op_slug'] ) ) : $title;
 		$slug     = sanitize_key( str_replace( '-', '_', sanitize_title( $raw_slug ) ) );
 
 		if ( '' === $slug ) {
