@@ -23,7 +23,9 @@
 		},
 		elements: Array.isArray( data.elements ) ? data.elements : [],
 		themeTemplates: Array.isArray( data.themeTemplates ) ? data.themeTemplates : [],
-		activeTemplateSlug: ( Array.isArray( data.themeTemplates ) && data.themeTemplates.length > 0 ) ? data.themeTemplates[ 0 ].slug : 'front-page',
+		activeTemplateSlug: ( Array.isArray( data.themeTemplates ) && data.themeTemplates.length > 0 ) ? data.themeTemplates[ 0 ].slug : 'site-header',
+		tplWithChrome: false,
+		tplInspectOpen: false,
 		rules: Array.isArray( data.rules ) ? data.rules : [],
 		nuanceHash: data.nuanceHash || '',
 		editing: null,
@@ -528,6 +530,7 @@
 			+ '.be-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;}'
 			+ '.be-pill--unsynced{background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;}'
 			+ '.be-pill--cat{background:#f3f4f6;border:1px solid #e5e7eb;color:#4b5563;}'
+			+ '.be-pill--gb{background:#ecfdf5;border:1px solid #a7f3d0;color:#047857;}'
 			+ '.be-card__btns{display:flex;gap:6px;flex-wrap:wrap;}'
 			+ '.be-sm-btn{border:1px solid #d1d5db;background:#fff;color:#374151;font-size:12px;font-weight:500;padding:5px 10px;border-radius:5px;cursor:pointer;font-family:inherit;}'
 			+ '.be-sm-btn:hover{border-color:#9ca3af;background:#f9fafb;}'
@@ -562,10 +565,12 @@
 		}
 
 		var cards = state.elements.map( function ( el ) {
+			var isGbV2 = String( el.blocks || '' ).indexOf( 'wp:generateblocks/' ) !== -1;
 			return '<div class="be-card">'
 				+ '<div class="be-card__head">'
 				+   '<div class="be-card__title">'
 				+     '<strong>' + escHtml( el.label ) + '</strong>'
+				+     ( isGbV2 ? '<span class="be-pill be-pill--gb">GB v2</span>' : '' )
 				+     '<span class="be-pill be-pill--unsynced">Unsynced</span>'
 				+     '<span class="be-pill be-pill--cat">' + escHtml( el.category || 'Element' ) + '</span>'
 				+   '</div>'
@@ -581,6 +586,7 @@
 
 		return '<!doctype html><html><head><meta charset="utf-8">'
 			+ '<style>' + baseStyle + '</style>'
+			+ '<style id="uf-wb-canonical-fallback">' + compileCanonicalFallbackCss() + '</style>'
 			+ '<style id="uf-wb-live-css">' + compileLiveCss() + '</style>'
 			+ '</head><body>'
 			+ '<div class="be-list">' + cards + '</div>'
@@ -624,6 +630,90 @@
 		return state.themeTemplates[ 0 ] || null;
 	}
 
+	function buildTemplatePreviewUrl( tpl ) {
+		if ( ! tpl || ! tpl.preview_url ) return '';
+		var url = tpl.preview_url;
+		if ( state.tplWithChrome && tpl.is_content_template ) {
+			url += ( url.indexOf( '?' ) !== -1 ? '&' : '?' ) + 'ctx=1';
+		}
+		return url;
+	}
+
+	function removeTemplateOverlays() {
+		var oldBanner = document.getElementById( 'uf-tpl-override-banner' );
+		if ( oldBanner ) oldBanner.remove();
+		var oldDrawer = document.getElementById( 'uf-tpl-inspector-drawer' );
+		if ( oldDrawer ) oldDrawer.remove();
+	}
+
+	function renderTemplateOverlays( activeTpl, tplFrame ) {
+		removeTemplateOverlays();
+		if ( ! activeTpl || ! tplFrame || ! tplFrame.parentElement ) return;
+		var framesWrap = tplFrame.parentElement;
+
+		if ( activeTpl.source === 'inlay' && activeTpl.inlay_edit_url ) {
+			var banner = document.createElement( 'div' );
+			banner.id = 'uf-tpl-override-banner';
+			banner.className = 'uf-tpl-override-banner';
+			banner.innerHTML = '<span>This template is overridden by Inlay Element: <strong>' + escHtml( activeTpl.inlay_title || 'Inlay' ) + '</strong></span>'
+				+ '<a class="uf-tpl-override-link" href="' + escHtml( activeTpl.inlay_edit_url ) + '" target="_blank" rel="noopener">Edit Inlay</a>';
+			framesWrap.parentElement.insertBefore( banner, framesWrap );
+		}
+
+		if ( state.tplInspectOpen ) {
+			var drawer = document.createElement( 'div' );
+			drawer.id = 'uf-tpl-inspector-drawer';
+			drawer.className = 'uf-tpl-inspector';
+			var scaffoldBtn = activeTpl.has_child_file
+				? '<span class="uf-wb-status-pill is-active">Active in Child Theme</span>'
+				: ( activeTpl.can_scaffold
+					? '<button type="button" class="components-button is-primary" id="uf-tpl-scaffold-btn">Scaffold to Child Theme</button>'
+					: '<span class="uf-tpl-readonly-note">' + ( data.isReadOnly ? 'Read-only server (DISALLOW_FILE_MODS). Copy PHP to deploy via Git/SFTP.' : 'Activate a GeneratePress child theme to scaffold this file.' ) + '</span>' );
+			drawer.innerHTML = ''
+				+ '<div class="uf-tpl-inspector__head">'
+				+   '<div><strong>' + escHtml( activeTpl.child_file_rel || '' ) + '</strong><span>' + escHtml( activeTpl.has_child_file ? 'Loaded from Child Theme' : 'Starter Blueprint (read-only)' ) + '</span></div>'
+				+   '<div class="uf-tpl-inspector__actions">'
+				+     '<button type="button" class="components-button is-secondary" id="uf-tpl-copy-php">Copy PHP</button>'
+				+     scaffoldBtn
+				+     '<button type="button" class="components-button is-secondary" id="uf-tpl-close-inspect">Close</button>'
+				+   '</div>'
+				+ '</div>'
+				+ '<pre class="uf-tpl-inspector__code">' + escHtml( activeTpl.source_code || '' ) + '</pre>';
+			framesWrap.parentElement.insertBefore( drawer, framesWrap.nextSibling );
+
+			var closeBtn = document.getElementById( 'uf-tpl-close-inspect' );
+			if ( closeBtn ) {
+				closeBtn.addEventListener( 'click', function () {
+					state.tplInspectOpen = false;
+					renderCanvasLens();
+				} );
+			}
+			var copyBtn = document.getElementById( 'uf-tpl-copy-php' );
+			if ( copyBtn ) {
+				copyBtn.addEventListener( 'click', function () {
+					if ( navigator.clipboard ) navigator.clipboard.writeText( activeTpl.source_code || '' );
+					showToast( 'Copied ' + ( activeTpl.child_file_rel || 'template' ) + ' PHP.' );
+				} );
+			}
+			var scafBtn = document.getElementById( 'uf-tpl-scaffold-btn' );
+			if ( scafBtn ) {
+				scafBtn.addEventListener( 'click', function () {
+					scafBtn.disabled = true;
+					apiPost( data.scaffoldTemplatePath, { slug: activeTpl.slug } ).then( function ( res ) {
+						scafBtn.disabled = false;
+						if ( res && res.success && Array.isArray( res.themeTemplates ) ) {
+							state.themeTemplates = res.themeTemplates;
+							renderCanvasLens();
+							showToast( 'Created ' + activeTpl.child_file_rel + ' in child theme.' );
+						} else {
+							showToast( ( res && res.message ) ? res.message : 'Could not scaffold template file.', true );
+						}
+					} );
+				} );
+			}
+		}
+	}
+
 	function renderCanvasLens() {
 		var nuanceFrame = document.getElementById( 'uf-wb-nuance-frame' );
 		var tplFrame = document.getElementById( 'uf-wb-template-frame' );
@@ -641,6 +731,7 @@
 		} );
 
 		if ( state.canvasMode === 'site' ) {
+			removeTemplateOverlays();
 			if ( nuanceFrame ) nuanceFrame.hidden = true;
 			if ( tplFrame ) tplFrame.hidden = true;
 			if ( subbar ) subbar.hidden = true;
@@ -663,15 +754,18 @@
 			renderThemeTemplatesSubbar( subbar );
 			var activeTpl = getActiveTemplate();
 			if ( activeTpl && tplFrame ) {
-				if ( tplFrame.getAttribute( 'data-loaded-url' ) !== activeTpl.preview_url ) {
-					tplFrame.setAttribute( 'data-loaded-url', activeTpl.preview_url );
-					tplFrame.src = activeTpl.preview_url;
+				var targetUrl = buildTemplatePreviewUrl( activeTpl );
+				if ( tplFrame.getAttribute( 'data-loaded-url' ) !== targetUrl ) {
+					tplFrame.setAttribute( 'data-loaded-url', targetUrl );
+					tplFrame.src = targetUrl;
 				}
-				if ( urlBar ) urlBar.textContent = activeTpl.display_url + ' (' + activeTpl.label + ')';
+				if ( urlBar ) urlBar.textContent = activeTpl.display_url || ( data.siteDisplayUrl + ' (' + activeTpl.label + ')' );
+				renderTemplateOverlays( activeTpl, tplFrame );
 			}
 			return;
 		}
 
+		removeTemplateOverlays();
 		if ( tplFrame ) tplFrame.hidden = true;
 		if ( nuanceFrame ) nuanceFrame.hidden = false;
 
@@ -705,12 +799,29 @@
 		var activeTpl = getActiveTemplate();
 		var chips = state.themeTemplates.map( function ( tpl ) {
 			var cls = 'uf-wb-tpl-chip' + ( activeTpl && tpl.slug === activeTpl.slug ? ' is-active' : '' );
-			return '<button type="button" class="' + cls + '" data-tpl-slug="' + escHtml( tpl.slug ) + '">' + escHtml( tpl.label ) + '</button>';
+			var dotCls = tpl.source === 'inlay' ? 'is-inlay' : ( tpl.source === 'child_theme' ? 'is-child' : 'is-gp' );
+			return '<button type="button" class="' + cls + '" data-tpl-slug="' + escHtml( tpl.slug ) + '"><span class="uf-tpl-src-dot ' + dotCls + '"></span>' + escHtml( tpl.label ) + '</button>';
 		} ).join( '' );
 
+		var statusLabel = 'GP Default';
+		var statusCls = 'is-muted';
+		if ( activeTpl && activeTpl.source === 'inlay' ) {
+			statusLabel = 'Inlay Override';
+			statusCls = 'is-warn';
+		} else if ( activeTpl && activeTpl.source === 'child_theme' ) {
+			statusLabel = 'Child Theme PHP';
+			statusCls = 'is-active';
+		}
+
+		var chromeBtn = ( activeTpl && activeTpl.is_content_template )
+			? '<button type="button" class="uf-wb-tpl-chip' + ( state.tplWithChrome ? ' is-active' : '' ) + '" id="uf-tpl-chrome-toggle">Header/Footer</button>'
+			: '';
+
 		var statusHtml = activeTpl
-			? '<span class="uf-wb-status-pill ' + ( activeTpl.has_inlay ? 'is-active' : 'is-muted' ) + '">' + ( activeTpl.has_inlay ? 'Inlay Active' : 'GP Default' ) + '</span>'
-				+ '<a class="components-button is-secondary" href="' + escHtml( activeTpl.customize_url ) + '" target="_blank" rel="noopener">Customize with Inlay</a>'
+			? '<span class="uf-wb-status-pill ' + statusCls + '">' + escHtml( statusLabel ) + '</span>'
+				+ chromeBtn
+				+ '<button type="button" class="components-button is-secondary" id="uf-tpl-inspect-toggle">' + ( state.tplInspectOpen ? 'Hide PHP' : 'Inspect PHP' ) + '</button>'
+				+ '<a class="components-button is-secondary" href="' + escHtml( activeTpl.customize_url ) + '" target="_blank" rel="noopener">' + ( activeTpl.has_inlay ? 'Edit Inlay' : 'Override with Inlay' ) + '</a>'
 			: '';
 
 		subbar.hidden = false;
@@ -724,6 +835,20 @@
 				renderCanvasLens();
 			} );
 		} );
+		var chromeToggle = document.getElementById( 'uf-tpl-chrome-toggle' );
+		if ( chromeToggle ) {
+			chromeToggle.addEventListener( 'click', function () {
+				state.tplWithChrome = ! state.tplWithChrome;
+				renderCanvasLens();
+			} );
+		}
+		var inspectToggle = document.getElementById( 'uf-tpl-inspect-toggle' );
+		if ( inspectToggle ) {
+			inspectToggle.addEventListener( 'click', function () {
+				state.tplInspectOpen = ! state.tplInspectOpen;
+				renderCanvasLens();
+			} );
+		}
 	}
 
 	function refreshStyleBookFrame() {

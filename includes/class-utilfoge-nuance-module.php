@@ -368,14 +368,28 @@ class UTILFOGE_Nuance_Module {
 	 */
 	public function maybe_hide_admin_bar_in_preview( $show ) {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		if ( ! is_admin() && isset( $_GET['utilfoge_preview'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['utilfoge_preview'] ) ) ) {
+		if ( ! is_admin() && ( ( isset( $_GET['utilfoge_preview'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['utilfoge_preview'] ) ) ) || isset( $_GET['utilfoge_tpl_preview'] ) ) ) {
 			return false;
 		}
 		return $show;
 	}
 
 	/**
-	 * Default class-first Blocks Elements UI library.
+	 * Compile a native GenerateBlocks v2 class-first Blocks Element using UTILFOGE_GB_Block_Compiler.
+	 *
+	 * @param array  $nodes Nodes array.
+	 * @param string $seed  Seed prefix.
+	 * @return string
+	 */
+	private static function compile_gb_blocks( $nodes, $seed ) {
+		if ( class_exists( 'UTILFOGE_GB_Block_Compiler' ) ) {
+			return UTILFOGE_GB_Block_Compiler::compile( $nodes, $seed );
+		}
+		return '';
+	}
+
+	/**
+	 * Default class-first GenerateBlocks v2 Blocks Elements UI library.
 	 *
 	 * @return array<int, array>
 	 */
@@ -385,71 +399,312 @@ class UTILFOGE_Nuance_Module {
 				'slug'        => 'header',
 				'label'       => 'Header',
 				'category'    => 'Layout',
-				'description' => 'Responsive site header bar with brand slot and primary navigation CTA.',
-				'blocks'      => "<!-- wp:group {\"className\":\"section\",\"style\":{\"spacing\":{\"padding\":{\"top\":\"1rem\",\"bottom\":\"1rem\"}}}} -->\n<div class=\"wp-block-group section\"><div class=\"container\" style=\"display:flex;align-items:center;justify-content:space-between;gap:1.5rem;\"><strong>Brand Name</strong><nav style=\"display:flex;gap:1.25rem;\"><a href=\"/\">Home</a><a href=\"/services/\">Services</a><a href=\"/about/\">About</a></nav><a class=\"wpids-btn-primary\" href=\"/contact/\">Get Started</a></div></div>\n<!-- /wp:group -->",
+				'description' => 'Responsive site header bar using GenerateBlocks v2 and .wpids-nav.',
+				'blocks'      => self::compile_gb_blocks(
+					array(
+						array(
+							'type'     => 'element',
+							'tag'      => 'header',
+							'classes'  => array( 'wpids-nav' ),
+							'children' => array(
+								array(
+									'type'    => 'text',
+									'tag'     => 'a',
+									'content' => 'Brand Name',
+									'htmlAttrs' => array( 'href' => '/' ),
+								),
+								array(
+									'type'     => 'element',
+									'tag'      => 'nav',
+									'htmlAttrs' => array( 'aria-label' => 'Primary' ),
+									'children' => array(
+										array( 'type' => 'text', 'tag' => 'a', 'classes' => array( 'wpids-btn-link' ), 'content' => 'Services', 'htmlAttrs' => array( 'href' => '/services/' ) ),
+										array( 'type' => 'text', 'tag' => 'a', 'classes' => array( 'wpids-btn-link' ), 'content' => 'About', 'htmlAttrs' => array( 'href' => '/about/' ) ),
+									),
+								),
+								array(
+									'type'      => 'text',
+									'tag'       => 'a',
+									'classes'   => array( 'wpids-btn-primary', 'wpids-btn-sm' ),
+									'content'   => 'Get Started',
+									'htmlAttrs' => array( 'href' => '/contact/' ),
+								),
+							),
+						),
+					),
+					'uf-header'
+				),
 			),
 			array(
 				'slug'        => 'footer',
 				'label'       => 'Footer',
 				'category'    => 'Layout',
-				'description' => 'Clean 3-column classic footer using Nuance surface tokens.',
-				'blocks'      => "<!-- wp:group {\"className\":\"section\"} -->\n<div class=\"wp-block-group section\"><div class=\"container wpids-grid-3\"><div><h3>Brand Name</h3><p>Short positioning statement for your audience.</p></div><div><h3>Links</h3><p><a href=\"/about/\">About</a><br><a href=\"/services/\">Services</a></p></div><div><h3>Contact</h3><p><a href=\"/contact/\">Start a conversation</a></p></div></div></div>\n<!-- /wp:group -->",
+				'description' => 'Clean 3-column classic footer using GenerateBlocks v2 and .wpids-footer.',
+				'blocks'      => self::compile_gb_blocks(
+					array(
+						array(
+							'type'     => 'element',
+							'tag'      => 'footer',
+							'classes'  => array( 'wpids-footer' ),
+							'children' => array(
+								array(
+									'type'     => 'element',
+									'tag'      => 'div',
+									'classes'  => array( 'container', 'wpids-grid-3' ),
+									'children' => array(
+										array(
+											'type'     => 'element',
+											'tag'      => 'div',
+											'children' => array(
+												array( 'type' => 'text', 'tag' => 'h3', 'content' => 'Brand Name' ),
+												array( 'type' => 'text', 'tag' => 'p', 'content' => 'Short positioning statement for your audience.' ),
+											),
+										),
+										array(
+											'type'     => 'element',
+											'tag'      => 'div',
+											'children' => array(
+												array( 'type' => 'text', 'tag' => 'h3', 'content' => 'Links' ),
+												array( 'type' => 'text', 'tag' => 'a', 'classes' => array( 'wpids-btn-link' ), 'content' => 'About Us', 'htmlAttrs' => array( 'href' => '/about/' ) ),
+											),
+										),
+										array(
+											'type'     => 'element',
+											'tag'      => 'div',
+											'children' => array(
+												array( 'type' => 'text', 'tag' => 'h3', 'content' => 'Contact' ),
+												array( 'type' => 'text', 'tag' => 'a', 'classes' => array( 'wpids-btn-link' ), 'content' => 'Start a conversation', 'htmlAttrs' => array( 'href' => '/contact/' ) ),
+											),
+										),
+									),
+								),
+							),
+						),
+					),
+					'uf-footer'
+				),
 			),
 			array(
 				'slug'        => 'hero',
 				'label'       => 'Hero',
 				'category'    => 'Section',
-				'description' => 'High-clarity hero block with badge, fluid H1, lead copy, and dual CTAs.',
-				'blocks'      => "<!-- wp:group {\"className\":\"section\"} -->\n<div class=\"wp-block-group section\"><div class=\"container\"><span class=\"wpids-badge\">New Release</span><h1 style=\"font-size:var(--fs-h1);margin-top:0.75rem;\">Build fast, class-first WordPress sites</h1><p style=\"font-size:var(--fs-body);max-width:58ch;color:var(--contrast-2);\">Deliver sharp typography, accessible contrast, and reusable sections using shared Design System tokens.</p><div style=\"display:flex;gap:0.75rem;flex-wrap:wrap;margin-top:1.5rem;\"><a class=\"wpids-btn-primary\" href=\"/contact/\">Start Building</a><a class=\"wpids-btn-ghost\" href=\"/docs/\">Explore Docs</a></div></div></div>\n<!-- /wp:group -->",
+				'description' => 'Class-first hero built with GenerateBlocks v2, badge, H1, lead, and dual CTAs.',
+				'blocks'      => self::compile_gb_blocks(
+					array(
+						array(
+							'type'     => 'element',
+							'tag'      => 'section',
+							'classes'  => array( 'section' ),
+							'children' => array(
+								array(
+									'type'     => 'element',
+									'tag'      => 'div',
+									'classes'  => array( 'container' ),
+									'children' => array(
+										array( 'type' => 'text', 'tag' => 'span', 'classes' => array( 'wpids-badge-accent' ), 'content' => 'New Release' ),
+										array( 'type' => 'text', 'tag' => 'h1', 'content' => 'Build fast, class-first WordPress sites' ),
+										array( 'type' => 'text', 'tag' => 'p', 'content' => 'Deliver sharp typography, accessible contrast, and reusable sections using shared Design System tokens.' ),
+										array(
+											'type'     => 'element',
+											'tag'      => 'div',
+											'children' => array(
+												array( 'type' => 'text', 'tag' => 'a', 'classes' => array( 'wpids-btn-primary' ), 'content' => 'Start Building', 'htmlAttrs' => array( 'href' => '/contact/' ) ),
+												array( 'type' => 'text', 'tag' => 'a', 'classes' => array( 'wpids-btn-ghost' ), 'content' => 'Explore Docs', 'htmlAttrs' => array( 'href' => '/docs/' ) ),
+											),
+										),
+									),
+								),
+							),
+						),
+					),
+					'uf-hero'
+				),
 			),
 			array(
 				'slug'        => 'button',
 				'label'       => 'Button',
 				'category'    => 'Element',
-				'description' => 'Primary and ghost button pair powered by .wpids-btn-primary and .wpids-btn-ghost.',
-				'blocks'      => "<!-- wp:html -->\n<div style=\"display:flex;gap:0.75rem;flex-wrap:wrap;\"><a class=\"wpids-btn-primary\" href=\"#\">Primary Action</a><a class=\"wpids-btn-ghost\" href=\"#\">Secondary Action</a></div>\n<!-- /wp:html -->",
+				'description' => 'Primary and ghost button pair built with GenerateBlocks v2 Text blocks.',
+				'blocks'      => self::compile_gb_blocks(
+					array(
+						array(
+							'type'     => 'element',
+							'tag'      => 'div',
+							'children' => array(
+								array( 'type' => 'text', 'tag' => 'a', 'classes' => array( 'wpids-btn-primary' ), 'content' => 'Primary Action', 'htmlAttrs' => array( 'href' => '/contact/' ) ),
+								array( 'type' => 'text', 'tag' => 'a', 'classes' => array( 'wpids-btn-ghost' ), 'content' => 'Secondary Action', 'htmlAttrs' => array( 'href' => '/services/' ) ),
+							),
+						),
+					),
+					'uf-button'
+				),
 			),
 			array(
 				'slug'        => 'card',
 				'label'       => 'Card',
 				'category'    => 'Element',
-				'description' => 'Reusable bordered content card using .wpids-card and token radii.',
-				'blocks'      => "<!-- wp:group {\"className\":\"wpids-card\"} -->\n<div class=\"wp-block-group wpids-card\"><h3>Card Title</h3><p>Concise supporting description highlighting a single core benefit or deliverable.</p><a class=\"wpids-btn-ghost\" href=\"#\">Learn more</a></div>\n<!-- /wp:group -->",
+				'description' => 'Reusable bordered content card built with GenerateBlocks v2 and .wpids-card.',
+				'blocks'      => self::compile_gb_blocks(
+					array(
+						array(
+							'type'     => 'element',
+							'tag'      => 'article',
+							'classes'  => array( 'wpids-card' ),
+							'children' => array(
+								array( 'type' => 'text', 'tag' => 'h3', 'content' => 'Card Title' ),
+								array( 'type' => 'text', 'tag' => 'p', 'content' => 'Concise supporting description highlighting a single core benefit or deliverable.' ),
+								array( 'type' => 'text', 'tag' => 'a', 'classes' => array( 'wpids-btn-ghost', 'wpids-btn-sm' ), 'content' => 'Learn more', 'htmlAttrs' => array( 'href' => '/services/' ) ),
+							),
+						),
+					),
+					'uf-card'
+				),
 			),
 			array(
 				'slug'        => 'feature-grid',
 				'label'       => 'Feature Grid',
 				'category'    => 'Section',
-				'description' => 'Responsive 3-column feature card grid using .wpids-grid-3.',
-				'blocks'      => "<!-- wp:group {\"className\":\"section\"} -->\n<div class=\"wp-block-group section\"><div class=\"container\"><h2 style=\"font-size:var(--fs-h2);\">Core Capabilities</h2><div class=\"wpids-grid-3\" style=\"margin-top:1.5rem;\"><div class=\"wpids-card\"><h3>Consistent Tokens</h3><p>Keep colors, typography, and spacing unified across every page.</p></div><div class=\"wpids-card\"><h3>Lean Output</h3><p>Ship semantic markup with minimal DOM depth and fast rendering.</p></div><div class=\"wpids-card\"><h3>AI Ready</h3><p>Expose exact rules and classes via the Nuance manifest.</p></div></div></div></div>\n<!-- /wp:group -->",
+				'description' => 'Responsive 3-column feature grid using GenerateBlocks v2 and .wpids-grid-3.',
+				'blocks'      => self::compile_gb_blocks(
+					array(
+						array(
+							'type'     => 'element',
+							'tag'      => 'section',
+							'classes'  => array( 'section' ),
+							'children' => array(
+								array(
+									'type'     => 'element',
+									'tag'      => 'div',
+									'classes'  => array( 'container' ),
+									'children' => array(
+										array( 'type' => 'text', 'tag' => 'h2', 'content' => 'Core Capabilities' ),
+										array(
+											'type'     => 'element',
+											'tag'      => 'div',
+											'classes'  => array( 'wpids-grid-3' ),
+											'children' => array(
+												array(
+													'type'     => 'element',
+													'tag'      => 'div',
+													'classes'  => array( 'wpids-card' ),
+													'children' => array(
+														array( 'type' => 'text', 'tag' => 'h3', 'content' => 'Consistent Tokens' ),
+														array( 'type' => 'text', 'tag' => 'p', 'content' => 'Keep colors, typography, and spacing unified across every page.' ),
+													),
+												),
+												array(
+													'type'     => 'element',
+													'tag'      => 'div',
+													'classes'  => array( 'wpids-card' ),
+													'children' => array(
+														array( 'type' => 'text', 'tag' => 'h3', 'content' => 'Lean Output' ),
+														array( 'type' => 'text', 'tag' => 'p', 'content' => 'Ship semantic markup with minimal DOM depth and fast rendering.' ),
+													),
+												),
+												array(
+													'type'     => 'element',
+													'tag'      => 'div',
+													'classes'  => array( 'wpids-card' ),
+													'children' => array(
+														array( 'type' => 'text', 'tag' => 'h3', 'content' => 'AI Ready' ),
+														array( 'type' => 'text', 'tag' => 'p', 'content' => 'Expose exact rules and classes via the Nuance manifest.' ),
+													),
+												),
+											),
+										),
+									),
+								),
+							),
+						),
+					),
+					'uf-grid'
+				),
 			),
 			array(
 				'slug'        => 'pricing',
 				'label'       => 'Pricing',
 				'category'    => 'Section',
-				'description' => '3-tier pricing comparison grid with clear hierarchy and primary CTA.',
-				'blocks'      => "<!-- wp:group {\"className\":\"section\"} -->\n<div class=\"wp-block-group section\"><div class=\"container\"><div class=\"wpids-grid-3\"><div class=\"wpids-card\"><span class=\"wpids-badge\">Starter</span><h3>\$29/mo</h3><p>Essential setup for focused single-site launches.</p><a class=\"wpids-btn-ghost\" href=\"#\">Choose Starter</a></div><div class=\"wpids-card\" style=\"border-color:var(--accent);\"><span class=\"wpids-badge\">Growth</span><h3>\$79/mo</h3><p>Full workflow suite for scaling content teams.</p><a class=\"wpids-btn-primary\" href=\"#\">Choose Growth</a></div><div class=\"wpids-card\"><span class=\"wpids-badge\">Studio</span><h3>\$149/mo</h3><p>Multi-site governance and priority support.</p><a class=\"wpids-btn-ghost\" href=\"#\">Choose Studio</a></div></div></div></div>\n<!-- /wp:group -->",
-			),
-			array(
-				'slug'        => 'form',
-				'label'       => 'Form',
-				'category'    => 'Element',
-				'description' => 'Accessible contact form layout ready for your form action or plugin hook.',
-				'blocks'      => "<!-- wp:html -->\n<form class=\"wpids-card\" style=\"display:grid;gap:1rem;max-width:560px;\"><label>Name<input type=\"text\" name=\"name\" style=\"width:100%;padding:0.65rem 0.75rem;border:1px solid #d1d5db;border-radius:8px;margin-top:0.25rem;\" /></label><label>Email<input type=\"email\" name=\"email\" style=\"width:100%;padding:0.65rem 0.75rem;border:1px solid #d1d5db;border-radius:8px;margin-top:0.25rem;\" /></label><label>Message<textarea name=\"message\" rows=\"4\" style=\"width:100%;padding:0.65rem 0.75rem;border:1px solid #d1d5db;border-radius:8px;margin-top:0.25rem;\"></textarea></label><button type=\"submit\" class=\"wpids-btn-primary\">Send Message</button></form>\n<!-- /wp:html -->",
-			),
-			array(
-				'slug'        => 'faq',
-				'label'       => 'FAQ',
-				'category'    => 'Section',
-				'description' => 'Semantic HTML details/summary accordion with zero JavaScript overhead.',
-				'blocks'      => "<!-- wp:group {\"className\":\"section\"} -->\n<div class=\"wp-block-group section\"><div class=\"container\" style=\"max-width:780px;\"><h2 style=\"font-size:var(--fs-h2);\">Frequently Asked Questions</h2><details class=\"wpids-card\" style=\"margin-top:1rem;\"><summary style=\"font-weight:600;cursor:pointer;\">How do global classes stay consistent?</summary><p style=\"margin-top:0.75rem;\">All reusable styles are defined once in Lexicon and referenced across blocks.</p></details><details class=\"wpids-card\" style=\"margin-top:0.75rem;\"><summary style=\"font-weight:600;cursor:pointer;\">Can I customize tokens later?</summary><p style=\"margin-top:0.75rem;\">Yes. Updating a token updates every component referencing var(--token).</p></details></div></div>\n<!-- /wp:group -->",
+				'description' => '3-tier pricing comparison grid using GenerateBlocks v2 and .wpids-grid-3.',
+				'blocks'      => self::compile_gb_blocks(
+					array(
+						array(
+							'type'     => 'element',
+							'tag'      => 'section',
+							'classes'  => array( 'section' ),
+							'children' => array(
+								array(
+									'type'     => 'element',
+									'tag'      => 'div',
+									'classes'  => array( 'container', 'wpids-grid-3' ),
+									'children' => array(
+										array(
+											'type'     => 'element',
+											'tag'      => 'div',
+											'classes'  => array( 'wpids-card' ),
+											'children' => array(
+												array( 'type' => 'text', 'tag' => 'span', 'classes' => array( 'wpids-badge' ), 'content' => 'Starter' ),
+												array( 'type' => 'text', 'tag' => 'h3', 'content' => '$29/mo' ),
+												array( 'type' => 'text', 'tag' => 'p', 'content' => 'Essential setup for focused single-site launches.' ),
+												array( 'type' => 'text', 'tag' => 'a', 'classes' => array( 'wpids-btn-ghost', 'wpids-btn-sm' ), 'content' => 'Choose Starter', 'htmlAttrs' => array( 'href' => '/contact/' ) ),
+											),
+										),
+										array(
+											'type'     => 'element',
+											'tag'      => 'div',
+											'classes'  => array( 'wpids-card' ),
+											'children' => array(
+												array( 'type' => 'text', 'tag' => 'span', 'classes' => array( 'wpids-badge-accent' ), 'content' => 'Growth' ),
+												array( 'type' => 'text', 'tag' => 'h3', 'content' => '$79/mo' ),
+												array( 'type' => 'text', 'tag' => 'p', 'content' => 'Full workflow suite for scaling content teams.' ),
+												array( 'type' => 'text', 'tag' => 'a', 'classes' => array( 'wpids-btn-primary', 'wpids-btn-sm' ), 'content' => 'Choose Growth', 'htmlAttrs' => array( 'href' => '/contact/' ) ),
+											),
+										),
+										array(
+											'type'     => 'element',
+											'tag'      => 'div',
+											'classes'  => array( 'wpids-card' ),
+											'children' => array(
+												array( 'type' => 'text', 'tag' => 'span', 'classes' => array( 'wpids-badge' ), 'content' => 'Studio' ),
+												array( 'type' => 'text', 'tag' => 'h3', 'content' => '$149/mo' ),
+												array( 'type' => 'text', 'tag' => 'p', 'content' => 'Multi-site governance and priority support.' ),
+												array( 'type' => 'text', 'tag' => 'a', 'classes' => array( 'wpids-btn-ghost', 'wpids-btn-sm' ), 'content' => 'Choose Studio', 'htmlAttrs' => array( 'href' => '/contact/' ) ),
+											),
+										),
+									),
+								),
+							),
+						),
+					),
+					'uf-pricing'
+				),
 			),
 			array(
 				'slug'        => 'cta',
 				'label'       => 'CTA',
 				'category'    => 'Section',
-				'description' => 'Focused call-to-action banner converting readers with one strong action.',
-				'blocks'      => "<!-- wp:group {\"className\":\"section\"} -->\n<div class=\"wp-block-group section\"><div class=\"container wpids-card\" style=\"display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1.5rem;\"><div><h2 style=\"font-size:var(--fs-h2);margin:0;\">Ready to launch your next page?</h2><p style=\"margin:0.5rem 0 0;color:var(--contrast-2);\">Start from clean, token-backed components and ship with confidence.</p></div><a class=\"wpids-btn-primary\" href=\"/contact/\">Get Started</a></div></div>\n<!-- /wp:group -->",
+				'description' => 'Focused call-to-action banner using GenerateBlocks v2 and .wpids-card.',
+				'blocks'      => self::compile_gb_blocks(
+					array(
+						array(
+							'type'     => 'element',
+							'tag'      => 'section',
+							'classes'  => array( 'section' ),
+							'children' => array(
+								array(
+									'type'     => 'element',
+									'tag'      => 'div',
+									'classes'  => array( 'container', 'wpids-card' ),
+									'children' => array(
+										array( 'type' => 'text', 'tag' => 'h2', 'content' => 'Ready to launch your next page?' ),
+										array( 'type' => 'text', 'tag' => 'p', 'content' => 'Start from clean, token-backed components and ship with confidence.' ),
+										array( 'type' => 'text', 'tag' => 'a', 'classes' => array( 'wpids-btn-primary' ), 'content' => 'Get Started', 'htmlAttrs' => array( 'href' => '/contact/' ) ),
+									),
+								),
+							),
+						),
+					),
+					'uf-cta'
+				),
 			),
 		);
 	}
@@ -517,7 +772,7 @@ class UTILFOGE_Nuance_Module {
 	 * @return array<int, array> Updated Blocks Elements list.
 	 */
 	public static function install_starter_elements() {
-		$starters = array_slice( self::get_default_components(), 0, 6 );
+		$starters = array_slice( self::get_default_components(), 0, 8 );
 		foreach ( $starters as $item ) {
 			$existing = get_posts(
 				array(
@@ -553,50 +808,55 @@ class UTILFOGE_Nuance_Module {
 	}
 
 	/**
-	 * Resolve live preview URLs & Inlay override status for Classic GeneratePress Theme Templates.
+	 * Return path to the active Child Theme `utilfoge-templates/` directory.
 	 *
-	 * @return array<int, array>
+	 * @return string Empty string when no child theme is active.
 	 */
-	public static function get_theme_template_previews() {
-		$home_url = home_url( '/' );
-
-		$latest_post = get_posts( array( 'post_type' => 'post', 'post_status' => 'publish', 'posts_per_page' => 1, 'fields' => 'ids' ) );
-		$post_url    = ! empty( $latest_post ) ? get_permalink( $latest_post[0] ) : $home_url;
-
-		$front_id    = (int) get_option( 'page_on_front', 0 );
-		$sample_page = get_posts(
-			array(
-				'post_type'      => 'page',
-				'post_status'    => 'publish',
-				'posts_per_page' => 1,
-				'post__not_in'   => $front_id ? array( $front_id ) : array(),
-				'fields'         => 'ids',
-			)
-		);
-		$page_url = ! empty( $sample_page ) ? get_permalink( $sample_page[0] ) : $home_url;
-
-		$blog_id     = (int) get_option( 'page_for_posts', 0 );
-		$archive_url = $blog_id ? get_permalink( $blog_id ) : '';
-		if ( ! $archive_url ) {
-			$cats        = get_categories( array( 'number' => 1 ) );
-			$archive_url = ( ! empty( $cats ) && ! is_wp_error( $cats ) ) ? get_category_link( $cats[0]->term_id ) : $home_url;
+	public static function get_child_template_dir() {
+		if ( ! function_exists( 'is_child_theme' ) || ! is_child_theme() ) {
+			return '';
 		}
+		return trailingslashit( get_stylesheet_directory() ) . 'utilfoge-templates/';
+	}
 
-		$search_url = add_query_arg( 's', 'a', $home_url );
-		$not_found  = home_url( '/utilfoge-preview-404-template/' );
+	/**
+	 * Return whitelisted starter PHP+HTML+CSS blueprint for a Theme Template slug.
+	 *
+	 * @param string $slug Template slug.
+	 * @return string Empty string for unknown slugs.
+	 */
+	public static function get_template_blueprint_php( $slug ) {
+		$slug = sanitize_key( (string) $slug );
+		switch ( $slug ) {
+			case 'site-header':
+				return "<?php\n/**\n * Utilfoge Child Theme Template: Site Header\n * Hook: generate_header (automatically yields to Inlay Element if active)\n */\nif ( ! defined( 'ABSPATH' ) ) {\n\texit;\n}\n?>\n<header class=\"site-header wpids-nav\" aria-label=\"Site Header\">\n\t<div class=\"container\" style=\"display:flex;align-items:center;justify-content:space-between;gap:1.5rem;\">\n\t\t<a href=\"/\" style=\"font-weight:700;font-size:1.1rem;color:var(--contrast);text-decoration:none;\"><?php echo esc_html( get_bloginfo( 'name' ) ); ?></a>\n\t\t<nav aria-label=\"Primary\" style=\"display:flex;gap:1.25rem;align-items:center;\">\n\t\t\t<?php\n\t\t\tif ( has_nav_menu( 'primary' ) ) {\n\t\t\t\twp_nav_menu( array( 'theme_location' => 'primary', 'container' => false, 'fallback_cb' => false, 'depth' => 1 ) );\n\t\t\t} else {\n\t\t\t\techo '<a class=\"wpids-btn-link\" href=\"/\">Home</a>';\n\t\t\t\techo '<a class=\"wpids-btn-link\" href=\"/services/\">Services</a>';\n\t\t\t\techo '<a class=\"wpids-btn-link\" href=\"/about/\">About</a>';\n\t\t\t}\n\t\t\t?>\n\t\t</nav>\n\t\t<a class=\"wpids-btn-primary wpids-btn-sm\" href=\"/contact/\">Get Started</a>\n\t</div>\n</header>\n";
+			case 'site-footer':
+				return "<?php\n/**\n * Utilfoge Child Theme Template: Site Footer\n * Hook: generate_footer (automatically yields to Inlay Element if active)\n */\nif ( ! defined( 'ABSPATH' ) ) {\n\texit;\n}\n?>\n<footer class=\"site-footer wpids-footer\" aria-label=\"Site Footer\">\n\t<div class=\"container\">\n\t\t<div class=\"wpids-grid-3\">\n\t\t\t<div><strong><?php echo esc_html( get_bloginfo( 'name' ) ); ?></strong><p style=\"margin-top:0.5rem;\"><?php echo esc_html( get_bloginfo( 'description' ) ?: 'Built with GeneratePress and Utilfoge Foundry.' ); ?></p></div>\n\t\t\t<div><strong>Navigation</strong><p style=\"margin-top:0.5rem;\"><a class=\"wpids-btn-link\" href=\"/\">Home</a><br><a class=\"wpids-btn-link\" href=\"/about/\">About</a></p></div>\n\t\t\t<div><strong>Contact</strong><p style=\"margin-top:0.5rem;\"><a class=\"wpids-btn-link\" href=\"/contact/\">Start a conversation</a></p></div>\n\t\t</div>\n\t\t<p style=\"margin:1.5rem 0 0;padding-top:1rem;border-top:1px solid var(--border);font-size:var(--fs-sm);\">&copy; <?php echo esc_html( gmdate( 'Y' ) . ' ' . get_bloginfo( 'name' ) ); ?></p>\n\t</div>\n</footer>\n";
+			case 'front-page':
+				return "<?php\n/**\n * Utilfoge Child Theme Template: Front Page\n */\nif ( ! defined( 'ABSPATH' ) ) {\n\texit;\n}\n?>\n<main class=\"section\">\n\t<div class=\"container\">\n\t\t<span class=\"wpids-badge-accent\">Homepage Blueprint</span>\n\t\t<h1 style=\"font-size:var(--fs-h1);margin:0.75rem 0;\">Deliver fast, structured WordPress sites</h1>\n\t\t<p style=\"font-size:var(--fs-lead);max-width:58ch;color:var(--contrast-2);\">Replace this template in your child theme or override it with an Inlay Element.</p>\n\t\t<div style=\"display:flex;gap:0.75rem;flex-wrap:wrap;margin-top:1.5rem;\">\n\t\t\t<a class=\"wpids-btn-primary\" href=\"/contact/\">Primary CTA</a>\n\t\t\t<a class=\"wpids-btn-ghost\" href=\"/services/\">Learn More</a>\n\t\t</div>\n\t</div>\n</main>\n";
+			case 'page':
+				return "<?php\n/**\n * Utilfoge Child Theme Template: Page\n */\nif ( ! defined( 'ABSPATH' ) ) {\n\texit;\n}\n?>\n<article class=\"section\">\n\t<div class=\"container\" style=\"max-width:780px;\">\n\t\t<h1 style=\"font-size:var(--fs-h1);margin:0 0 1rem;\"><?php echo esc_html( get_the_title() ?: 'Standard Page Title' ); ?></h1>\n\t\t<div class=\"entry-content\" style=\"font-size:var(--fs-body);line-height:1.7;\">\n\t\t\t<?php the_content(); ?>\n\t\t</div>\n\t</div>\n</article>\n";
+			case 'single-post':
+				return "<?php\n/**\n * Utilfoge Child Theme Template: Single Post\n */\nif ( ! defined( 'ABSPATH' ) ) {\n\texit;\n}\n?>\n<article class=\"section\">\n\t<div class=\"container\" style=\"max-width:760px;\">\n\t\t<span class=\"wpids-badge\">Article</span>\n\t\t<h1 style=\"font-size:var(--fs-h1);margin:0.75rem 0 0.5rem;\"><?php echo esc_html( get_the_title() ?: 'Sample Article Title' ); ?></h1>\n\t\t<p style=\"font-size:var(--fs-sm);color:var(--contrast-3);margin:0 0 1.5rem;\">Published <?php echo esc_html( get_the_date() ?: gmdate( 'M j, Y' ) ); ?></p>\n\t\t<div class=\"entry-content\" style=\"font-size:var(--fs-body);line-height:1.75;\">\n\t\t\t<?php the_content(); ?>\n\t\t</div>\n\t</div>\n</article>\n";
+			case 'archive':
+				return "<?php\n/**\n * Utilfoge Child Theme Template: Archive / Blog Loop\n */\nif ( ! defined( 'ABSPATH' ) ) {\n\texit;\n}\n?>\n<section class=\"section\">\n\t<div class=\"container\">\n\t\t<h1 style=\"font-size:var(--fs-h2);margin:0 0 1.5rem;\"><?php echo esc_html( get_the_archive_title() ?: 'Latest Articles' ); ?></h1>\n\t\t<div class=\"wpids-grid-3\">\n\t\t\t<?php while ( have_posts() ) : the_post(); ?>\n\t\t\t\t<article class=\"wpids-card\">\n\t\t\t\t\t<h2 style=\"font-size:var(--fs-h4);margin:0 0 0.5rem;\"><a href=\"<?php the_permalink(); ?>\" style=\"color:var(--contrast);text-decoration:none;\"><?php the_title(); ?></a></h2>\n\t\t\t\t\t<p style=\"font-size:var(--fs-sm);color:var(--contrast-2);\"><?php echo esc_html( get_the_excerpt() ); ?></p>\n\t\t\t\t</article>\n\t\t\t<?php endwhile; ?>\n\t\t</div>\n\t</div>\n</section>\n";
+			case 'search':
+				return "<?php\n/**\n * Utilfoge Child Theme Template: Search Results\n */\nif ( ! defined( 'ABSPATH' ) ) {\n\texit;\n}\n?>\n<section class=\"section\">\n\t<div class=\"container\" style=\"max-width:780px;\">\n\t\t<h1 style=\"font-size:var(--fs-h2);margin:0 0 1rem;\">Search results</h1>\n\t\t<?php get_search_form(); ?>\n\t</div>\n</section>\n";
+			case '404':
+				return "<?php\n/**\n * Utilfoge Child Theme Template: 404 Not Found\n */\nif ( ! defined( 'ABSPATH' ) ) {\n\texit;\n}\n?>\n<section class=\"section\">\n\t<div class=\"container\" style=\"max-width:640px;text-align:center;\">\n\t\t<span class=\"wpids-badge-accent\">404</span>\n\t\t<h1 style=\"font-size:var(--fs-h1);margin:0.75rem 0;\">Page not found</h1>\n\t\t<p style=\"color:var(--contrast-2);margin:0 0 1.5rem;\">The page you requested could not be located. Try returning home.</p>\n\t\t<a class=\"wpids-btn-primary\" href=\"/\">Back to Home</a>\n\t</div>\n</section>\n";
+			case 'sidebar':
+				return "<?php\n/**\n * Utilfoge Child Theme Template: Sidebar\n */\nif ( ! defined( 'ABSPATH' ) ) {\n\texit;\n}\n?>\n<aside class=\"wpids-card\" aria-label=\"Sidebar\">\n\t<h3 style=\"margin:0 0 0.75rem;\">Stay Updated</h3>\n\t<p style=\"font-size:var(--fs-sm);color:var(--contrast-2);margin:0 0 1rem;\">Get concise guides and product notes in your inbox.</p>\n\t<a class=\"wpids-btn-primary wpids-btn-sm\" href=\"/contact/\">Subscribe</a>\n</aside>\n";
+			default:
+				return '';
+		}
+	}
 
-		$url_map = array(
-			'front-page'  => $home_url,
-			'page'        => $page_url,
-			'single-post' => $post_url,
-			'archive'     => $archive_url,
-			'search'      => $search_url,
-			'404'         => $not_found,
-			'site-header' => $home_url,
-			'site-footer' => $home_url,
-			'sidebar'     => $post_url,
-		);
-
+	/**
+	 * Resolve active Inlay posts mapped by hook name.
+	 *
+	 * @return array<string, array>
+	 */
+	private static function get_active_inlays_by_hook() {
 		$active_inlays = array();
 		if ( class_exists( 'UTILFOGE_Hook_Module' ) ) {
 			$inlay_posts = get_posts(
@@ -610,28 +870,69 @@ class UTILFOGE_Nuance_Module {
 			foreach ( $inlay_posts as $ip ) {
 				$hk = (string) get_post_meta( $ip->ID, '_utilfoge_hook_name', true );
 				if ( '' !== $hk && ! isset( $active_inlays[ $hk ] ) ) {
-					$active_inlays[ $hk ] = (int) $ip->ID;
+					$active_inlays[ $hk ] = array(
+						'id'    => (int) $ip->ID,
+						'title' => $ip->post_title ?: __( 'Untitled Inlay', 'utility-for-generatepress' ),
+					);
 				}
 			}
 		}
+		return $active_inlays;
+	}
+
+	/**
+	 * Resolve isolated preview URLs, Child Theme PHP status, and Inlay precedence
+	 * for Classic GeneratePress Theme Templates.
+	 *
+	 * @return array<int, array>
+	 */
+	public static function get_theme_template_previews() {
+		$active_inlays = self::get_active_inlays_by_hook();
+		$child_dir     = self::get_child_template_dir();
+		$can_scaffold  = ( '' !== $child_dir ) && ! ( defined( 'DISALLOW_FILE_MODS' ) && DISALLOW_FILE_MODS );
+		$nonce         = wp_create_nonce( 'utilfoge_tpl_preview' );
+		$content_slugs = array( 'front-page', 'page', 'single-post', 'archive', 'search', '404' );
 
 		$out = array();
 		foreach ( self::get_theme_templates() as $tpl ) {
-			$hook_key   = $tpl['hook'];
-			$inlay_id   = $active_inlays[ $hook_key ] ?? 0;
-			$preview    = $url_map[ $tpl['slug'] ] ?? $home_url;
-			$action_url = $inlay_id
-				? admin_url( 'post.php?post=' . $inlay_id . '&action=edit' )
-				: admin_url( 'post-new.php?post_type=' . UTILFOGE_Hook_Module::POST_TYPE . '&inlay_type=block' );
+			$slug         = $tpl['slug'];
+			$hook_key     = $tpl['hook'];
+			$inlay        = $active_inlays[ $hook_key ] ?? null;
+			$inlay_id     = $inlay ? (int) $inlay['id'] : 0;
+			$inlay_title  = $inlay ? (string) $inlay['title'] : '';
+			$rel_path     = 'utilfoge-templates/' . $slug . '.php';
+			$abs_path     = '' !== $child_dir ? $child_dir . $slug . '.php' : '';
+			$has_file     = '' !== $abs_path && file_exists( $abs_path );
+			$source       = $inlay_id > 0 ? 'inlay' : ( $has_file ? 'child_theme' : 'gp_default' );
+			$source_code  = $has_file ? (string) file_get_contents( $abs_path ) : self::get_template_blueprint_php( $slug ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+			$preview_url  = add_query_arg(
+				array(
+					'utilfoge_tpl_preview' => $slug,
+					'_wpnonce'             => $nonce,
+				),
+				home_url( '/' )
+			);
+			$edit_inlay   = $inlay_id > 0 ? admin_url( 'post.php?post=' . $inlay_id . '&action=edit' ) : '';
+			$action_url   = $inlay_id > 0
+				? $edit_inlay
+				: admin_url( 'admin.php?page=utilfoge-inlay&action=new&inlay_type=block' );
 
 			$out[] = array_merge(
 				$tpl,
 				array(
-					'preview_url'   => add_query_arg( 'utilfoge_preview', '1', $preview ),
-					'display_url'   => preg_replace( '#^https?://#i', '', $preview ),
-					'has_inlay'     => $inlay_id > 0,
-					'inlay_id'      => $inlay_id,
-					'customize_url' => $action_url,
+					'preview_url'         => $preview_url,
+					'display_url'         => $rel_path . ' (Isolated Preview)',
+					'has_inlay'           => $inlay_id > 0,
+					'inlay_id'            => $inlay_id,
+					'inlay_title'         => $inlay_title,
+					'inlay_edit_url'      => $edit_inlay,
+					'has_child_file'      => $has_file,
+					'child_file_rel'      => $rel_path,
+					'source'              => $source,
+					'source_code'         => $source_code,
+					'can_scaffold'        => $can_scaffold,
+					'is_content_template' => in_array( $slug, $content_slugs, true ),
+					'customize_url'       => $action_url,
 				)
 			);
 		}
@@ -877,6 +1178,8 @@ class UTILFOGE_Nuance_Module {
 		add_action( 'wp_insert_post', array( $this, 'tag_new_blocks_element' ), 10, 3 );
 		add_action( 'update_option_generate_settings', array( $this, 'sync_from_gp_settings' ), 20, 2 );
 		add_filter( 'show_admin_bar', array( $this, 'maybe_hide_admin_bar_in_preview' ), 999 );
+		add_action( 'template_redirect', array( $this, 'maybe_render_isolated_template_preview' ), 1 );
+		add_action( 'wp', array( $this, 'maybe_attach_child_theme_templates' ), 20 );
 		add_action( 'admin_post_utilfoge_save_nuance', array( $this, 'handle_admin_save' ) );
 		add_action( 'admin_post_utilfoge_build_child_theme', array( $this, 'handle_build_child_theme' ) );
 		add_action( 'admin_post_utilfoge_download_child_theme', array( $this, 'handle_download_child_theme' ) );
@@ -929,6 +1232,270 @@ class UTILFOGE_Nuance_Module {
 					'callback'            => array( $this, 'rest_delete_element' ),
 					'permission_callback' => array( 'UTILFOGE_Lexicon_Module', 'rest_can_edit' ),
 				),
+			)
+		);
+
+		register_rest_route(
+			UTILFOGE_Bridge::REST_NAMESPACE,
+			'/nuance/scaffold-template',
+			array(
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( $this, 'rest_scaffold_template' ),
+					'permission_callback' => static function () {
+						return current_user_can( 'manage_options' );
+					},
+				),
+			)
+		);
+	}
+
+	/**
+	 * Attach active Child Theme PHP template files on frontend when not overridden by Inlay.
+	 */
+	public function maybe_attach_child_theme_templates() {
+		if ( is_admin() ) {
+			return;
+		}
+		$child_dir = self::get_child_template_dir();
+		if ( '' === $child_dir ) {
+			return;
+		}
+		$inlays = self::get_active_inlays_by_hook();
+
+		$header_file = $child_dir . 'site-header.php';
+		if ( ! isset( $inlays['generate_header'] ) && file_exists( $header_file ) ) {
+			remove_all_actions( 'generate_header' );
+			add_action(
+				'generate_header',
+				static function () use ( $header_file ) {
+					include $header_file;
+				}
+			);
+		}
+
+		$footer_file = $child_dir . 'site-footer.php';
+		if ( ! isset( $inlays['generate_footer'] ) && file_exists( $footer_file ) ) {
+			remove_all_actions( 'generate_footer' );
+			add_action(
+				'generate_footer',
+				static function () use ( $footer_file ) {
+					include $footer_file;
+				}
+			);
+		}
+	}
+
+	/**
+	 * Render an isolated single-slot Theme Template preview inside Nuance Workbench.
+	 * Uses virtual dummy content fallback when site data is empty (zero DB mutation).
+	 */
+	public function maybe_render_isolated_template_preview() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( ! isset( $_GET['utilfoge_tpl_preview'] ) ) {
+			return;
+		}
+		if ( ! is_user_logged_in() || ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Unauthorized preview request.', 'utility-for-generatepress' ), 403 );
+		}
+		$nonce = isset( $_GET['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ) : '';
+		if ( ! wp_verify_nonce( $nonce, 'utilfoge_tpl_preview' ) ) {
+			wp_die( esc_html__( 'Invalid preview nonce.', 'utility-for-generatepress' ), 403 );
+		}
+
+		$slug        = sanitize_key( wp_unslash( $_GET['utilfoge_tpl_preview'] ) );
+		$allowed     = wp_list_pluck( self::get_theme_templates(), 'slug' );
+		if ( ! in_array( $slug, $allowed, true ) ) {
+			wp_die( esc_html__( 'Unknown template slot.', 'utility-for-generatepress' ), 404 );
+		}
+
+		$with_chrome = isset( $_GET['ctx'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['ctx'] ) );
+		$child_dir   = self::get_child_template_dir();
+		$child_file  = '' !== $child_dir ? $child_dir . $slug . '.php' : '';
+		$inlays      = self::get_active_inlays_by_hook();
+		$tpl_map     = array();
+		foreach ( self::get_theme_templates() as $t ) {
+			$tpl_map[ $t['slug'] ] = $t;
+		}
+		$hook_name = isset( $tpl_map[ $slug ]['hook'] ) ? $tpl_map[ $slug ]['hook'] : '';
+		$has_inlay = '' !== $hook_name && isset( $inlays[ $hook_name ] );
+
+		status_header( 200 );
+		nocache_headers();
+		?><!doctype html>
+		<html <?php language_attributes(); ?>>
+		<head>
+			<meta charset="<?php bloginfo( 'charset' ); ?>">
+			<meta name="viewport" content="width=device-width, initial-scale=1">
+			<?php wp_head(); ?>
+			<style id="uf-tpl-stage-css">
+				html, body { margin: 0 !important; padding: 0 !important; background: var(--base-3, #ffffff); }
+				.uf-tpl-stage { min-height: 100vh; }
+				.uf-tpl-sidebar-wrap { max-width: 360px; margin: 32px auto; padding: 0 20px; }
+				.uf-tpl-dummy-note { display: inline-block; margin-bottom: 12px; font-size: 11px; font-weight: 600; color: var(--contrast-3, #6b7280); text-transform: uppercase; letter-spacing: 0.4px; }
+			</style>
+		</head>
+		<body class="uf-tpl-preview-body">
+		<div class="uf-tpl-stage">
+			<?php
+			if ( 'site-header' === $slug ) {
+				if ( ! $has_inlay && '' !== $child_file && file_exists( $child_file ) ) {
+					include $child_file;
+				} else {
+					ob_start();
+					do_action( 'generate_header' );
+					$hdr = trim( (string) ob_get_clean() );
+					if ( '' !== $hdr ) {
+						// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Trusted theme hook output.
+						echo $hdr;
+					} else {
+						echo '<header class="site-header wpids-nav"><div class="container" style="display:flex;align-items:center;justify-content:space-between;gap:1.5rem;"><strong>' . esc_html( get_bloginfo( 'name' ) ) . '</strong><nav style="display:flex;gap:1.25rem;"><a class="wpids-btn-link" href="/">Home</a><a class="wpids-btn-link" href="/services/">Services</a><a class="wpids-btn-link" href="/about/">About</a></nav><a class="wpids-btn-primary wpids-btn-sm" href="/contact/">Get Started</a></div></header>';
+					}
+				}
+			} elseif ( 'site-footer' === $slug ) {
+				if ( ! $has_inlay && '' !== $child_file && file_exists( $child_file ) ) {
+					include $child_file;
+				} else {
+					do_action( 'generate_footer' );
+				}
+			} elseif ( 'sidebar' === $slug ) {
+				echo '<div class="uf-tpl-sidebar-wrap">';
+				if ( ! $has_inlay && '' !== $child_file && file_exists( $child_file ) ) {
+					include $child_file;
+				} else {
+					ob_start();
+					if ( is_active_sidebar( 'sidebar-1' ) ) {
+						dynamic_sidebar( 'sidebar-1' );
+					}
+					$sb = trim( (string) ob_get_clean() );
+					if ( '' !== $sb ) {
+						// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Trusted sidebar output.
+						echo $sb;
+					} else {
+						echo '<div class="wpids-card" style="margin-bottom:16px;"><span class="uf-tpl-dummy-note">Sample widget</span><h3 style="margin:0 0 8px;">Search</h3><input type="search" class="wpids-input" placeholder="Search articles..." /></div>';
+						echo '<div class="wpids-card" style="margin-bottom:16px;"><span class="uf-tpl-dummy-note">Sample widget</span><h3 style="margin:0 0 8px;">Recent Posts</h3><ul style="margin:0;padding-left:18px;font-size:var(--fs-sm);"><li>Getting started with Nuance tokens</li><li>Keeping Global Styles clean</li><li>Building reusable Blocks Elements</li></ul></div>';
+						echo '<div class="wpids-card"><span class="uf-tpl-dummy-note">Sample widget</span><h3 style="margin:0 0 6px;">Newsletter</h3><p style="font-size:var(--fs-sm);color:var(--contrast-2);margin:0 0 12px;">Monthly design system notes with zero fluff.</p><a class="wpids-btn-primary wpids-btn-sm" href="/contact/">Subscribe</a></div>';
+					}
+				}
+				echo '</div>';
+			} else {
+				if ( $with_chrome ) {
+					do_action( 'generate_header' );
+				}
+				if ( ! $has_inlay && '' !== $child_file && file_exists( $child_file ) ) {
+					include $child_file;
+				} else {
+					self::render_virtual_content_template( $slug );
+				}
+				if ( $with_chrome ) {
+					do_action( 'generate_footer' );
+				}
+			}
+			?>
+		</div>
+		<?php wp_footer(); ?>
+		</body>
+		</html>
+		<?php
+		exit;
+	}
+
+	/**
+	 * Render clean isolated content template preview with real post fallback or virtual dummy data.
+	 *
+	 * @param string $slug Template slug.
+	 */
+	private static function render_virtual_content_template( $slug ) {
+		if ( 'front-page' === $slug ) {
+			echo '<section class="section"><div class="container">';
+			echo '<span class="wpids-badge-accent">Front Page Template</span>';
+			echo '<h1 style="font-size:var(--fs-h1);margin:0.75rem 0 0.75rem;">' . esc_html( get_bloginfo( 'name' ) ) . '</h1>';
+			echo '<p style="font-size:var(--fs-lead);max-width:60ch;color:var(--contrast-2);margin:0 0 1.5rem;">' . esc_html( get_bloginfo( 'description' ) ?: 'Isolated Front Page preview styled directly by your active GeneratePress theme and Nuance Design Tokens.' ) . '</p>';
+			echo '<div style="display:flex;gap:0.75rem;flex-wrap:wrap;"><a class="wpids-btn-primary" href="/contact/">Primary Action</a><a class="wpids-btn-ghost" href="/services/">Secondary Action</a></div>';
+			echo '</div></section>';
+			return;
+		}
+		if ( 'page' === $slug ) {
+			$pages = get_posts( array( 'post_type' => 'page', 'post_status' => 'publish', 'posts_per_page' => 1 ) );
+			$title = ! empty( $pages ) ? $pages[0]->post_title : 'Sample Page Title';
+			$body  = ! empty( $pages ) ? wp_kses_post( wpautop( wp_trim_words( wp_strip_all_tags( $pages[0]->post_content ), 80 ) ) ) : '<p>This isolated Page template preview demonstrates heading rhythm, container width, and body readability using your active Design System tokens.</p><p>Create a child theme file at <code>utilfoge-templates/page.php</code> or override it with an Inlay Element.</p>';
+			echo '<article class="section"><div class="container" style="max-width:780px;"><h1 style="font-size:var(--fs-h1);margin:0 0 1rem;">' . esc_html( $title ) . '</h1><div style="font-size:var(--fs-body);line-height:1.75;">' . $body . '</div></div></article>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			return;
+		}
+		if ( 'single-post' === $slug ) {
+			$posts = get_posts( array( 'post_type' => 'post', 'post_status' => 'publish', 'posts_per_page' => 1 ) );
+			$title = ! empty( $posts ) ? $posts[0]->post_title : 'Sample Article: Building Token-Driven Layouts';
+			$date  = ! empty( $posts ) ? get_the_date( 'M j, Y', $posts[0] ) : gmdate( 'M j, Y' );
+			$body  = ! empty( $posts ) ? wp_kses_post( wpautop( wp_trim_words( wp_strip_all_tags( $posts[0]->post_content ), 95 ) ) ) : '<p>Using a single source of truth for typography, spacing, and color tokens makes every article easier to read and maintain.</p><p>When your site has published posts, this preview automatically pulls your latest post content.</p>';
+			echo '<article class="section"><div class="container" style="max-width:760px;"><span class="wpids-badge">Single Post</span><h1 style="font-size:var(--fs-h1);margin:0.75rem 0 0.5rem;">' . esc_html( $title ) . '</h1><p style="font-size:var(--fs-sm);color:var(--contrast-3);margin:0 0 1.5rem;">Published ' . esc_html( $date ) . '</p><div style="font-size:var(--fs-body);line-height:1.75;">' . $body . '</div></div></article>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			return;
+		}
+		if ( 'archive' === $slug ) {
+			$posts = get_posts( array( 'post_type' => 'post', 'post_status' => 'publish', 'posts_per_page' => 3 ) );
+			echo '<section class="section"><div class="container"><h1 style="font-size:var(--fs-h2);margin:0 0 1.5rem;">Latest Articles</h1><div class="wpids-grid-3">';
+			if ( ! empty( $posts ) ) {
+				foreach ( $posts as $p ) {
+					echo '<article class="wpids-card"><span class="wpids-badge">' . esc_html( get_the_date( 'M j, Y', $p ) ) . '</span><h2 style="font-size:var(--fs-h4);margin:0.75rem 0 0.5rem;">' . esc_html( $p->post_title ) . '</h2><p style="font-size:var(--fs-sm);color:var(--contrast-2);margin:0;">' . esc_html( wp_trim_words( wp_strip_all_tags( $p->post_content ), 18 ) ) . '</p></article>';
+				}
+			} else {
+				for ( $i = 1; $i <= 3; $i++ ) {
+					echo '<article class="wpids-card"><span class="wpids-badge">Sample</span><h2 style="font-size:var(--fs-h4);margin:0.75rem 0 0.5rem;">Sample Article ' . esc_html( (string) $i ) . '</h2><p style="font-size:var(--fs-sm);color:var(--contrast-2);margin:0;">Dummy card fallback shown while the site has no published posts yet.</p></article>';
+				}
+			}
+			echo '</div></div></section>';
+			return;
+		}
+		if ( 'search' === $slug ) {
+			echo '<section class="section"><div class="container" style="max-width:780px;"><h1 style="font-size:var(--fs-h2);margin:0 0 1rem;">Search Results</h1><div style="display:flex;gap:0.5rem;margin-bottom:1.5rem;"><input type="search" class="wpids-input" value="design tokens" /><button type="button" class="wpids-btn-primary wpids-btn-sm">Search</button></div><div class="wpids-card" style="margin-bottom:12px;"><h2 style="font-size:var(--fs-h4);margin:0 0 4px;">Color and Typography Tokens</h2><p style="font-size:var(--fs-sm);color:var(--contrast-2);margin:0;">Preview snippet showing how search result cards appear with active theme styles.</p></div></div></section>';
+			return;
+		}
+		if ( '404' === $slug ) {
+			echo '<section class="section"><div class="container" style="max-width:640px;text-align:center;"><span class="wpids-badge-accent">404</span><h1 style="font-size:var(--fs-h1);margin:0.75rem 0;">Page not found</h1><p style="color:var(--contrast-2);margin:0 0 1.5rem;">The page you requested could not be found. Return to the homepage or explore the site navigation.</p><a class="wpids-btn-primary" href="/">Back to Home</a></div></section>';
+		}
+	}
+
+	/**
+	 * REST handler: safely scaffold a whitelisted Theme Template PHP file into the active Child Theme.
+	 * Never accepts arbitrary PHP code from the request payload.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function rest_scaffold_template( $request ) {
+		if ( defined( 'DISALLOW_FILE_MODS' ) && DISALLOW_FILE_MODS ) {
+			return new WP_Error( 'file_mods_disabled', __( 'File modifications are disabled on this server.', 'utility-for-generatepress' ), array( 'status' => 403 ) );
+		}
+		$child_dir = self::get_child_template_dir();
+		if ( '' === $child_dir ) {
+			return new WP_Error( 'no_child_theme', __( 'Activate a GeneratePress child theme first.', 'utility-for-generatepress' ), array( 'status' => 400 ) );
+		}
+		$params    = $request->get_json_params();
+		$slug      = sanitize_key( is_array( $params ) ? ( $params['slug'] ?? '' ) : '' );
+		$blueprint = self::get_template_blueprint_php( $slug );
+		if ( '' === $blueprint ) {
+			return new WP_Error( 'invalid_template', __( 'Unknown template slug.', 'utility-for-generatepress' ), array( 'status' => 400 ) );
+		}
+
+		global $wp_filesystem;
+		if ( ! function_exists( 'WP_Filesystem' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+		}
+		if ( ! WP_Filesystem() || ! $wp_filesystem ) {
+			return new WP_Error( 'fs_unavailable', __( 'WP_Filesystem could not be initialized.', 'utility-for-generatepress' ), array( 'status' => 500 ) );
+		}
+
+		if ( ! $wp_filesystem->is_dir( $child_dir ) ) {
+			$wp_filesystem->mkdir( $child_dir, FS_CHMOD_DIR );
+		}
+		$target = $child_dir . $slug . '.php';
+		if ( ! $wp_filesystem->put_contents( $target, $blueprint, FS_CHMOD_FILE ) ) {
+			return new WP_Error( 'write_failed', __( 'Unable to write template file to child theme.', 'utility-for-generatepress' ), array( 'status' => 500 ) );
+		}
+
+		return rest_ensure_response(
+			array(
+				'success'        => true,
+				'themeTemplates' => self::get_theme_template_previews(),
 			)
 		);
 	}
@@ -1013,9 +1580,12 @@ class UTILFOGE_Nuance_Module {
 			'utilfoge-nuance-workbench',
 			'utilfogeNuanceWorkbenchData',
 			array(
-				'initialLens'       => $tab,
-				'classes'           => class_exists( 'UTILFOGE_Lexicon_Module' ) ? UTILFOGE_Lexicon_Module::get_autocomplete_classes() : array(),
-				'canonicalStyles'   => self::get_defaults()['global_styles'],
+				'initialLens'          => $tab,
+				'classes'              => class_exists( 'UTILFOGE_Lexicon_Module' ) ? UTILFOGE_Lexicon_Module::get_autocomplete_classes() : array(),
+				'canonicalStyles'      => self::get_defaults()['global_styles'],
+				'isChildTheme'         => function_exists( 'is_child_theme' ) ? is_child_theme() : false,
+				'isReadOnly'           => ( defined( 'DISALLOW_FILE_MODS' ) && DISALLOW_FILE_MODS ),
+				'scaffoldTemplatePath' => UTILFOGE_Bridge::REST_NAMESPACE . '/nuance/scaffold-template',
 				'tokens'            => array(
 					'colors'     => $cfg['colors'],
 					'typography' => $cfg['typography'],

@@ -36,6 +36,7 @@ class UTILFOGE_Core {
 		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-clause-module.php';
 		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-aperture-module.php';
 		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-hook-module.php';
+		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-gb-compiler.php';
 		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-nuance-module.php';
 		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-content-model.php';
 		require_once UTILFOGE_PLUGIN_DIR . 'includes/class-utilfoge-bridge.php';
